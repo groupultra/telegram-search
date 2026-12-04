@@ -7,6 +7,7 @@ import type { RemoteApplication } from './remote/application'
 import { models } from '@tg-search/core'
 
 import { createAuth, ensureCliClient, oauthUrls } from './auth/better-auth'
+import { findChatGrantById } from './auth/chat-grants'
 import { createClaimsVerifier, createOAuthRemoteAuthenticator, createPrincipalResolver } from './auth/principal'
 import { createSessionGuard } from './auth/session-guard'
 import { issueTelegramSessionTicket } from './auth/telegram-session'
@@ -27,7 +28,7 @@ export interface MountOAuthOptions {
  * and returns the Web route guard and the sign-in ticket issuer for the WebSocket bridge.
  */
 export async function mountOAuth(app: H3, { db, config, getApplication }: MountOAuthOptions) {
-  const auth = createAuth({ db, config })
+  const auth = createAuth({ db, config, getApplication })
   await ensureCliClient(db, auth, config)
 
   const { resource } = oauthUrls(config)
@@ -39,6 +40,7 @@ export async function mountOAuth(app: H3, { db, config, getApplication }: MountO
       const client = await adapter.findOne<{ name?: string | null }>({ model: 'oauthClient', where: [{ field: 'clientId', value: clientId }] })
       return client?.name ?? undefined
     },
+    findChatGrant: grantId => findChatGrantById(db, grantId),
     adminTelegramIds: config.adminTelegramIds,
   })
   // Media tickets derive their own key from the server secret; see remote/media-links.ts.

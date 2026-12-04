@@ -51,7 +51,7 @@ An access token may act only on the TGS account whose `platform_user_id` equals 
 | `media:read` | `media.read`, `media.createLink` |
 | `database:admin` | `database.indexes.list`, `database.indexes.drop`, `database.indexes.rebuild`, `database.vector.get`, `database.vector.set` |
 
-The server removes `database:admin` from every token whose user is not listed in `TGS_ADMIN_TELEGRAM_IDS`, whatever the consent screen granted. An owner token reads every chat of its own account; chat-level grants are not available yet.
+The server removes `database:admin` from every token whose user is not listed in `TGS_ADMIN_TELEGRAM_IDS`, whatever the consent screen granted. On `/auth/consent`, users can grant access to either selected chats or all chats of their own account. Each authorization receives its own grant ID (`chat_grant_id` claim, persisted in `auth_oauth_chat_grants` and preserved across refresh tokens), so the same user can grant different chat subsets to multiple instances of the same OAuth client and revoke individual grants from Settings. CLI device-flow tokens (`tgs-cli`) keep owner all-chat access.
 
 ### Clients
 
@@ -59,7 +59,7 @@ The server removes `database:admin` from every token whose user is not listed in
 - **Codex** adds the same URL as a remote MCP server and signs in with `codex mcp login <name>`.
 - **The CLI** uses the public `tgs-cli` client and the device authorization grant: `tgs remote login` prints a verification URL and code to approve in a browser signed in to this server's Web UI. See the CLI README.
 
-The sign-in (`/auth/sign-in`), consent (`/auth/consent`), and device approval (`/auth/device`) pages belong to the Web UI. `TGS_PUBLIC_URL` is the origin that serves both the Web UI and these routes, so a proxy in front of the server must forward `/api/auth/` without stripping its prefix, and `/mcp`, `/v1/remote/`, and `/.well-known/oauth-*` unchanged. The bundled `docker/nginx.conf` does this. Until a Web UI release with these pages is deployed, `TGS_AUTH=oauth` cannot complete a browser sign-in. Third-party MCP clients cannot request `database:admin`; only the `tgs-cli` client can.
+The sign-in (`/auth/sign-in`), consent (`/auth/consent`), and device approval (`/auth/device`) pages belong to the Web UI. `TGS_PUBLIC_URL` is the origin that serves both the Web UI and these routes, so a proxy in front of the server must forward `/api/auth/` without stripping its prefix, and `/mcp`, `/v1/remote/`, and `/.well-known/oauth-*` unchanged. The bundled `docker/nginx.conf` does this. Third-party MCP clients cannot request `database:admin`; only the `tgs-cli` client can.
 
 Run the server behind a proxy that preserves the `Host` header (for nginx, `proxy_set_header Host $host;`). `/mcp` rejects requests whose host differs from `TGS_PUBLIC_URL`, and browser requests whose `Origin` names another host.
 

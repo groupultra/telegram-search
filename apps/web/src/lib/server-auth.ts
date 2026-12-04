@@ -28,6 +28,61 @@ export interface DeviceAuthorization {
   scopes: string[]
 }
 
+export type ConsentChatType = 'user' | 'bot' | 'channel' | 'group' | 'supergroup'
+export type ChatFilterCategory = 'all' | 'groups' | 'channels' | 'direct'
+
+export interface ConsentChatItem {
+  id: string
+  name: string
+  type: ConsentChatType
+  username?: string
+  lastMessageAt?: number
+}
+
+export interface ConsentChatsResult {
+  accountConnected: boolean
+  source: 'live' | 'stored' | 'none'
+  chats: ConsentChatItem[]
+}
+
+export interface ActiveChatGrant {
+  id: string
+  clientId: string
+  clientName: string
+  clientUri?: string
+  allChats: boolean
+  chats: Array<{ id: string, name?: string, type?: string }>
+  scopes: string[]
+  createdAt: string
+}
+
+const CHAT_SCOPED_RESOURCE_SCOPES = new Set(['chats:read', 'messages:read', 'media:read'])
+
+export function hasChatScopedScopes(scopes: readonly string[]): boolean {
+  return scopes.some(scope => CHAT_SCOPED_RESOURCE_SCOPES.has(scope))
+}
+
+export function filterConsentChats(
+  chats: readonly ConsentChatItem[],
+  options: { query?: string, category?: ChatFilterCategory } = {},
+): ConsentChatItem[] {
+  const category = options.category ?? 'all'
+  const needle = options.query?.trim().toLowerCase() ?? ''
+  return chats.filter((chat) => {
+    if (category === 'groups' && chat.type !== 'group' && chat.type !== 'supergroup')
+      return false
+    if (category === 'channels' && chat.type !== 'channel')
+      return false
+    if (category === 'direct' && chat.type !== 'user' && chat.type !== 'bot')
+      return false
+    if (!needle)
+      return true
+    return chat.name.toLowerCase().includes(needle)
+      || chat.id.toLowerCase().includes(needle)
+      || (chat.username?.toLowerCase().includes(needle.replace(/^@/, '')) ?? false)
+  })
+}
+
 export class ServerAuthError extends Error {
   constructor(public readonly status: number, public readonly code: string | undefined, message: string) {
     super(message)
@@ -124,6 +179,37 @@ export async function submitConsent(options: { accept: boolean, oauthQuery: stri
   if (!url)
     throw new ServerAuthError(500, undefined, 'The server did not return a redirect URL')
   return url
+}
+
+/** Loads the signed-in user's Telegram chats for selection on the OAuth consent page. */
+export async function getConsentChats(): Promise<ConsentChatsResult> {
+  return request<ConsentChatsResult>('/oauth2/consent-chats')
+}
+
+/** Saves the user's chosen chat scope for the signed authorization request before consent completes. */
+export async function saveChatGrant(options: { oauthQuery: string, allChats: boolean, chatIds?: string[] }): Promise<{ grantId: string, allChats: boolean, chatIds: string[] }> {
+  return request<{ grantId: string, allChats: boolean, chatIds: string[] }>('/oauth2/chat-grant', {
+    method: 'POST',
+    body: JSON.stringify({
+      oauth_query: options.oauthQuery,
+      allChats: options.allChats,
+      ...(options.allChats ? {} : { chatIds: options.chatIds ?? [] }),
+    }),
+  })
+}
+
+/** Lists active OAuth chat grants authorized by the signed-in user. */
+export async function listChatGrants(): Promise<ActiveChatGrant[]> {
+  const result = await request<{ grants: ActiveChatGrant[] }>('/oauth2/chat-grants')
+  return result.grants
+}
+
+/** Revokes one OAuth chat grant and invalidates its tokens immediately. */
+export async function revokeChatGrant(grantId: string): Promise<void> {
+  await request('/oauth2/chat-grants/revoke', {
+    method: 'POST',
+    body: JSON.stringify({ grantId }),
+  })
 }
 
 export function normalizeUserCode(value: string): string {

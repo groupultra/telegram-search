@@ -6,6 +6,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
+import AuthorizedAppsCard from '../components/auth/AuthorizedAppsCard.vue'
+
 import { Button } from '../components/ui/Button'
 import { Switch } from '../components/ui/Switch'
 import {
@@ -667,6 +669,8 @@ async function updateConfig() {
             </div>
           </div>
         </section>
+
+        <AuthorizedAppsCard />
       </div>
     </div>
   </div>

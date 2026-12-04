@@ -2,16 +2,19 @@ import type { JWTPayload } from 'jose'
 
 import type { RemoteAuthenticator, RemotePrincipal } from '../remote/executor'
 import type { Auth } from './better-auth'
+import type { ChatGrantRecord } from './chat-grants'
 
 import { requireMcpAuth } from '@better-auth/mcp'
 
 import { capabilitiesFromScopes } from '../remote/scopes'
 import { TELEGRAM_ID_CLAIM } from './better-auth'
+import { CHAT_GRANT_ID_CLAIM } from './chat-grants'
 
 export interface PrincipalResolverOptions {
   /** Maps a Telegram user ID to the TGS account recorded when that user signed in to Telegram on this server. */
   findAccountId: (telegramId: string) => Promise<string | undefined>
   findClientName: (clientId: string) => Promise<string | undefined>
+  findChatGrant?: (grantId: string) => Promise<ChatGrantRecord | undefined>
   adminTelegramIds: ReadonlySet<string>
 }
 
@@ -29,6 +32,17 @@ export function createPrincipalResolver(options: PrincipalResolverOptions) {
     if (!clientId || typeof claims.sub !== 'string' || typeof telegramId !== 'string')
       return { error: { status: 401, code: 'UNAUTHENTICATED', message: 'Access token is not bound to a Telegram user' } }
 
+    const chatGrantClaim = claims[CHAT_GRANT_ID_CLAIM]
+    let readableChatIds: readonly string[] | undefined
+    if (chatGrantClaim !== undefined) {
+      if (typeof chatGrantClaim !== 'string' || !options.findChatGrant)
+        return { error: { status: 401, code: 'INVALID_CHAT_GRANT', message: 'Access token carries an invalid chat authorization grant' } }
+      const grant = await options.findChatGrant(chatGrantClaim)
+      if (!grant || grant.revokedAt || grant.userId !== claims.sub || grant.clientId !== clientId)
+        return { error: { status: 401, code: 'CHAT_GRANT_REVOKED', message: 'This authorization grant is no longer active' } }
+      readableChatIds = grant.allChats ? undefined : grant.chatIds
+    }
+
     const accountId = await options.findAccountId(telegramId)
     if (!accountId)
       return { error: { status: 403, code: 'TELEGRAM_NOT_CONNECTED', message: 'Sign in to Telegram on this server before connecting a client' } }
@@ -43,8 +57,7 @@ export function createPrincipalResolver(options: PrincipalResolverOptions) {
         userId: claims.sub,
         accountId,
         capabilities: capabilitiesFromScopes(granted),
-        // An owner token reads every chat of its own account; chat-level grants are a follow-up.
-        readableChatIds: undefined,
+        readableChatIds,
       },
     }
   }
