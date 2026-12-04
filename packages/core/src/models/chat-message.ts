@@ -20,6 +20,7 @@ import { chatMessagesTable } from '../schemas/chat-messages'
 import { joinedChatsTable } from '../schemas/joined-chats'
 import { withResult } from '../utils/result'
 import { convertToCoreMessageFromDB, convertToDBInsertMessage } from './utils/message'
+import { ownerScopedCondition } from './utils/message-acl'
 import { convertDBPhotoToCoreMessageMedia } from './utils/photos'
 import { retrieveJieba } from './utils/retrieve-jieba'
 import { retrieveVector } from './utils/retrieve-vector'
@@ -36,13 +37,6 @@ function accountChatCondition(accountId: string) {
   )`
 }
 
-function ownerScopedCondition(accountId: string) {
-  return sql`(
-    ${chatMessagesTable.owner_account_id} = ${accountId}
-    OR ${chatMessagesTable.owner_account_id} IS NULL
-  )`
-}
-
 /**
  * Upsert messages for a specific account.
  * NOTE: Without result wrapper, because it's insert operation, maybe outer don't receive any error, just throw error directly.
@@ -51,6 +45,7 @@ async function recordMessages(
   tx: CoreTransaction | CoreDB,
   accountId: string,
   messages: CoreMessage[],
+  options: { preserveMedia?: boolean, preserveLinks?: boolean } = {},
 ): Promise<DBInsertMessage[]> {
   if (messages.length === 0) {
     return []
@@ -108,8 +103,17 @@ async function recordMessages(
         is_reply: sql`excluded.is_reply`,
         reply_to_id: sql`excluded.reply_to_id`,
         reply_to_name: sql`excluded.reply_to_name`,
-        media: sql`excluded.media`,
-        links: sql`excluded.links`,
+        media: options.preserveMedia ? chatMessagesTable.media : sql`excluded.media`,
+        // Links: preserve existing resolved links when the incoming payload has none
+        // (e.g. targeted media reprocessing or other resolvers emitting StorageRecordMessages).
+        links: options.preserveLinks
+          ? chatMessagesTable.links
+          : sql`CASE
+          WHEN excluded.links IS NOT NULL
+               AND jsonb_array_length(excluded.links) > 0
+          THEN excluded.links
+          ELSE ${chatMessagesTable.links}
+        END`,
 
         // User UUID: update if not null
         from_user_uuid: sql`COALESCE(excluded.from_user_uuid, ${chatMessagesTable.from_user_uuid})`,
@@ -202,12 +206,7 @@ async function fetchMessages(
       .where(and(
         eq(chatMessagesTable.in_chat_id, chatId),
         notDeletedCondition(),
-        // ACL: for private dialogs, only return messages owned by this account (or legacy NULL owner).
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        ownerScopedCondition(accountId),
       ))
       .orderBy(desc(chatMessagesTable.created_at))
       .limit(pagination.limit)
@@ -274,11 +273,7 @@ async function fetchMessageContextWithPhotos(
         eq(chatMessagesTable.platform_message_id, messageId),
         notDeletedCondition(),
         accountChatCondition(accountId),
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        ownerScopedCondition(accountId),
       ))
       .limit(1)
 
@@ -299,11 +294,7 @@ async function fetchMessageContextWithPhotos(
         lt(chatMessagesTable.platform_timestamp, targetMessage.platform_timestamp),
         notDeletedCondition(),
         accountChatCondition(accountId),
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        ownerScopedCondition(accountId),
       ))
       .orderBy(desc(chatMessagesTable.platform_timestamp))
       .limit(before)
@@ -320,11 +311,7 @@ async function fetchMessageContextWithPhotos(
         gt(chatMessagesTable.platform_timestamp, targetMessage.platform_timestamp),
         notDeletedCondition(),
         accountChatCondition(accountId),
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        ownerScopedCondition(accountId),
       ))
       .orderBy(
         asc(chatMessagesTable.platform_timestamp),
@@ -375,12 +362,7 @@ async function fetchMessagesByTimeRange(
       lte(chatMessagesTable.platform_timestamp, timeRange.end),
       notDeletedCondition(),
       accountChatCondition(accountId),
-      // ACL: same pattern as fetchMessages
-      sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+      ownerScopedCondition(accountId),
     ]
 
     if (chatIds && chatIds.length > 0) {
@@ -444,11 +426,7 @@ async function fetchMessagesByChatAndPlatformIds(
         referenceCondition,
         accountChatCondition(accountId),
         notDeletedCondition(),
-        sql`(
-          ${joinedChatsTable.chat_type} != 'user'
-          OR ${chatMessagesTable.owner_account_id} = ${accountId}
-          OR ${chatMessagesTable.owner_account_id} IS NULL
-        )`,
+        ownerScopedCondition(accountId),
       ))
 
     return results.map(row => row.chat_messages)

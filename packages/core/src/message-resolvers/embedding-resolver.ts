@@ -15,6 +15,9 @@ export function createEmbeddingResolver(ctx: CoreContext, logger: Logger): Messa
   logger = logger.withContext('core:resolver:embedding')
 
   return {
+    phase: 'index',
+    cost: 'paid-api',
+    match: message => Boolean(getIndexableContent(message)),
     run: async (opts: MessageResolverOpts) => {
       // The database-wide vector switch wins over per-account embedding settings.
       const vector = (await systemSettingsModels.getVectorSettings(ctx.getDB())).expect('Failed to read vector settings')

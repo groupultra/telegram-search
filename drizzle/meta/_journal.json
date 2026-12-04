@@ -295,6 +295,20 @@
       "when": 1794826025630,
       "tag": "0041_oauth-authorization",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794909925284,
+      "tag": "0042_telegram-session-storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796385840798,
+      "tag": "0043_oauth-chat-grants",
+      "breakpoints": true
     }
   ]
 }

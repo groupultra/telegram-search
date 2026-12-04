@@ -252,6 +252,26 @@
     "receiveMessagesSettings": "새 메시지 처리 방식",
     "resolversDescription": "활성화할 메시지 리졸버를 제어합니다. 비활성화된 리졸버는 메시지를 처리하지 않습니다.",
     "resolversSettings": "메시지 리졸버 설정",
+    "capabilities": {
+      "title": "메시지 처리 기능 및 범위",
+      "description": "대화, 폴더 또는 대화 유형별로 각 기능의 실행 범위(전체 / 허용 목록 / 차단 목록 / 끄기)를 제어합니다.",
+      "mode": {
+        "off": "끄기",
+        "all": "전체",
+        "allowlist": "허용 목록",
+        "denylist": "차단 목록"
+      },
+      "cost": {
+        "local": "로컬",
+        "network": "네트워크",
+        "paid-api": "API"
+      },
+      "chatTypes": "대화 유형",
+      "folders": "Telegram 폴더",
+      "chats": "특정 대화",
+      "chatSearchPlaceholder": "대화 이름 검색 또는 Chat ID 입력...",
+      "addChatId": "추가"
+    },
     "resolvers": {
       "media": "미디어 리졸버",
       "mediaDescription": "메시지의 이미지, 동영상, 파일 등 미디어 콘텐츠를 처리합니다.",
@@ -260,7 +280,11 @@
       "link": "링크 리졸버",
       "linkDescription": "메시지의 링크를 처리합니다. Firecrawl API 키가 설정되면 링크된 페이지를 크롤링하고 인덱싱합니다.",
       "embedding": "임베딩 리졸버",
-      "embeddingDescription": "메시지 내용을 의미 검색을 위한 벡터로 변환합니다."
+      "embeddingDescription": "메시지 내용을 의미 검색을 위한 벡터로 변환합니다.",
+      "photo-embedding": "사진 임베딩",
+      "photo-embeddingDescription": "멀티모달 LLM으로 이미지를 설명하고 벡터화하여 이미지 의미 검색에 활용합니다.",
+      "jieba": "Jieba 토크나이저",
+      "jiebaDescription": "키워드 전체 텍스트 검색을 위해 메시지 텍스트를 토큰화합니다."
     },
     "save": "저장",
     "savingSettings": "설정 저장 중...",
@@ -378,17 +402,56 @@
       "withTelegram": "Telegram으로 로그인",
       "notice": "Telegram 로그인과 동시에 검색용 계정이 연결됩니다. 한 번만 로그인하면 됩니다.",
       "failed": "로그인에 실패했습니다. 다시 시도하세요.",
-      "continue": "계속"
+      "continue": "계속",
+      "continueAs": "{name}(으)로 계속",
+      "switchAccount": "다른 Telegram 계정 사용"
     },
     "consent": {
       "title": "{client}에 데이터 접근을 허용할까요?",
       "description": "이 애플리케이션이 이 서버에 연결한 Telegram 계정에 대한 접근을 요청합니다.",
       "from": "{host}에서 요청했습니다.",
-      "notice": "언제든지 접근 권한을 취소할 수 있습니다. 신뢰하는 애플리케이션에만 허용하세요.",
+      "notice": "설정에서 언제든지 접근 권한을 취소할 수 있습니다. 신뢰하는 애플리케이션에만 허용하세요.",
       "allow": "허용",
       "deny": "거부",
       "invalidRequest": "이 인증 요청이 잘못되었거나 만료되었습니다.",
-      "failed": "인증을 완료하지 못했습니다. 다시 시도하세요."
+      "failed": "인증을 완료하지 못했습니다. 다시 시도하세요.",
+      "chatScope": {
+        "title": "채팅 접근 범위",
+        "description": "선택한 채팅만 읽을 수 있게 할지, 계정의 모든 채팅을 허용할지 선택하세요.",
+        "selectedChats": "선택한 채팅만",
+        "selectedChatsHint": "아래에서 선택한 채팅만 읽기 허용",
+        "allChats": "모든 채팅",
+        "allChatsHint": "모든 개인 대화, 그룹, 채널 포함",
+        "allChatsWarning": "연결된 Telegram 계정의 개인 대화를 포함한 모든 채팅에 대한 읽기 권한을 부여합니다. 공용 그룹 봇에는 '선택한 채팅만'을 권장합니다.",
+        "searchPlaceholder": "이름, 사용자명 또는 ID로 채팅 검색",
+        "filterAll": "전체",
+        "filterGroups": "그룹",
+        "filterChannels": "채널",
+        "filterDirect": "개인",
+        "typeGroup": "그룹",
+        "typeChannel": "채널",
+        "typeBot": "봇",
+        "typeDirect": "개인",
+        "selectedCount": "{count}개 선택됨",
+        "clear": "초기화",
+        "loading": "채팅 불러오는 중...",
+        "noChats": "표시할 채팅이 아직 없습니다. 먼저 Telegram 채팅을 연결/동기화하거나 '모든 채팅'을 선택하세요.",
+        "notConnected": "이 서버에 아직 Telegram 계정이 연결되지 않았습니다. 먼저 연결하거나 '모든 채팅'을 선택하세요.",
+        "noMatches": "일치하는 채팅이 없습니다.",
+        "selectAtLeastOne": "계속하려면 채팅을 하나 이상 선택하세요."
+      }
+    },
+    "grants": {
+      "title": "승인된 애플리케이션",
+      "description": "Telegram 채팅 읽기 권한이 부여된 외부 앱 및 MCP 클라이언트를 관리합니다.",
+      "refresh": "새로고침",
+      "loading": "승인 목록을 불러오는 중...",
+      "loadFailed": "승인된 애플리케이션을 불러오지 못했습니다.",
+      "empty": "활성화된 애플리케이션 승인이 없습니다.",
+      "allChatsBadge": "모든 채팅",
+      "revoke": "취소",
+      "revoked": "접근 권한이 취소되었습니다",
+      "revokeFailed": "접근 권한 취소에 실패했습니다"
     },
     "device": {
       "title": "기기 연결",

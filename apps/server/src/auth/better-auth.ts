@@ -1,18 +1,27 @@
 import type { CoreDB } from '@tg-search/core'
 import type { Auth as BetterAuth } from 'better-auth'
 
+import type { RemoteApplication } from '../remote/application'
 import type { AuthConfig } from './config'
 
 import { cimd } from '@better-auth/cimd'
 import { fetchClientMetadataResource } from '@better-auth/cimd/node'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
 import { mcp } from '@better-auth/mcp'
-import { DEVICE_CODE_GRANT_TYPE, oauthDeviceAuthorization } from '@better-auth/oauth-provider'
+import { DEVICE_CODE_GRANT_TYPE, getOAuthProviderState, oauthDeviceAuthorization } from '@better-auth/oauth-provider'
 import { authOauthClientResourceTable, authOauthClientTable, authSchema } from '@tg-search/core'
 import { betterAuth } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import { jwt } from 'better-auth/plugins'
 
 import { ownerScopes, remoteScopes } from '../remote/scopes'
+import {
+  CHAT_GRANT_ID_CLAIM,
+  findChatGrantById,
+  findPendingChatGrant,
+  hasChatScopedAccess,
+  oauthChatGrantsPlugin,
+} from './chat-grants'
 import { TELEGRAM_PROVIDER_ID, telegramSessionSignIn } from './telegram-session'
 
 export type OAuthConfig = Extract<AuthConfig, { mode: 'oauth' }>
@@ -37,6 +46,7 @@ export function oauthUrls(config: OAuthConfig) {
 export interface CreateAuthOptions {
   db: CoreDB
   config: OAuthConfig
+  getApplication?: (accountId: string) => RemoteApplication
 }
 
 /**
@@ -46,7 +56,7 @@ export interface CreateAuthOptions {
  */
 export type Auth = BetterAuth
 
-export function createAuth({ db, config }: CreateAuthOptions): Auth {
+export function createAuth({ db, config, getApplication }: CreateAuthOptions): Auth {
   const { resource } = oauthUrls(config)
   // Token claims are issued after the instance exists, so the callback reads the context through this holder.
   const instance: { context?: Auth['$context'] } = {}
@@ -72,7 +82,34 @@ export function createAuth({ db, config }: CreateAuthOptions): Auth {
         clientRegistrationDefaultScopes: ['offline_access', ...ownerScopes],
         // Third-party clients register themselves (CIMD), so they can never ask for database administration; only `tgs-cli` can.
         clientRegistrationAllowedScopes: ['openid', 'profile', 'offline_access', ...ownerScopes],
-        customAccessTokenClaims: async ({ user }) => {
+        // Clients such as LobeHub/ChatGPT may pass `prompt=select_account`; route them to `/auth/sign-in`
+        // so signed-in users can confirm or switch their Telegram account before continuing to consent.
+        selectAccount: {
+          page: '/auth/sign-in',
+          shouldRedirect: () => false,
+        },
+        // Every chat-scoped authorization lands on `/auth/consent` so the user can choose specific chats
+        // (or all chats) per authorization instance rather than silently inheriting an earlier grant.
+        postLogin: {
+          page: '/auth/consent',
+          shouldRedirect: async ({ user, scopes }) => {
+            if (!hasChatScopedAccess(scopes))
+              return false
+            const state = await getOAuthProviderState()
+            if (!state?.query)
+              return true
+            const pending = await findPendingChatGrant(db, user.id, state.query)
+            return !pending
+          },
+          consentReferenceId: async ({ user }) => {
+            const state = await getOAuthProviderState()
+            if (!state?.query)
+              return undefined
+            const pending = await findPendingChatGrant(db, user.id, state.query)
+            return pending?.id
+          },
+        },
+        customAccessTokenClaims: async ({ user, referenceId }) => {
           if (!user || !instance.context)
             return {}
           // The linked Telegram account is keyed by the Telegram user ID proven by the MTProto login
@@ -82,12 +119,20 @@ export function createAuth({ db, config }: CreateAuthOptions): Auth {
             model: 'account',
             where: [{ field: 'userId', value: user.id }, { field: 'providerId', value: TELEGRAM_PROVIDER_ID }],
           })
-          return account ? { [TELEGRAM_ID_CLAIM]: account.accountId } : {}
+          const claims: Record<string, unknown> = account ? { [TELEGRAM_ID_CLAIM]: account.accountId } : {}
+          if (referenceId) {
+            const grant = await findChatGrantById(db, referenceId)
+            if (!grant || grant.revokedAt || grant.userId !== user.id)
+              throw new APIError('BAD_REQUEST', { error: 'invalid_grant', error_description: 'Authorization grant has been revoked' })
+            claims[CHAT_GRANT_ID_CLAIM] = grant.id
+          }
+          return claims
         },
       }),
       cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
       oauthDeviceAuthorization({ verificationUri: '/auth/device' }),
       telegramSessionSignIn(),
+      oauthChatGrantsPlugin({ db, getApplication }),
     ],
   })
   // NOTICE: the plugin-specific instance type is too large for declaration emit (TS7056), and its

@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import type { PublicClient } from '../../lib/server-auth'
+import type { ConsentChatItem, PublicClient } from '../../lib/server-auth'
 
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import AuthCard from '../../components/auth/AuthCard.vue'
+import ChatGrantPicker from '../../components/auth/ChatGrantPicker.vue'
 import ScopeList from '../../components/auth/ScopeList.vue'
 
 import { Button } from '../../components/ui/Button'
-import { currentOAuthQuery, getPublicClient, ServerAuthError, SIGN_IN_PATH, submitConsent } from '../../lib/server-auth'
+import {
+  currentOAuthQuery,
+  getConsentChats,
+  getPublicClient,
+  hasChatScopedScopes,
+  saveChatGrant,
+  ServerAuthError,
+  SIGN_IN_PATH,
+  submitConsent,
+} from '../../lib/server-auth'
 import { LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS } from '../login/styles'
 
 defineOptions({ layout: false })
@@ -20,6 +30,7 @@ const router = useRouter()
 
 const clientId = computed(() => typeof route.query.client_id === 'string' ? route.query.client_id : '')
 const scopes = computed(() => typeof route.query.scope === 'string' ? route.query.scope.split(' ').filter(Boolean) : [])
+const needsChatScope = computed(() => hasChatScopedScopes(scopes.value))
 const client = ref<PublicClient>()
 const clientHost = computed(() => {
   try {
@@ -29,8 +40,25 @@ const clientHost = computed(() => {
     return undefined
   }
 })
+
+const chatsLoading = ref(false)
+const accountConnected = ref(true)
+const chats = ref<ConsentChatItem[]>([])
+const chatMode = ref<'selected' | 'all'>('selected')
+const selectedChatIds = ref<string[]>([])
+
 const submitting = ref<'accept' | 'deny'>()
 const error = ref('')
+
+const canAllow = computed(() => {
+  if (submitting.value !== undefined)
+    return false
+  if (!needsChatScope.value)
+    return true
+  if (chatsLoading.value)
+    return false
+  return chatMode.value === 'all' || selectedChatIds.value.length > 0
+})
 
 onMounted(async () => {
   if (!clientId.value) {
@@ -38,7 +66,20 @@ onMounted(async () => {
     return
   }
   try {
-    client.value = await getPublicClient(clientId.value)
+    const clientPromise = getPublicClient(clientId.value)
+    if (needsChatScope.value) {
+      chatsLoading.value = true
+      const [loadedClient, loadedChats] = await Promise.all([clientPromise, getConsentChats()])
+      client.value = loadedClient
+      accountConnected.value = loadedChats.accountConnected
+      chats.value = loadedChats.chats
+      // Default to specific-chat selection when chats exist to minimize data exposure;
+      // fall back to all chats when the account has no synced or live chats yet.
+      chatMode.value = loadedChats.chats.length > 0 ? 'selected' : 'all'
+    }
+    else {
+      client.value = await clientPromise
+    }
   }
   catch (cause) {
     // The session expired between sign-in and consent; sign in again and return here.
@@ -47,15 +88,30 @@ onMounted(async () => {
     else
       error.value = t('serverAuth.consent.invalidRequest')
   }
+  finally {
+    chatsLoading.value = false
+  }
 })
 
 async function decide(accept: boolean) {
   submitting.value = accept ? 'accept' : 'deny'
   error.value = ''
   try {
-    window.location.assign(await submitConsent({ accept, oauthQuery: currentOAuthQuery() }))
+    const oauthQuery = currentOAuthQuery()
+    if (accept && needsChatScope.value) {
+      await saveChatGrant({
+        oauthQuery,
+        allChats: chatMode.value === 'all',
+        chatIds: chatMode.value === 'all' ? undefined : selectedChatIds.value,
+      })
+    }
+    window.location.assign(await submitConsent({ accept, oauthQuery }))
   }
-  catch {
+  catch (cause) {
+    if (cause instanceof ServerAuthError && cause.status === 401) {
+      await router.replace({ path: SIGN_IN_PATH, query: { redirect: route.fullPath } })
+      return
+    }
     error.value = t('serverAuth.consent.failed')
     submitting.value = undefined
   }
@@ -67,6 +123,7 @@ async function decide(accept: boolean) {
     icon="i-lucide-shield-check"
     :title="t('serverAuth.consent.title', { client: client?.name ?? clientId })"
     :description="clientHost ? t('serverAuth.consent.from', { host: clientHost }) : t('serverAuth.consent.description')"
+    :wide="needsChatScope"
   >
     <div class="space-y-6">
       <p v-if="error" role="alert" class="border border-destructive/30 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -74,6 +131,15 @@ async function decide(accept: boolean) {
       </p>
       <template v-if="client">
         <ScopeList :scopes="scopes" />
+        <ChatGrantPicker
+          v-if="needsChatScope"
+          v-model:mode="chatMode"
+          v-model:selected-ids="selectedChatIds"
+          :chats="chats"
+          :loading="chatsLoading"
+          :account-connected="accountConnected"
+          :disabled="submitting !== undefined"
+        />
         <p class="text-xs text-muted-foreground">
           {{ t('serverAuth.consent.notice') }}
         </p>
@@ -83,7 +149,7 @@ async function decide(accept: boolean) {
             type="button"
             size="lg"
             :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS"
-            :disabled="submitting !== undefined"
+            :disabled="!canAllow"
             @click="decide(true)"
           >
             <span v-if="submitting === 'accept'" class="i-lucide-loader-2 mr-2 animate-spin" />

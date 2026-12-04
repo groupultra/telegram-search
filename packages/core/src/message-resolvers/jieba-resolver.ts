@@ -12,6 +12,9 @@ export function createJiebaResolver(logger: Logger): MessageResolver {
   logger = logger.withContext('core:resolver:jieba')
 
   return {
+    phase: 'index',
+    cost: 'local',
+    match: message => Boolean(getIndexableContent(message)),
     run: async (opts: MessageResolverOpts) => {
       logger.verbose('Executing jieba resolver')
 

@@ -1,7 +1,7 @@
 {
   "name": "@tg-search/server",
   "type": "module",
-  "version": "1.7.0",
+  "version": "1.9.2",
   "exports": {
     "./types": "./src/types.ts"
   },

@@ -11,7 +11,8 @@ Node/H3 server for Telegram Search.
 | `src/auth/` | Better Auth instance (`better-auth.ts`), `TGS_AUTH` config, Telegram session sign-in (`telegram-session.ts`), token-to-principal resolution, Web session guard |
 | `src/remote/` | Remote methods shared by REST and MCP: executor (scopes, chat scope, audit), REST transport (`http.ts`), scopes, audit recorder, media links, account application |
 | `src/mcp/` | Streamable HTTP MCP endpoint and tool registration |
-| `src/app.ts`, `src/account.ts`, `src/events.ts` | WebSocket bridge and per-account Core state |
+| `src/sessions/` | Encrypted Telegram session storage and its restoration at startup (OAuth mode) |
+| `src/app.ts`, `src/account.ts` | WebSocket bridge (Eventa UI contracts and application invokes) and per-account Core state |
 | `src/apis/`, `src/storage/` | Web photo/sticker routes and media storage |
 
 ## Authorization modes
@@ -33,7 +34,7 @@ Node/H3 server for Telegram Search.
 
 ### Identity and tenancy
 
-Logging in to Telegram is the sign-in. The Web UI logs in over the WebSocket as before (phone code, two-step password, or a saved session). Once that account is ready, the browser sends `server:sign-in-ticket`, and the server answers with a ticket for the Telegram user the runtime is logged in as; the identity never comes from the request. The browser exchanges the ticket at `POST /api/auth/sign-in/telegram-session` for a session cookie. Tickets are random, stored only as a SHA-256 hash, expire after two minutes, and are consumed atomically on first use.
+Logging in to Telegram is the sign-in. The Web UI logs in over the WebSocket as before (phone code, two-step password, or a saved session). Once that account is ready, the browser invokes the sign-in ticket contract, and the server answers with a ticket for the Telegram user the runtime is logged in as; the identity never comes from the request. The browser exchanges the ticket at `POST /api/auth/sign-in/telegram-session` for a session cookie. Tickets are random, stored only as a SHA-256 hash, expire after two minutes, and are consumed atomically on first use.
 
 The linked account (`providerId: "telegram"`) is keyed by the Telegram user ID, which access tokens carry as `telegram_id`. Better Auth requires an email address and Telegram provides none, so each user gets a synthetic `tg-<id>@users.telegram.invalid` address; email sign-in and linking by email are disabled.
 
@@ -50,7 +51,7 @@ An access token may act only on the TGS account whose `platform_user_id` equals 
 | `media:read` | `media.read`, `media.createLink` |
 | `database:admin` | `database.indexes.list`, `database.indexes.drop`, `database.indexes.rebuild`, `database.vector.get`, `database.vector.set` |
 
-The server removes `database:admin` from every token whose user is not listed in `TGS_ADMIN_TELEGRAM_IDS`, whatever the consent screen granted. An owner token reads every chat of its own account; chat-level grants are not available yet.
+The server removes `database:admin` from every token whose user is not listed in `TGS_ADMIN_TELEGRAM_IDS`, whatever the consent screen granted. On `/auth/consent`, users can grant access to either selected chats or all chats of their own account. Each authorization receives its own grant ID (`chat_grant_id` claim, persisted in `auth_oauth_chat_grants` and preserved across refresh tokens), so the same user can grant different chat subsets to multiple instances of the same OAuth client and revoke individual grants from Settings. CLI device-flow tokens (`tgs-cli`) keep owner all-chat access.
 
 ### Clients
 
@@ -58,7 +59,7 @@ The server removes `database:admin` from every token whose user is not listed in
 - **Codex** adds the same URL as a remote MCP server and signs in with `codex mcp login <name>`.
 - **The CLI** uses the public `tgs-cli` client and the device authorization grant: `tgs remote login` prints a verification URL and code to approve in a browser signed in to this server's Web UI. See the CLI README.
 
-The sign-in (`/auth/sign-in`), consent (`/auth/consent`), and device approval (`/auth/device`) pages belong to the Web UI. `TGS_PUBLIC_URL` is the origin that serves both the Web UI and these routes, so a proxy in front of the server must forward `/api/auth/` without stripping its prefix, and `/mcp`, `/v1/remote/`, and `/.well-known/oauth-*` unchanged. The bundled `docker/nginx.conf` does this. Until a Web UI release with these pages is deployed, `TGS_AUTH=oauth` cannot complete a browser sign-in. Third-party MCP clients cannot request `database:admin`; only the `tgs-cli` client can.
+The sign-in (`/auth/sign-in`), consent (`/auth/consent`), and device approval (`/auth/device`) pages belong to the Web UI. `TGS_PUBLIC_URL` is the origin that serves both the Web UI and these routes, so a proxy in front of the server must forward `/api/auth/` without stripping its prefix, and `/mcp`, `/v1/remote/`, and `/.well-known/oauth-*` unchanged. The bundled `docker/nginx.conf` does this. Third-party MCP clients cannot request `database:admin`; only the `tgs-cli` client can.
 
 Run the server behind a proxy that preserves the `Host` header (for nginx, `proxy_set_header Host $host;`). `/mcp` rejects requests whose host differs from `TGS_PUBLIC_URL`, and browser requests whose `Origin` names another host.
 
@@ -70,7 +71,7 @@ Each remote method is one tool named with `_` instead of `.` (`messages_search`)
 
 `POST /v1/remote/:method` accepts JSON and `Authorization: Bearer <access token>`, with the same methods as the MCP tools. The token must be issued for the `<TGS_PUBLIC_URL>/mcp` resource. Requests reuse protocol validation and the Core application. The server selects the account from the token, never from request input. No sync, arbitrary RPC, filesystem export, or account-management endpoint is exposed.
 
-Indexed queries and selected-chat discovery use the existing server database even after restart. Listing every chat and reading live Telegram messages require an active, authorized account runtime on this server and return `TELEGRAM_NOT_CONNECTED` otherwise. This API does not restore Telegram sessions after restart or migrate/merge local data. Use HTTPS termination and an ingress request-rate limit; responses must not be cached.
+Indexed queries and selected-chat discovery use the existing server database even after restart. Listing every chat and reading live Telegram messages require an active, authorized account runtime on this server and return `TELEGRAM_NOT_CONNECTED` otherwise. With `TGS_AUTH=oauth`, the server reconnects the stored Telegram sessions after a restart (see [Telegram session storage](#telegram-session-storage)); until an account's runtime is ready again, it returns `TELEGRAM_NOT_CONNECTED`. This API does not migrate or merge local data. Use HTTPS termination and an ingress request-rate limit; responses must not be cached.
 
 ### Database maintenance
 
@@ -98,4 +99,17 @@ Every authenticated request writes an append-only row to `remote_audit_events` b
 
 With `TGS_AUTH=oauth`, `/mcp` and `/v1/remote/*` require an access token, and `/v1/photos/*` and `/v1/stickers/*` require a signed-in session. `/ws` stays open to signed-out browsers because the Telegram login runs over it; as in the single-user mode, its unguessable client-chosen `sessionId` scopes the account runtime. Upgrades whose `Origin` is not `TGS_PUBLIC_URL` are refused with 403. Anyone who can log in to a Telegram account can sign up. Photo and sticker routes check the session, not the photo's account, so a signed-in user who knows another account's media ID can fetch it. The server process and database administrators remain trusted: the server can read every account it serves. Do not log request bodies, tokens, or query text in production; set an appropriate production log level.
 
-The `/ws` route creates account-scoped Eventa peer contexts and keeps HTTP for health checks and binary photo/sticker delivery. During the UI migration, true realtime domain notifications continue to share the same WebSocket connection.
+### Telegram session storage
+
+With `TGS_AUTH=oauth`, the server stores the Telegram session of each account whose runtime becomes ready, so it can reconnect the account after a restart. Without it, every deployment disconnected all accounts until each user opened the Web UI again, and MCP and CLI clients could not read live data in between.
+
+- **Table**: `account_telegram_sessions`, one row per account (the latest login wins); deleting the account deletes the row.
+- **Encryption**: AES-256-GCM with a key derived from `BETTER_AUTH_SECRET` (HKDF-SHA256, used only for this purpose). The account ID is authenticated data, so a row moved to another account does not decrypt. The ciphertext holds the session string and the Web UI's `sessionId`.
+- **Restoration**: after the server starts listening, it logs in each stored session in the background, four at a time, under the `sessionId` its browser used. A browser that reconnects with that `sessionId` reattaches to the restored runtime instead of starting a second client with the same authorization key.
+- **One instance at a time**: Telegram invalidates an authorization key that sends requests over two connections at once (`AUTH_KEY_DUPLICATED`), and a deployment can run the old and new instance side by side. A lease in `runtime_leases` serializes them: the new instance restores only after the old one has disconnected its clients and released the lease on `SIGTERM`, or after a crashed instance's lease expires (30 seconds without renewal). Run one replica per database; the account runtimes are per process.
+- **Removal**: a logout from the Web UI deletes the row. A session that Telegram rejects at restoration (logged out elsewhere, or `AUTH_KEY_DUPLICATED`) is deleted. A network failure or a timeout keeps the row for the next start.
+- **Secret rotation**: a row sealed with another secret is skipped and logged, not deleted; the account's next login replaces it.
+
+This protects sessions against a reader of the database or its backups who does not have `BETTER_AUTH_SECRET`. It does not protect against the server process or anyone who holds the secret: the server must decrypt sessions to connect to Telegram. The single-user mode stores no session on the server.
+
+The `/ws` route creates account-scoped Eventa peer contexts and keeps HTTP for health checks and binary photo/sticker delivery. Every WebSocket frame except the heartbeat is an Eventa frame. A client reaches core only through the UI command contracts in `@tg-search/core` (`src/ui/contracts.ts`): each command is validated with Valibot, unknown fields are dropped, and handlers take the account from the server-side context. Internal core events (storage writes, message processing, Telegram updates, account setup) have no contract and cannot be sent by a client. Listed core events are forwarded back as UI notifications; payloads over 1 MB are sent without data.

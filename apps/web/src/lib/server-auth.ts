@@ -28,6 +28,61 @@ export interface DeviceAuthorization {
   scopes: string[]
 }
 
+export type ConsentChatType = 'user' | 'bot' | 'channel' | 'group' | 'supergroup'
+export type ChatFilterCategory = 'all' | 'groups' | 'channels' | 'direct'
+
+export interface ConsentChatItem {
+  id: string
+  name: string
+  type: ConsentChatType
+  username?: string
+  lastMessageAt?: number
+}
+
+export interface ConsentChatsResult {
+  accountConnected: boolean
+  source: 'live' | 'stored' | 'none'
+  chats: ConsentChatItem[]
+}
+
+export interface ActiveChatGrant {
+  id: string
+  clientId: string
+  clientName: string
+  clientUri?: string
+  allChats: boolean
+  chats: Array<{ id: string, name?: string, type?: string }>
+  scopes: string[]
+  createdAt: string
+}
+
+const CHAT_SCOPED_RESOURCE_SCOPES = new Set(['chats:read', 'messages:read', 'media:read'])
+
+export function hasChatScopedScopes(scopes: readonly string[]): boolean {
+  return scopes.some(scope => CHAT_SCOPED_RESOURCE_SCOPES.has(scope))
+}
+
+export function filterConsentChats(
+  chats: readonly ConsentChatItem[],
+  options: { query?: string, category?: ChatFilterCategory } = {},
+): ConsentChatItem[] {
+  const category = options.category ?? 'all'
+  const needle = options.query?.trim().toLowerCase() ?? ''
+  return chats.filter((chat) => {
+    if (category === 'groups' && chat.type !== 'group' && chat.type !== 'supergroup')
+      return false
+    if (category === 'channels' && chat.type !== 'channel')
+      return false
+    if (category === 'direct' && chat.type !== 'user' && chat.type !== 'bot')
+      return false
+    if (!needle)
+      return true
+    return chat.name.toLowerCase().includes(needle)
+      || chat.id.toLowerCase().includes(needle)
+      || (chat.username?.toLowerCase().includes(needle.replace(/^@/, '')) ?? false)
+  })
+}
+
 export class ServerAuthError extends Error {
   constructor(public readonly status: number, public readonly code: string | undefined, message: string) {
     super(message)
@@ -49,13 +104,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T
 }
 
+export interface ServerSessionUser {
+  id: string
+  name?: string
+}
+
 /**
  * `disabled` when the server runs without OAuth (`TGS_AUTH=none`): the auth
  * routes do not exist there, so the session endpoint answers 404.
  */
 export async function getServerAuthStatus(): Promise<ServerAuthStatus> {
   try {
-    const session = await request<{ user?: { id: string } } | null>('/get-session')
+    const session = await request<{ user?: ServerSessionUser } | null>('/get-session')
     return session?.user ? 'signed-in' : 'signed-out'
   }
   catch (error) {
@@ -63,6 +123,25 @@ export async function getServerAuthStatus(): Promise<ServerAuthStatus> {
       return 'disabled'
     throw error
   }
+}
+
+/** Returns the signed-in server user, or `undefined` when signed out or OAuth is disabled. */
+export async function getServerSessionUser(): Promise<ServerSessionUser | undefined> {
+  try {
+    const session = await request<{ user?: ServerSessionUser } | null>('/get-session')
+    return session?.user
+  }
+  catch (error) {
+    if (error instanceof ServerAuthError && error.status === 404)
+      return undefined
+    throw error
+  }
+}
+
+export function hasPromptValue(prompt: unknown, target: string): boolean {
+  if (typeof prompt !== 'string')
+    return false
+  return prompt.split(' ').includes(target)
 }
 
 /** Only same-origin paths may follow sign-in, so a crafted link cannot redirect elsewhere. */
@@ -114,6 +193,18 @@ export function currentOAuthQuery(): string {
   return window.location.search.replace(/^\?/, '')
 }
 
+/** Completes an OAuth `prompt=select_account` confirmation for an already signed-in user. */
+export async function continueAccountSelection(oauthQuery: string): Promise<string> {
+  const result = await request<{ url?: string, redirect_uri?: string }>('/oauth2/continue', {
+    method: 'POST',
+    body: JSON.stringify({ selected: true, oauth_query: oauthQuery }),
+  })
+  const url = result.url ?? result.redirect_uri
+  if (!url)
+    throw new ServerAuthError(500, undefined, 'The server did not return a redirect URL')
+  return url
+}
+
 /** Completes the consent step and returns the URL that hands the authorization code to the client. */
 export async function submitConsent(options: { accept: boolean, oauthQuery: string }): Promise<string> {
   const result = await request<{ url?: string, redirect_uri?: string }>('/oauth2/consent', {
@@ -124,6 +215,37 @@ export async function submitConsent(options: { accept: boolean, oauthQuery: stri
   if (!url)
     throw new ServerAuthError(500, undefined, 'The server did not return a redirect URL')
   return url
+}
+
+/** Loads the signed-in user's Telegram chats for selection on the OAuth consent page. */
+export async function getConsentChats(): Promise<ConsentChatsResult> {
+  return request<ConsentChatsResult>('/oauth2/consent-chats')
+}
+
+/** Saves the user's chosen chat scope for the signed authorization request before consent completes. */
+export async function saveChatGrant(options: { oauthQuery: string, allChats: boolean, chatIds?: string[] }): Promise<{ grantId: string, allChats: boolean, chatIds: string[] }> {
+  return request<{ grantId: string, allChats: boolean, chatIds: string[] }>('/oauth2/chat-grant', {
+    method: 'POST',
+    body: JSON.stringify({
+      oauth_query: options.oauthQuery,
+      allChats: options.allChats,
+      ...(options.allChats ? {} : { chatIds: options.chatIds ?? [] }),
+    }),
+  })
+}
+
+/** Lists active OAuth chat grants authorized by the signed-in user. */
+export async function listChatGrants(): Promise<ActiveChatGrant[]> {
+  const result = await request<{ grants: ActiveChatGrant[] }>('/oauth2/chat-grants')
+  return result.grants
+}
+
+/** Revokes one OAuth chat grant and invalidates its tokens immediately. */
+export async function revokeChatGrant(grantId: string): Promise<void> {
+  await request('/oauth2/chat-grants/revoke', {
+    method: 'POST',
+    body: JSON.stringify({ grantId }),
+  })
 }
 
 export function normalizeUserCode(value: string): string {
