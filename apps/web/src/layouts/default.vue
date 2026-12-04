@@ -1,53 +1,49 @@
 <script lang="ts" setup>
-import buildTime from '~build/time'
-
-import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
-import { abbreviatedSha as gitShortSha } from '~build/git'
-import { version as pkgVersion } from '~build/package'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { breakpointsTailwind, useBreakpoints, useStorage } from '@vueuse/core'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
-import AppSidebar from '../components/layout/AppSidebar.vue'
+import ChatListSection from '../components/layout/ChatListSection.vue'
 import MobileNav from '../components/layout/MobileNav.vue'
+import NavRail from '../components/layout/NavRail.vue'
 import SearchDialog from '../components/SearchDialog.vue'
 import AIChatPage from '../pages/ai-chat.vue'
 
 import { Dialog, DialogContent } from '../components/ui/Dialog'
+import { TooltipProvider } from '../components/ui/Tooltip'
 import { useGlobalSearchDialog } from '../composables/use-global-search-dialog'
+import { useTheme } from '../composables/use-theme'
+
+useTheme()
 
 const route = useRoute()
 const isAIChatDrawerOpen = ref(false)
 const aiChatDrawerChatIds = ref<number[]>([])
+const chatSearchQuery = ref('')
+const lastChatPath = ref('/chats')
+const isChatSidebarCollapsed = useStorage('tg-search:chat-sidebar-collapsed', false)
 
-// --- Build info using unplugin-info ---
-const buildVersionLabel = computed(() => {
-  const version = pkgVersion ?? 'dev'
-  const commit = gitShortSha
-  return commit ? `${version} (${commit})` : version
-})
-
-const buildTimeLabel = computed(() => {
-  const date = new Date(buildTime)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(date)
-})
-// --------------------------------------
-
-// Use VueUse breakpoints for responsive design
 const breakpoints = useBreakpoints(breakpointsTailwind)
-const isMobile = breakpoints.smaller('md') // < 768px
+const isMobile = breakpoints.smaller('md')
 
-// Computed classes for responsive design
-const sidebarClasses = computed(() => {
-  return {
-    container: isMobile.value ? 'hidden' : 'w-80',
-  }
+const isChatsWorkspace = computed(() => {
+  return route.path === '/chats' || route.path.startsWith('/chat/')
 })
+
+const isStandaloneAuthRoute = computed(() => {
+  return route.path === '/login' || route.path.startsWith('/auth/')
+})
+
+watch(() => route.fullPath, (fullPath) => {
+  if (fullPath.startsWith('/chat/')) {
+    lastChatPath.value = fullPath
+  }
+}, { immediate: true })
+
+provide('toggleChatSidebar', () => {
+  isChatSidebarCollapsed.value = !isChatSidebarCollapsed.value
+})
+provide('isChatSidebarCollapsed', isChatSidebarCollapsed)
 
 const OPEN_GLOBAL_SEARCH_EVENT = 'tg-search:open-global-search'
 const OPEN_AI_CHAT_EVENT = 'tg-search:open-ai-chat'
@@ -107,71 +103,67 @@ watch(isAIChatDrawerOpen, (open) => {
 </script>
 
 <template>
-  <div
-    class="h-screen w-full flex overflow-hidden bg-background text-sm font-medium"
-  >
-    <!-- Login Overlay -->
-    <div
-      v-if="$route.path === '/login'"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-background/20 backdrop-blur-[2px]"
-    >
-      <RouterView />
+  <TooltipProvider :delay-duration="220">
+    <!-- Standalone Auth / Login Pages (no NavRail or workspace frame) -->
+    <div v-if="isStandaloneAuthRoute" class="w-full bg-[var(--surface-canvas)] text-[var(--fg-primary)] min-h-dvh">
+      <RouterView :key="$route.fullPath" />
     </div>
 
-    <!-- Main Application Structure (Always Rendered) -->
-    <div class="h-full w-full flex overflow-hidden">
-      <!-- Mobile Nav -->
-      <MobileNav v-if="isMobile && $route.path !== '/login' && !$route.path.startsWith('/chat/')" />
-
-      <!-- Sidebar -->
-      <div
+    <!-- Main Application Shell -->
+    <div v-else class="w-full flex overflow-hidden bg-[var(--surface-canvas)] text-[var(--fg-primary)] h-dvh">
+      <!-- Desktop Primary Navigation Rail -->
+      <NavRail
         v-if="!isMobile"
-        :class="sidebarClasses.container"
-        class="flex flex-col border-r bg-card h-dvh"
-      >
-        <AppSidebar />
-      </div>
+        :last-chat-path="lastChatPath"
+        @open-search="openGlobalSearch"
+      />
 
-      <!-- Main content -->
+      <!-- Framed Application Workspace -->
       <div
-        class="relative flex flex-1 flex-col overflow-auto bg-background"
-        :class="{ 'ml-0': isMobile, 'pb-24': isMobile && !$route.path.startsWith('/chat/') && $route.path !== '/chats' }"
+        class="min-w-0 flex flex-1 overflow-hidden"
+        :class="!isMobile ? 'py-2 pr-2' : ''"
       >
-        <!-- Only render main content router-view if NOT login page to avoid duplicate views -->
-        <RouterView v-if="$route.path !== '/login'" :key="$route.fullPath" />
-
-        <!-- Placeholder for main content when login overlay is active -->
-        <div v-else class="pointer-events-none flex flex-1 flex-col gap-4 overflow-hidden p-4 opacity-100 blur-[2px] filter md:p-6">
-          <div class="h-14 w-full rounded-xl bg-muted/60" />
-          <div class="grid grid-cols-1 flex-1 gap-4 md:grid-cols-3">
-            <div class="rounded-xl bg-muted/50 md:col-span-1" />
-            <div class="rounded-xl bg-muted/40 md:col-span-2" />
-          </div>
-        </div>
-
-        <!-- Version info -->
         <div
-          v-if="!$route.path.startsWith('/chat/')"
-          class="pointer-events-none fixed bottom-3 right-3 z-10 flex items-center gap-2 text-xs text-muted-foreground opacity-50"
+          class="h-full min-w-0 w-full flex overflow-hidden bg-[var(--surface-panel)]"
+          :class="!isMobile ? 'rounded-[14px] border border-[var(--border-subtle)] shadow-[var(--shadow-xs)]' : ''"
         >
-          <span class="truncate">{{ buildVersionLabel }}</span>
-          <span
-            v-if="buildTimeLabel"
-            class="truncate"
-          >{{ buildTimeLabel }}</span>
+          <!-- Context-aware Chats Split Pane (Desktop only, strictly on /chats and /chat/:id) -->
+          <div
+            v-if="!isMobile && isChatsWorkspace && !isChatSidebarCollapsed"
+            class="h-full w-76 flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]"
+          >
+            <ChatListSection
+              v-model:search-query="chatSearchQuery"
+              show-header
+              @collapse="isChatSidebarCollapsed = true"
+            />
+          </div>
+
+          <!-- Active Workspace Page -->
+          <main
+            class="relative min-w-0 flex flex-1 flex-col overflow-hidden bg-[var(--surface-panel)]"
+            :class="isMobile && !$route.path.startsWith('/chat/') ? 'pb-14' : ''"
+          >
+            <RouterView :key="$route.fullPath" />
+          </main>
         </div>
       </div>
+
+      <!-- Mobile Bottom Tab Bar -->
+      <MobileNav v-if="isMobile" />
     </div>
-  </div>
 
-  <SearchDialog v-model:open="isGlobalSearchOpen" :chat-id="searchChatId" />
+    <!-- Global Search Command Palette -->
+    <SearchDialog v-model:open="isGlobalSearchOpen" :chat-id="searchChatId" />
 
-  <Dialog v-model:open="isAIChatDrawerOpen">
-    <DialogContent
-      class="left-auto right-0 top-0 h-screen max-w-[min(760px,100vw)] w-full translate-x-0 translate-y-0 border-0 border-l rounded-none p-0"
-      :show-close-button="true"
-    >
-      <AIChatPage :chat-ids="aiChatDrawerChatIds" />
-    </DialogContent>
-  </Dialog>
+    <!-- Slide-over AI Chat Drawer (triggered from Chat AI Context selection) -->
+    <Dialog v-model:open="isAIChatDrawerOpen">
+      <DialogContent
+        class="left-auto right-0 top-0 max-w-[min(680px,100vw)] w-full translate-x-0 translate-y-0 border-0 border-l border-[var(--border-default)] rounded-none p-0 shadow-[var(--shadow-overlay)] h-dvh"
+        :show-close-button="false"
+      >
+        <AIChatPage :chat-ids="aiChatDrawerChatIds" is-drawer @close="isAIChatDrawerOpen = false" />
+      </DialogContent>
+    </Dialog>
+  </TooltipProvider>
 </template>

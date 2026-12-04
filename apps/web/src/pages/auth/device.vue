@@ -9,9 +9,9 @@ import AuthCard from '../../components/auth/AuthCard.vue'
 import ScopeList from '../../components/auth/ScopeList.vue'
 
 import { Button } from '../../components/ui/Button'
+import { FormField } from '../../components/ui/FormField'
 import { Input } from '../../components/ui/Input'
 import { decideDeviceAuthorization, getDeviceAuthorization, getPublicClient, normalizeUserCode, ServerAuthError, SIGN_IN_PATH } from '../../lib/server-auth'
-import { LOGIN_DESKTOP_INPUT_CLASS, LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS } from '../login/styles'
 
 defineOptions({ layout: false })
 
@@ -64,7 +64,6 @@ async function decide(approve: boolean) {
     decided.value = approve ? 'approved' : 'denied'
   }
   catch (cause) {
-    // The session expired after the lookup; sign in again and come back to this code.
     if (cause instanceof ServerAuthError && cause.status === 401)
       await signInAndReturn()
     else
@@ -87,55 +86,62 @@ onMounted(() => {
     :title="t('serverAuth.device.title')"
     :description="decided ? undefined : authorization ? t('serverAuth.device.confirm', { client: client?.name ?? client?.clientId ?? '' }) : t('serverAuth.device.description')"
   >
-    <div class="space-y-6">
-      <p v-if="error" role="alert" class="border border-destructive/30 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+    <div class="space-y-5">
+      <p
+        v-if="error"
+        role="alert"
+        class="border border-[var(--status-danger)]/25 rounded-[10px] bg-[var(--status-danger-soft)] px-3.5 py-2.5 text-xs text-[var(--status-danger-fg)]"
+      >
         {{ error }}
       </p>
 
-      <div v-if="decided" class="text-center">
-        <span :class="decided === 'approved' ? 'i-lucide-circle-check text-primary' : 'i-lucide-circle-x text-muted-foreground'" class="mx-auto mb-4 block h-12 w-12" />
-        <p class="text-base">
+      <div v-if="decided" class="flex flex-col items-center py-3 text-center space-y-3">
+        <div
+          class="h-11 w-11 flex items-center justify-center rounded-full"
+          :class="decided === 'approved'
+            ? 'bg-[var(--status-success-soft)] text-[var(--status-success-fg)]'
+            : 'bg-[var(--surface-subtle)] text-[var(--fg-tertiary)]'"
+        >
+          <span :class="decided === 'approved' ? 'i-lucide-check' : 'i-lucide-x'" class="h-5 w-5" />
+        </div>
+        <p class="text-sm text-[var(--fg-primary)]">
           {{ decided === 'approved' ? t('serverAuth.device.approved') : t('serverAuth.device.denied') }}
         </p>
       </div>
 
       <template v-else-if="authorization">
-        <p class="text-center text-2xl tracking-[0.3em] font-mono">
+        <div class="border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-subtle)] py-3 text-center text-2xl text-[var(--fg-primary)] font-semibold tracking-[0.25em] font-mono">
           {{ authorization.userCode }}
-        </p>
+        </div>
         <ScopeList :scopes="authorization.scopes" />
-        <div class="flex flex-col gap-3">
-          <Button as="button" type="button" size="lg" :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS" :disabled="isLoading" @click="decide(true)">
-            <span v-if="isLoading" class="i-lucide-loader-2 mr-2 animate-spin" />
+        <div class="flex flex-col gap-2">
+          <Button type="button" variant="primary" size="lg" block :loading="isLoading" @click="decide(true)">
             {{ t('serverAuth.device.approve') }}
           </Button>
-          <Button as="button" type="button" variant="ghost" size="lg" class="w-full rounded-xl" :disabled="isLoading" @click="decide(false)">
+          <Button type="button" variant="ghost" size="md" block :disabled="isLoading" @click="decide(false)">
             {{ t('serverAuth.device.deny') }}
           </Button>
         </div>
       </template>
 
-      <form v-else class="space-y-6" @submit.prevent="lookUp">
-        <div class="space-y-3">
-          <label for="userCode" class="text-sm font-medium">{{ t('serverAuth.device.code') }}</label>
-          <div class="group relative">
-            <div class="absolute left-3 top-1/2 text-muted-foreground transition-colors -translate-y-1/2 group-focus-within:text-primary">
-              <span class="i-lucide-key-round h-5 w-5" />
-            </div>
+      <form v-else class="space-y-4" @submit.prevent="lookUp">
+        <FormField :label="t('serverAuth.device.code')" html-for="userCode">
+          <div class="relative">
+            <span class="i-lucide-key-round pointer-events-none absolute left-3 top-1/2 h-4 w-4 text-[var(--fg-tertiary)] -translate-y-1/2" />
             <Input
               id="userCode"
               v-model="userCode"
               type="text"
+              size="lg"
               autocomplete="one-time-code"
               autocapitalize="characters"
-              :class="`${LOGIN_DESKTOP_INPUT_CLASS} font-mono uppercase tracking-widest`"
+              class="pl-9.5 tracking-widest font-mono uppercase"
               required
               :disabled="isLoading"
             />
           </div>
-        </div>
-        <Button as="button" type="submit" size="lg" :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS" :disabled="isLoading">
-          <span v-if="isLoading" class="i-lucide-loader-2 mr-2 animate-spin" />
+        </FormField>
+        <Button type="submit" variant="primary" size="lg" block :loading="isLoading">
           {{ t('login.continue') }}
         </Button>
       </form>

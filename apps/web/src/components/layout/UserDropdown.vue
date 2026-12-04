@@ -31,20 +31,20 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-const isMobile = useMediaQuery('(max-width: 768px)')
+const isMobile = useMediaQuery('(max-width: 767px)')
 const isOpen = ref(false)
 
 const accountStore = useAccountStore()
 const { isReady } = storeToRefs(accountStore)
-const { activeSessionId } = storeToRefs(useSessionStore())
-const { activeSession } = storeToRefs(useSessionStore())
+const { activeSessionId, activeSession } = storeToRefs(useSessionStore())
 
 function handleLoginLogout() {
+  isOpen.value = false
   if (isReady.value) {
     accountStore.handleAuth().logout()
   }
   else {
-    router.push({
+    void router.push({
       path: '/login',
       query: { redirect: route.fullPath },
     })
@@ -52,8 +52,9 @@ function handleLoginLogout() {
 }
 
 function handleAddAccount() {
+  isOpen.value = false
   accountStore.handleAuth().addNewAccount()
-  router.push({
+  void router.push({
     path: '/login',
     query: { redirect: route.fullPath },
   })
@@ -61,6 +62,7 @@ function handleAddAccount() {
 
 function handleSwitchAccount(sessionId: string) {
   accountStore.handleAuth().switchAccount(sessionId)
+  isOpen.value = false
 }
 
 const username = computed(() => activeSession.value?.me?.name)
@@ -74,6 +76,7 @@ const allAccounts = computed(() => accountStore.handleAuth().getAllAccounts())
       <slot>
         <button
           v-if="activeSession?.me?.id != null"
+          type="button"
           class="h-8 w-8 overflow-hidden rounded-full transition-transform active:scale-95"
         >
           <EntityAvatar
@@ -82,26 +85,26 @@ const allAccounts = computed(() => accountStore.handleAuth().getAllAccounts())
             entity-type="user"
             :name="activeSession.me.name"
             size="sm"
-            class="h-full w-full"
           />
         </button>
         <button
           v-else
-          class="h-8 w-8 flex items-center justify-center rounded-full bg-muted text-muted-foreground transition-transform active:scale-95"
+          type="button"
+          class="h-8 w-8 flex items-center justify-center border border-[var(--border-default)] rounded-full bg-[var(--surface-subtle)] text-[var(--fg-tertiary)]"
         >
           <span class="i-lucide-user h-4 w-4" />
         </button>
       </slot>
     </DrawerTrigger>
     <DrawerPortal>
-      <DrawerOverlay class="fixed inset-0 z-50 bg-black/40" />
+      <DrawerOverlay class="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px]" />
       <DrawerContent
-        class="fixed bottom-0 left-0 right-0 z-50 mt-24 h-[62vh] max-h-[62vh] flex flex-col rounded-t-[10px] bg-background outline-none"
+        class="fixed bottom-0 left-0 right-0 z-50 flex flex-col border-t border-[var(--border-default)] rounded-t-[18px] bg-[var(--surface-elevated)] outline-none"
       >
-        <div class="flex-1 rounded-t-[10px] bg-background p-4">
-          <div class="mx-auto mb-8 h-1.5 w-12 flex-shrink-0 rounded-full bg-muted" />
+        <div class="p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div class="mx-auto mb-5 h-1 w-10 rounded-full bg-[var(--border-strong)]" />
 
-          <div class="mb-6 flex flex-col items-center gap-4">
+          <div class="mb-5 flex items-center gap-3.5 border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-subtle)] p-3.5">
             <EntityAvatar
               v-if="activeSession?.me?.id != null"
               :id="activeSession.me.id"
@@ -109,28 +112,31 @@ const allAccounts = computed(() => accountStore.handleAuth().getAllAccounts())
               entity-type="user"
               :name="activeSession.me.name"
               size="lg"
-              class="h-24 w-24 shadow-xl ring-4 ring-background"
             />
-            <div class="text-center">
-              <DrawerTitle class="text-2xl font-bold">
-                {{ activeSession?.me?.name || t('common.unknown') }}
+            <div v-else class="h-11 w-11 flex items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--fg-tertiary)]">
+              <span class="i-lucide-user h-5 w-5" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <DrawerTitle class="truncate text-[15px] text-[var(--fg-primary)] font-semibold">
+                {{ activeSession?.me?.name || t('settings.notLoggedIn') }}
               </DrawerTitle>
-              <DrawerDescription class="text-muted-foreground">
-                ID: {{ activeSession?.me?.id }}
+              <DrawerDescription v-if="activeSession?.me?.id" class="mt-0.5 text-xs text-[var(--fg-tertiary)] font-mono">
+                ID {{ activeSession.me.id }}
               </DrawerDescription>
             </div>
           </div>
 
-          <div class="grid gap-2">
-            <div class="px-2 py-1 text-sm text-muted-foreground font-medium">
+          <div v-if="allAccounts.length > 0" class="mb-4 space-y-1">
+            <div class="px-2 py-1 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.05em] uppercase">
               {{ t('settings.switchAccount') }}
             </div>
             <button
-              v-for="account in accountStore.handleAuth().getAllAccounts()"
+              v-for="account in allAccounts"
               :key="account.uuid"
-              class="flex items-center gap-4 rounded-xl p-3 transition-colors active:bg-muted hover:bg-muted/50"
-              :class="{ 'bg-muted/30': account.uuid === activeSessionId }"
-              @click="handleSwitchAccount(account.uuid); isOpen = false"
+              type="button"
+              class="w-full flex items-center gap-3 rounded-[10px] px-2.5 py-2 text-left transition-colors"
+              :class="account.uuid === activeSessionId ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-hover)]'"
+              @click="handleSwitchAccount(account.uuid)"
             >
               <EntityAvatar
                 v-if="account.me?.id"
@@ -138,35 +144,36 @@ const allAccounts = computed(() => accountStore.handleAuth().getAllAccounts())
                 entity="other"
                 entity-type="user"
                 :name="account.me.name"
-                size="md"
-                class="h-12 w-12 ring-2 ring-border/20"
+                size="sm"
               />
-              <div class="flex flex-1 flex-col items-start gap-1">
-                <span class="font-semibold">{{ account.me?.name || t('common.unknown') }}</span>
-                <span class="text-xs text-muted-foreground font-mono">ID: {{ account.me?.id }}</span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm text-[var(--fg-primary)] font-medium">
+                  {{ account.me?.name || t('common.unknown') }}
+                </p>
+                <p class="truncate text-xs text-[var(--fg-tertiary)] font-mono">
+                  ID {{ account.me?.id }}
+                </p>
               </div>
-              <div v-if="account.uuid === activeSessionId" class="h-3 w-3 rounded-full bg-primary shadow-sm" />
+              <span v-if="account.uuid === activeSessionId" class="i-lucide-check h-4 w-4 text-[var(--accent-soft-fg)]" />
             </button>
           </div>
 
-          <div class="grid mt-8 gap-2">
+          <div class="border-t border-[var(--border-subtle)] pt-3 space-y-1">
             <button
-              class="flex items-center gap-3 rounded-xl p-3 text-foreground font-medium transition-colors active:bg-muted hover:bg-muted/50"
+              type="button"
+              class="w-full flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-sm text-[var(--fg-primary)] font-medium hover:bg-[var(--surface-hover)]"
               @click="handleAddAccount"
             >
-              <div class="h-10 w-10 flex items-center justify-center rounded-full bg-muted">
-                <span class="i-lucide-plus h-5 w-5" />
-              </div>
+              <span class="i-lucide-plus h-4 w-4 text-[var(--fg-secondary)]" />
               {{ t('settings.addAccount') }}
             </button>
 
             <button
-              class="flex items-center gap-3 rounded-xl p-3 text-destructive font-medium transition-colors active:bg-destructive/20 hover:bg-destructive/10"
+              type="button"
+              class="w-full flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-sm text-[var(--status-danger-fg)] font-medium hover:bg-[var(--status-danger-soft)]"
               @click="handleLoginLogout"
             >
-              <div class="h-10 w-10 flex items-center justify-center rounded-full bg-destructive/10">
-                <span class="i-lucide-log-out h-5 w-5" />
-              </div>
+              <span class="i-lucide-log-out h-4 w-4" />
               {{ isReady ? t('settings.logout') : t('login.login') }}
             </button>
           </div>
@@ -181,81 +188,74 @@ const allAccounts = computed(() => accountStore.handleAuth().getAllAccounts())
       <slot />
     </DropdownMenuTrigger>
     <DropdownMenuContent
-      class="max-w-[296px] min-w-[296px] w-[296px] border-border/60 rounded-3xl bg-background/96 p-3 shadow-2xl backdrop-blur-xl"
-      align="start"
-      side="top"
-      :side-offset="0"
+      class="w-64 p-1.5"
+      align="end"
+      side="right"
+      :side-offset="12"
     >
-      <div class="mb-3 flex items-center gap-4 rounded-2xl bg-muted/30 p-4">
+      <div class="mb-1 flex items-center gap-2.5 rounded-[9px] bg-[var(--surface-subtle)] px-2.5 py-2">
         <EntityAvatar
           v-if="activeSession?.me?.id != null"
-          :id="activeSession?.me?.id"
+          :id="activeSession.me.id"
           entity="self"
           entity-type="user"
           :name="username"
-          size="lg"
-          class="h-16 w-16 shrink-0 ring-4 ring-background"
+          size="sm"
         />
-        <div class="min-w-0 flex flex-1 flex-col">
-          <span class="truncate text-xl font-bold">{{ username || t('common.unknown') }}</span>
-          <span class="truncate text-sm text-muted-foreground font-mono">ID: {{ activeSession?.me?.id }}</span>
+        <div v-else class="h-8 w-8 flex shrink-0 items-center justify-center rounded-full bg-[var(--surface-muted)] text-[var(--fg-tertiary)]">
+          <span class="i-lucide-user h-4 w-4" />
         </div>
-        <div class="h-3 w-3 rounded-full bg-primary shadow-sm" />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[13px] text-[var(--fg-primary)] font-semibold">
+            {{ username || t('settings.notLoggedIn') }}
+          </p>
+          <p v-if="activeSession?.me?.id" class="truncate text-[11px] text-[var(--fg-tertiary)] font-mono">
+            ID {{ activeSession.me.id }}
+          </p>
+        </div>
       </div>
 
-      <DropdownMenuGroup class="grid gap-1">
-        <DropdownMenuLabel class="px-2 py-1 text-sm text-muted-foreground font-medium">
+      <DropdownMenuGroup v-if="allAccounts.length > 0">
+        <DropdownMenuLabel>
           {{ t('settings.switchAccount') }}
         </DropdownMenuLabel>
         <DropdownMenuItem
           v-for="account in allAccounts"
           :key="account.uuid"
-          class="cursor-pointer rounded-2xl p-0 focus:bg-transparent focus:text-foreground"
+          class="justify-between py-2"
           @select="handleSwitchAccount(account.uuid)"
         >
-          <div
-            class="w-full flex items-center gap-4 rounded-2xl p-3 transition-colors"
-            :class="account.uuid === activeSessionId ? 'bg-muted/40' : 'hover:bg-muted/30'"
-          >
+          <div class="min-w-0 flex items-center gap-2.5">
             <EntityAvatar
               v-if="account.me?.id"
               :id="account.me.id"
               entity="other"
               entity-type="user"
               :name="account.me.name"
-              size="md"
-              class="h-12 w-12 shrink-0 ring-2 ring-border/20"
+              size="xs"
             />
-            <div class="min-w-0 flex flex-1 flex-col gap-1">
-              <span class="truncate text-base font-semibold">{{ account.me?.name || t('common.unknown') }}</span>
-              <span class="truncate text-xs text-muted-foreground font-mono">ID: {{ account.me?.id }}</span>
-            </div>
-            <div
-              v-if="account.uuid === activeSessionId"
-              class="h-3 w-3 shrink-0 rounded-full bg-primary shadow-sm"
-            />
+            <span class="truncate text-[13px] font-medium">{{ account.me?.name || t('common.unknown') }}</span>
           </div>
+          <span
+            v-if="account.uuid === activeSessionId"
+            class="i-lucide-check h-3.5 w-3.5 shrink-0 text-[var(--accent-soft-fg)]"
+          />
         </DropdownMenuItem>
       </DropdownMenuGroup>
 
-      <DropdownMenuSeparator class="my-3" />
+      <DropdownMenuSeparator />
 
-      <DropdownMenuGroup class="grid gap-2">
-        <DropdownMenuItem class="cursor-pointer rounded-2xl p-0 focus:bg-transparent focus:text-foreground" @click="handleAddAccount">
-          <div class="w-full flex items-center gap-3 rounded-2xl p-3 transition-colors hover:bg-muted/30">
-            <div class="h-10 w-10 flex items-center justify-center rounded-full bg-muted">
-              <span class="i-lucide-plus h-5 w-5" />
-            </div>
-            <span class="text-sm font-medium">{{ t('settings.addAccount') }}</span>
-          </div>
+      <DropdownMenuGroup>
+        <DropdownMenuItem @select="handleAddAccount">
+          <span class="i-lucide-plus h-3.5 w-3.5 text-[var(--fg-secondary)]" />
+          <span>{{ t('settings.addAccount') }}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem class="cursor-pointer rounded-2xl p-0 focus:bg-transparent focus:text-destructive" @click="handleLoginLogout">
-          <div class="w-full flex items-center gap-3 rounded-2xl p-3 text-destructive transition-colors hover:bg-destructive/10">
-            <div class="h-10 w-10 flex items-center justify-center rounded-full bg-destructive/10">
-              <span class="i-lucide-log-out h-5 w-5" />
-            </div>
-            <span class="text-sm font-medium">{{ isReady ? t('settings.logout') : t('login.login') }}</span>
-          </div>
+        <DropdownMenuItem
+          class="text-[var(--status-danger-fg)] focus:bg-[var(--status-danger-soft)] focus:text-[var(--status-danger-fg)]"
+          @select="handleLoginLogout"
+        >
+          <span class="i-lucide-log-out h-3.5 w-3.5" />
+          <span>{{ isReady ? t('settings.logout') : t('login.login') }}</span>
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </DropdownMenuContent>

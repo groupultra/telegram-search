@@ -463,5 +463,50 @@
         "description": "다시 로그인하지 않아도 접근을 유지합니다."
       }
     }
+  },
+  "appearance": {
+    "title": "외관",
+    "description": "테마 모드, 강조 색상 및 표시 언어를 설정합니다.",
+    "localOnly": "이 브라우저에만 저장됩니다.",
+    "mode": "테마 모드",
+    "light": "라이트",
+    "dark": "다크",
+    "system": "시스템",
+    "accent": "강조 색상",
+    "accents": {
+      "mono": "모노크롬",
+      "blue": "코발트",
+      "violet": "아이리스",
+      "emerald": "파인",
+      "amber": "앰버",
+      "rose": "크림슨"
+    }
+  },
+  "nav": {
+    "chats": "채팅",
+    "search": "검색",
+    "collapseSidebar": "채팅 목록 접기",
+    "expandSidebar": "채팅 목록 펼치기",
+    "emptyChatTitle": "대화를 선택하세요",
+    "emptyChatDescription": "왼쪽 목록에서 채팅을 선택하거나 ⌘K를 눌러 전체 기록을 검색하세요.",
+    "openSearch": "검색 열기",
+    "goToSync": "동기화 관리",
+    "selectChatsForAI": "AI 컨텍스트용 채팅 선택",
+    "aiWelcomeTitle": "채팅 기록에 대해 물어보세요",
+    "aiWelcomeDescription": "동기화된 Telegram 메시지와 사진에서 검색하고 요약할 수 있습니다.",
+    "syncOverviewTitle": "동기화 준비 완료",
+    "syncOverviewDescription": "왼쪽에서 하나 이상의 채팅을 선택해 상태를 확인하거나 동기화를 시작하세요.",
+    "availableChats": "사용 가능한 채팅",
+    "mediaSyncOn": "미디어 동기화 켜짐",
+    "mediaSyncOff": "텍스트만",
+    "configureOptions": "옵션 설정",
+    "today": "오늘",
+    "yesterday": "어제",
+    "settingsNav": {
+      "appearance": "외관",
+      "models": "AI 및 모델",
+      "processing": "메시지 처리",
+      "apps": "승인된 앱"
+    }
   }
 }

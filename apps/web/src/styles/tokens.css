@@ -1,0 +1,329 @@
+/*
+ * Obsidian & Alabaster Design System Tokens
+ *
+ * Layered monochrome-first surfaces, high-contrast 4-step typography ladder,
+ * hairline borders, semantic states, and curated accent overrides.
+ */
+
+:root {
+  /* Typography */
+  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* 4-Layer Neutral Surfaces (Light: Alabaster & Graphite) */
+  --surface-canvas: #f4f4f6;
+  --surface-panel: #ffffff;
+  --surface-subtle: #f2f2f5;
+  --surface-muted: #e7e7ec;
+  --surface-elevated: #ffffff;
+  --surface-hover: rgba(15, 15, 20, 0.045);
+  --surface-active: rgba(15, 15, 20, 0.08);
+
+  /* Hairline Borders */
+  --border-subtle: rgba(15, 15, 20, 0.075);
+  --border-default: rgba(15, 15, 20, 0.12);
+  --border-strong: rgba(15, 15, 20, 0.22);
+
+  /* 4-Step Text Ladder */
+  --fg-primary: #111115;
+  --fg-secondary: #50505b;
+  --fg-tertiary: #767684;
+  --fg-quaternary: #a0a0ad;
+
+  /* Accent: Default Monochrome (Ink) */
+  --accent-solid: #141418;
+  --accent-solid-hover: #27272e;
+  --accent-fg: #fafafa;
+  --accent-soft: rgba(20, 20, 24, 0.075);
+  --accent-soft-hover: rgba(20, 20, 24, 0.12);
+  --accent-soft-fg: #141418;
+  --accent-ring: rgba(20, 20, 24, 0.22);
+
+  /* Semantic Statuses */
+  --status-success: #059669;
+  --status-success-soft: rgba(5, 150, 105, 0.11);
+  --status-success-fg: #047857;
+  --status-warning: #d97706;
+  --status-warning-soft: rgba(217, 119, 6, 0.12);
+  --status-warning-fg: #b45309;
+  --status-danger: #dc2626;
+  --status-danger-hover: #b91c1c;
+  --status-danger-soft: rgba(220, 38, 38, 0.09);
+  --status-danger-fg: #b91c1c;
+  --status-info: #2563eb;
+  --status-info-soft: rgba(37, 99, 235, 0.1);
+  --status-info-fg: #1d4ed8;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius: 0.5rem;
+
+  /* Elevation Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 15, 20, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 15, 20, 0.06), 0 1px 2px rgba(15, 15, 20, 0.04);
+  --shadow-md: 0 6px 20px -4px rgba(15, 15, 20, 0.1), 0 2px 6px -2px rgba(15, 15, 20, 0.05);
+  --shadow-overlay: 0 20px 50px -12px rgba(15, 15, 20, 0.18), 0 4px 16px -4px rgba(15, 15, 20, 0.08);
+  --shadow-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+  /* Compatibility mappings for shadcn / UnoCSS utilities */
+  --background: 0 0% 100%;
+  --foreground: 240 10% 7%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 7%;
+  --primary: 240 9% 9%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 9% 95%;
+  --secondary-foreground: 240 9% 12%;
+  --muted: 240 9% 94%;
+  --muted-foreground: 240 6% 48%;
+  --accent: 240 9% 94%;
+  --accent-foreground: 240 9% 12%;
+  --destructive: 0 74% 50%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 8% 89%;
+  --input: 240 8% 87%;
+  --ring: 240 9% 15%;
+
+  /* Chat Bubble Tokens (Light) */
+  --bubble-incoming-bg: #f3f3f6;
+  --bubble-incoming-fg: #111115;
+  --bubble-incoming-border: rgba(15, 15, 20, 0.06);
+  --bubble-incoming-meta: rgba(17, 17, 21, 0.45);
+  --bubble-own-bg: var(--accent-solid);
+  --bubble-own-fg: var(--accent-fg);
+  --bubble-own-meta: rgba(255, 255, 255, 0.65);
+
+  text-autospace: normal;
+}
+
+.dark {
+  /* 4-Layer Neutral Surfaces (Dark: Obsidian & Zinc) */
+  --surface-canvas: #09090b;
+  --surface-panel: #111114;
+  --surface-subtle: #18181d;
+  --surface-muted: #222229;
+  --surface-elevated: #19191f;
+  --surface-hover: rgba(255, 255, 255, 0.055);
+  --surface-active: rgba(255, 255, 255, 0.095);
+
+  /* Hairline Borders */
+  --border-subtle: rgba(255, 255, 255, 0.075);
+  --border-default: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  /* 4-Step Text Ladder */
+  --fg-primary: #f4f4f6;
+  --fg-secondary: #a1a1ae;
+  --fg-tertiary: #71717e;
+  --fg-quaternary: #4e4e5a;
+
+  /* Accent: Default Monochrome (Chalk) */
+  --accent-solid: #f4f4f6;
+  --accent-solid-hover: #ffffff;
+  --accent-fg: #0e0e11;
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --accent-soft-hover: rgba(255, 255, 255, 0.15);
+  --accent-soft-fg: #f4f4f6;
+  --accent-ring: rgba(255, 255, 255, 0.25);
+
+  /* Semantic Statuses */
+  --status-success: #10b981;
+  --status-success-soft: rgba(16, 185, 129, 0.14);
+  --status-success-fg: #34d399;
+  --status-warning: #f59e0b;
+  --status-warning-soft: rgba(245, 158, 11, 0.14);
+  --status-warning-fg: #fbbf24;
+  --status-danger: #ef4444;
+  --status-danger-hover: #f87171;
+  --status-danger-soft: rgba(239, 68, 68, 0.14);
+  --status-danger-fg: #f87171;
+  --status-info: #3b82f6;
+  --status-info-soft: rgba(59, 130, 246, 0.15);
+  --status-info-fg: #60a5fa;
+
+  /* Elevation Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.6);
+  --shadow-overlay: 0 24px 64px -12px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* Compatibility mappings for shadcn / UnoCSS utilities */
+  --background: 240 8% 7%;
+  --foreground: 240 12% 96%;
+  --card: 240 8% 9%;
+  --card-foreground: 240 12% 96%;
+  --popover: 240 10% 11%;
+  --popover-foreground: 240 12% 96%;
+  --primary: 240 12% 96%;
+  --primary-foreground: 240 9% 6%;
+  --secondary: 240 9% 14%;
+  --secondary-foreground: 240 12% 96%;
+  --muted: 240 9% 14%;
+  --muted-foreground: 240 6% 62%;
+  --accent: 240 9% 16%;
+  --accent-foreground: 240 12% 96%;
+  --destructive: 0 72% 55%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 8% 17%;
+  --input: 240 8% 18%;
+  --ring: 240 10% 78%;
+
+  /* Chat Bubble Tokens (Dark - Mono default uses refined elevated graphite for own bubble) */
+  --bubble-incoming-bg: #18181d;
+  --bubble-incoming-fg: #f1f1f4;
+  --bubble-incoming-border: rgba(255, 255, 255, 0.07);
+  --bubble-incoming-meta: rgba(241, 241, 244, 0.44);
+  --bubble-own-bg: #2a2a33;
+  --bubble-own-fg: #fafafa;
+  --bubble-own-meta: rgba(250, 250, 250, 0.56);
+}
+
+/* ============================================================================
+ * Curated Accent Theme Overrides
+ * ============================================================================ */
+
+:root[data-accent="blue"] {
+  --accent-solid: #2563eb;
+  --accent-solid-hover: #1d4ed8;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-soft-hover: rgba(37, 99, 235, 0.16);
+  --accent-soft-fg: #1d4ed8;
+  --accent-ring: rgba(37, 99, 235, 0.3);
+  --primary: 221 83% 53%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 221 83% 53%;
+}
+.dark[data-accent="blue"] {
+  --accent-solid: #3b82f6;
+  --accent-solid-hover: #60a5fa;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-soft-hover: rgba(59, 130, 246, 0.24);
+  --accent-soft-fg: #60a5fa;
+  --accent-ring: rgba(59, 130, 246, 0.35);
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 217 91% 60%;
+  --bubble-own-bg: #2563eb;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="violet"] {
+  --accent-solid: #6d28d9;
+  --accent-solid-hover: #5b21b6;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(109, 40, 217, 0.1);
+  --accent-soft-hover: rgba(109, 40, 217, 0.16);
+  --accent-soft-fg: #6d28d9;
+  --accent-ring: rgba(109, 40, 217, 0.3);
+  --primary: 263 70% 50%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 263 70% 50%;
+}
+.dark[data-accent="violet"] {
+  --accent-solid: #8b5cf6;
+  --accent-solid-hover: #a78bfa;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(139, 92, 246, 0.17);
+  --accent-soft-hover: rgba(139, 92, 246, 0.25);
+  --accent-soft-fg: #a78bfa;
+  --accent-ring: rgba(139, 92, 246, 0.35);
+  --primary: 258 90% 66%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 258 90% 66%;
+  --bubble-own-bg: #6d28d9;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="emerald"] {
+  --accent-solid: #059669;
+  --accent-solid-hover: #047857;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(5, 150, 105, 0.1);
+  --accent-soft-hover: rgba(5, 150, 105, 0.16);
+  --accent-soft-fg: #047857;
+  --accent-ring: rgba(5, 150, 105, 0.3);
+  --primary: 160 84% 39%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 160 84% 39%;
+}
+.dark[data-accent="emerald"] {
+  --accent-solid: #10b981;
+  --accent-solid-hover: #34d399;
+  --accent-fg: #052e16;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-soft-hover: rgba(16, 185, 129, 0.24);
+  --accent-soft-fg: #34d399;
+  --accent-ring: rgba(16, 185, 129, 0.35);
+  --primary: 160 84% 39%;
+  --primary-foreground: 145 80% 10%;
+  --ring: 160 84% 39%;
+  --bubble-own-bg: #047857;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="amber"] {
+  --accent-solid: #d97706;
+  --accent-solid-hover: #b45309;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(217, 119, 6, 0.11);
+  --accent-soft-hover: rgba(217, 119, 6, 0.18);
+  --accent-soft-fg: #b45309;
+  --accent-ring: rgba(217, 119, 6, 0.3);
+  --primary: 32 95% 44%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 32 95% 44%;
+}
+.dark[data-accent="amber"] {
+  --accent-solid: #f59e0b;
+  --accent-solid-hover: #fbbf24;
+  --accent-fg: #1c1104;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-soft-hover: rgba(245, 158, 11, 0.24);
+  --accent-soft-fg: #fbbf24;
+  --accent-ring: rgba(245, 158, 11, 0.35);
+  --primary: 38 92% 50%;
+  --primary-foreground: 28 80% 10%;
+  --ring: 38 92% 50%;
+  --bubble-own-bg: #b45309;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.75);
+}
+
+:root[data-accent="rose"] {
+  --accent-solid: #e11d48;
+  --accent-solid-hover: #be123c;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(225, 29, 72, 0.1);
+  --accent-soft-hover: rgba(225, 29, 72, 0.16);
+  --accent-soft-fg: #be123c;
+  --accent-ring: rgba(225, 29, 72, 0.3);
+  --primary: 347 77% 50%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 347 77% 50%;
+}
+.dark[data-accent="rose"] {
+  --accent-solid: #f43f5e;
+  --accent-solid-hover: #fb7185;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(244, 63, 94, 0.16);
+  --accent-soft-hover: rgba(244, 63, 94, 0.24);
+  --accent-soft-fg: #fb7185;
+  --accent-ring: rgba(244, 63, 94, 0.35);
+  --primary: 350 89% 60%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 350 89% 60%;
+  --bubble-own-bg: #be123c;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}

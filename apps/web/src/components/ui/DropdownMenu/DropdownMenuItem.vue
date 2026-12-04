@@ -6,24 +6,24 @@ import { computed } from 'vue'
 
 import { cn } from '@/lib/utils'
 
+import { MENU_ITEM_CLASS } from '../styles'
+
 const props = defineProps<DropdownMenuItemProps & { class?: string, inset?: boolean }>()
 
 const delegatedProps = computed(() => {
-  const { class: _, inset, ...delegated } = props
+  const { class: _, inset: __, ...delegated } = props
+  void _
+  void __
   return delegated
 })
 
-const forwarded = useForwardProps(delegatedProps)
+const forwardedProps = useForwardProps(delegatedProps)
 </script>
 
 <template>
   <DropdownMenuItem
-    v-bind="forwarded"
-    :class="cn(
-      'relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-      inset && 'pl-8',
-      props.class,
-    )"
+    v-bind="forwardedProps"
+    :class="cn(MENU_ITEM_CLASS, inset && 'pl-8', props.class)"
   >
     <slot />
   </DropdownMenuItem>

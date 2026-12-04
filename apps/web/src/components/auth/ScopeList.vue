@@ -6,7 +6,6 @@ const props = defineProps<{ scopes: string[] }>()
 
 const { t } = useI18n()
 
-// Identity scopes stay with the authorization server; only resource scopes describe data access.
 const scopeKeys: Record<string, { key: string, icon: string }> = {
   'chats:read': { key: 'serverAuth.scopes.chatsRead', icon: 'i-lucide-messages-square' },
   'messages:read': { key: 'serverAuth.scopes.messagesRead', icon: 'i-lucide-message-square-text' },
@@ -21,14 +20,18 @@ const items = computed(() => props.scopes
 </script>
 
 <template>
-  <ul class="space-y-3">
-    <li v-for="item in items" :key="item.scope" class="flex items-start gap-3 border border-border/50 rounded-xl bg-muted/40 px-4 py-3">
-      <span :class="item.icon" class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+  <ul class="space-y-2">
+    <li
+      v-for="item in items"
+      :key="item.scope"
+      class="flex items-start gap-3 border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)]/50 px-3.5 py-2.5"
+    >
+      <span :class="item.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-soft-fg)]" />
       <div class="min-w-0">
-        <p class="text-sm font-medium">
+        <p class="text-[13px] text-[var(--fg-primary)] font-medium">
           {{ t(`${item.key}.title`) }}
         </p>
-        <p class="text-sm text-muted-foreground">
+        <p class="mt-0.5 text-xs text-[var(--fg-tertiary)] leading-relaxed">
           {{ t(`${item.key}.description`) }}
         </p>
       </div>

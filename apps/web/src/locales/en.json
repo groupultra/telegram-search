@@ -463,5 +463,50 @@
         "description": "Keep access without asking you to sign in again."
       }
     }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Customize theme mode, accent color, and display language.",
+    "localOnly": "Stored locally in this browser.",
+    "mode": "Theme Mode",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "accent": "Accent Theme",
+    "accents": {
+      "mono": "Monochrome",
+      "blue": "Cobalt",
+      "violet": "Iris",
+      "emerald": "Pine",
+      "amber": "Ochre",
+      "rose": "Crimson"
+    }
+  },
+  "nav": {
+    "chats": "Chats",
+    "search": "Search",
+    "collapseSidebar": "Collapse chat list",
+    "expandSidebar": "Expand chat list",
+    "emptyChatTitle": "Select a conversation",
+    "emptyChatDescription": "Pick a chat from the sidebar to read messages, or press ⌘K to search across your archive.",
+    "openSearch": "Open search",
+    "goToSync": "Manage sync",
+    "selectChatsForAI": "Select chats for AI context",
+    "aiWelcomeTitle": "Ask anything about your chats",
+    "aiWelcomeDescription": "Search conversations, summarize discussions, and find photos across your synced Telegram archive.",
+    "syncOverviewTitle": "Ready to sync",
+    "syncOverviewDescription": "Select one or more chats to inspect sync coverage or start importing history.",
+    "availableChats": "Available chats",
+    "mediaSyncOn": "Media sync on",
+    "mediaSyncOff": "Text only",
+    "configureOptions": "Configure options",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "settingsNav": {
+      "appearance": "Appearance",
+      "models": "AI & Models",
+      "processing": "Processing",
+      "apps": "Authorized Apps"
+    }
   }
 }

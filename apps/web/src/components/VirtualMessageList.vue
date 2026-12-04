@@ -24,13 +24,12 @@ const emit = defineEmits<{
   scroll: [{ scrollTop: number, isAtTop: boolean, isAtBottom: boolean }]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const scrollContainerRef = ref<HTMLDivElement>()
 const topSentinelRef = ref<HTMLDivElement>()
 const bottomSentinelRef = ref<HTMLDivElement>()
 
-// Track scroll state
 const isScrolling = ref(false)
 let scrollTimer: ReturnType<typeof setTimeout> | null = null
 let rafId: number | null = null
@@ -45,19 +44,51 @@ let topLoadCooldownUntil = 0
 let topLoadRequiresLeave = false
 let topLoadRequestId = 0
 
-// Track if we're at top/bottom to prevent repeated callbacks
 const isAtTop = ref(false)
 const isAtBottom = ref(true)
 
 const SCROLL_THRESHOLD = 50
 const TOP_LOAD_COOLDOWN_MS = 240
 
-function debugLog(label: string, data?: Record<string, unknown>) {
-  if (!props.debug)
-    return
+function getDayKey(timestamp: number) {
+  const date = new Date(timestamp * 1000)
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
 
-  // eslint-disable-next-line no-console
-  console.log(`[MessageList] ${label}`, data ?? '')
+function shouldShowDateDivider(index: number) {
+  const current = props.messages[index]
+  if (!current)
+    return false
+  if (index === 0)
+    return true
+  const previous = props.messages[index - 1]
+  if (!previous)
+    return true
+  return getDayKey(current.platformTimestamp) !== getDayKey(previous.platformTimestamp)
+}
+
+function formatDateDivider(timestamp: number) {
+  const date = new Date(timestamp * 1000)
+  if (Number.isNaN(date.getTime()))
+    return ''
+
+  const now = new Date()
+  const todayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const yesterdayKey = `${yesterday.getFullYear()}-${yesterday.getMonth()}-${yesterday.getDate()}`
+  const targetKey = getDayKey(timestamp)
+
+  if (targetKey === todayKey)
+    return t('nav.today')
+  if (targetKey === yesterdayKey)
+    return t('nav.yesterday')
+
+  return new Intl.DateTimeFormat(locale.value || undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,
+  }).format(date)
 }
 
 function finalizeTopLoad(requestId: number, reason: 'restore' | 'no-new-messages') {
@@ -70,7 +101,6 @@ function finalizeTopLoad(requestId: number, reason: 'restore' | 'no-new-messages
   if (reason === 'no-new-messages') {
     pendingTopAnchorUuid = null
     pendingTopAnchorScrollTop = null
-    debugLog('complete-top-load', { reason })
   }
 }
 
@@ -95,7 +125,6 @@ function getFirstVisibleMessageUuid() {
   return null
 }
 
-// Separate auto-scroll watcher for appended messages (incoming at the bottom).
 watch(() => props.messages, async (newMessages, oldMessages) => {
   const newCount = newMessages.length
   const oldCount = oldMessages?.length ?? 0
@@ -104,7 +133,6 @@ watch(() => props.messages, async (newMessages, oldMessages) => {
     await nextTick()
     const el = scrollContainerRef.value
     const anchorUuid = pendingTopAnchorUuid
-    const anchorScrollTop = pendingTopAnchorScrollTop
     const requestId = topLoadRequestId
     finalizeTopLoad(requestId, 'restore')
     pendingTopAnchorUuid = null
@@ -112,20 +140,11 @@ watch(() => props.messages, async (newMessages, oldMessages) => {
 
     if (el && anchorUuid) {
       if (el.scrollTop > SCROLL_THRESHOLD * 2) {
-        debugLog('skip-restore-top-anchor', {
-          anchorUuid: anchorUuid.slice(0, 8),
-          reason: 'user-scrolled-away',
-          currentScrollTop: el.scrollTop,
-          anchorScrollTop,
-        })
         return
       }
 
       const anchorEl = el.querySelector<HTMLElement>(`[data-message-uuid="${anchorUuid}"]`)
       anchorEl?.scrollIntoView({ block: 'start' })
-      debugLog('restore-top-anchor', {
-        anchorUuid: anchorUuid.slice(0, 8),
-      })
     }
     return
   }
@@ -166,11 +185,6 @@ function handleScroll() {
 
     if (userMovedAwayFromAnchor) {
       if (pendingTopAnchorUuid) {
-        debugLog('cancel-pending-top-anchor', {
-          anchorUuid: pendingTopAnchorUuid.slice(0, 8),
-          currentScrollTop,
-          anchorScrollTop: pendingTopAnchorScrollTop,
-        })
         topLoadCooldownUntil = Date.now() + TOP_LOAD_COOLDOWN_MS
         topLoadRequiresLeave = true
       }
@@ -242,18 +256,9 @@ function setupBoundaryObservers() {
       topLoadPending = true
       topLoadRequestId += 1
       const requestId = topLoadRequestId
-      const anchorUuid = getFirstVisibleMessageUuid()
-      debugLog('trigger-load-older', {
-        scrollTop: root.scrollTop,
-        maxScroll,
-        reason: 'top-sentinel',
-        anchorUuid: anchorUuid?.slice(0, 8),
-      })
-      pendingTopAnchorUuid = anchorUuid
+      pendingTopAnchorUuid = getFirstVisibleMessageUuid()
       pendingTopAnchorScrollTop = root.scrollTop
       void Promise.resolve(props.onScrollToTop()).then(async (status) => {
-        // If the caller skipped (e.g. already loading), reset the state
-        // machine so it can re-arm on the next scroll movement.
         if (status === 'skipped') {
           topLoadPending = false
           topLoadArmed = true
@@ -261,17 +266,12 @@ function setupBoundaryObservers() {
           pendingTopAnchorScrollTop = null
           return
         }
-        // Wait for the DOM update cycle so the message watch can fire
-        // first if new messages arrived.
         await nextTick()
         await nextTick()
-        // If topLoadPending is still true here, no new messages were
-        // added (the watch didn't fire), so finalize explicitly.
         if (topLoadPending && requestId === topLoadRequestId) {
           finalizeTopLoad(requestId, 'no-new-messages')
         }
       }).catch(() => {
-        // On error, reset so the user can retry
         finalizeTopLoad(requestId, 'no-new-messages')
       })
     },
@@ -300,11 +300,6 @@ function setupBoundaryObservers() {
         return
 
       bottomLoadArmed = false
-      debugLog('trigger-load-newer', {
-        scrollTop: root.scrollTop,
-        maxScroll,
-        reason: 'bottom-sentinel',
-      })
       props.onScrollToBottom()
     },
     {
@@ -383,46 +378,51 @@ defineExpose({
   <div class="relative h-full overflow-hidden">
     <div
       ref="scrollContainerRef"
-      class="h-full overflow-y-auto pb-32"
+      class="h-full overflow-y-auto pb-24 pt-3"
       style="overflow-anchor: auto;"
     >
       <div ref="topSentinelRef" class="h-px w-full shrink-0" style="overflow-anchor: none;" />
       <div
-        v-for="message in messages"
+        v-for="(message, index) in messages"
         :key="message.uuid"
         :data-message-uuid="message.uuid"
         class="w-full"
         style="overflow-anchor: auto;"
       >
-        <MessageBubble :message="message" />
+        <div
+          v-if="shouldShowDateDivider(index)"
+          class="mx-auto my-4 max-w-[820px] flex items-center justify-center px-4"
+        >
+          <span class="border border-[var(--border-subtle)] rounded-full bg-[var(--surface-subtle)] px-3 py-0.5 text-[11px] text-[var(--fg-tertiary)] font-medium">
+            {{ formatDateDivider(message.platformTimestamp) }}
+          </span>
+        </div>
+
+        <MessageBubble
+          :message="message"
+          :previous-message="messages[index - 1]"
+          :next-message="messages[index + 1]"
+        />
       </div>
       <div ref="bottomSentinelRef" class="h-px w-full shrink-0" style="overflow-anchor: none;" />
     </div>
 
-    <!-- Scrolling indicator -->
-    <div
-      v-if="isScrolling"
-      class="absolute right-2 top-4 z-20 flex items-center gap-1.5 border rounded-full bg-card/90 px-3 py-1.5 text-xs text-muted-foreground font-medium leading-none shadow-lg backdrop-blur-sm -translate-x-1/2"
-    >
-      <span class="i-lucide-loader-2 inline-block h-3 w-3 animate-spin" />
-      {{ t('virtualMessageList.scrolling') }}
-    </div>
-
     <!-- Scroll to bottom button -->
     <Transition
-      enter-active-class="transition-all duration-200"
+      enter-active-class="transition-all duration-180 ease-out"
       enter-from-class="opacity-0 scale-90 translate-y-2"
       enter-to-class="opacity-100 scale-100 translate-y-0"
-      leave-active-class="transition-all duration-150"
+      leave-active-class="transition-all duration-150 ease-in"
       leave-from-class="opacity-100 scale-100 translate-y-0"
       leave-to-class="opacity-0 scale-90 translate-y-2"
     >
       <button
         v-if="!isAtBottom && !isScrolling"
-        class="absolute bottom-6 right-6 h-12 w-12 flex items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-all hover:scale-110 hover:shadow-2xl"
+        type="button"
+        class="absolute bottom-22 right-5 z-20 h-9 w-9 flex cursor-pointer items-center justify-center border border-[var(--border-default)] rounded-full bg-[var(--surface-elevated)] text-[var(--fg-primary)] shadow-[var(--shadow-md)] transition-transform active:scale-95 hover:scale-105"
         @click="scrollToBottom"
       >
-        <i class="i-lucide-chevron-down h-5 w-5" />
+        <span class="i-lucide-chevron-down h-4 w-4" />
       </button>
     </Transition>
   </div>

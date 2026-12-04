@@ -7,7 +7,9 @@ import { useI18n } from 'vue-i18n'
 
 import EntityAvatar from './avatar/EntityAvatar.vue'
 
+import { Empty } from './ui/Empty'
 import { Input } from './ui/Input'
+import { Tag } from './ui/Tag'
 
 const props = defineProps<{
   chats: CoreDialog[]
@@ -24,14 +26,12 @@ const visibleChatIds = defineModel<number[]>('visibleChatIds', {
   default: () => [],
 })
 
-// Currently focused chat for status/visualization panel
 const activeChatId = defineModel<number | null>('activeChatId', {
   default: null,
 })
 
-// Build filter options based on folders
 const filterOptions = computed(() => {
-  void locale.value // Depend on locale
+  void locale.value
   const options = [
     { label: t('chatGroups.all'), value: 'all' },
   ]
@@ -51,22 +51,16 @@ const filterOptions = computed(() => {
 const selectedFilter = ref<string>('all')
 const searchQuery = ref('')
 
-/**
- * Performance optimization: Use Set for O(1) lookup instead of O(N) array.includes()
- * This significantly improves performance when dealing with large numbers of chats
- */
 const selectedChatsSet = computed(() => new Set(selectedChats.value))
 
 const filteredChats = computed(() => {
   let filtered = props.chats
 
-  if (selectedFilter.value !== 'all') {
-    if (selectedFilter.value.startsWith('folder:')) {
-      const folderId = Number(selectedFilter.value.split(':')[1])
-      const folder = props.folders?.find(f => f.id === folderId)
-      if (folder) {
-        filtered = filtered.filter(chat => chat.folderIds?.includes(folderId))
-      }
+  if (selectedFilter.value !== 'all' && selectedFilter.value.startsWith('folder:')) {
+    const folderId = Number(selectedFilter.value.split(':')[1])
+    const folder = props.folders?.find(f => f.id === folderId)
+    if (folder) {
+      filtered = filtered.filter(chat => chat.folderIds?.includes(folderId))
     }
   }
 
@@ -86,7 +80,6 @@ const filteredChats = computed(() => {
     avatarFileId: chat.avatarFileId,
     name: chat.name,
   })).sort((a, b) => {
-    // Use optimized Set lookup for better performance
     const aSelected = selectedChatsSet.value.has(a.id)
     const bSelected = selectedChatsSet.value.has(b.id)
     if (aSelected && !bSelected)
@@ -101,10 +94,6 @@ watchEffect(() => {
   visibleChatIds.value = filteredChats.value.map(chat => chat.id)
 })
 
-/**
- * Check if a chat is selected using optimized Set lookup
- * Time complexity: O(1) instead of O(N) with array.includes()
- */
 function isSelected(id: number): boolean {
   return selectedChatsSet.value.has(id)
 }
@@ -119,8 +108,6 @@ function toggleSelection(id: number): void {
     newSelection.splice(index, 1)
 
   selectedChats.value = newSelection
-
-  // Always focus the chat that was interacted with so status panel switches accordingly
   activeChatId.value = id
 }
 
@@ -132,135 +119,134 @@ function handleChatRowKeydown(event: KeyboardEvent, id: number) {
   event.preventDefault()
   toggleSelection(id)
 }
+
+function chatTypeLabel(type?: string) {
+  switch (type) {
+    case 'channel': return t('chatSelector.channel')
+    case 'group': return t('chatSelector.group')
+    case 'supergroup': return t('chatSelector.supergroup')
+    case 'user': return t('chatSelector.private')
+    default: return ''
+  }
+}
 </script>
 
 <template>
-  <div class="h-full flex flex-col gap-3 md:flex-row md:gap-6">
-    <!-- Left Sidebar: Filter Groups (Desktop) -->
-    <div class="w-32 flex-shrink-0 flex-col gap-1 border-r pr-4 hidden lg:flex">
-      <div class="mb-2 px-2 text-xs text-muted-foreground font-semibold tracking-wider uppercase">
-        {{ t('chatSelector.filters') }}
-      </div>
-      <button
-        v-for="option in filterOptions"
-        :key="option.value"
-        class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition-all"
-        :class="selectedFilter === option.value ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground'"
-        @click="selectedFilter = option.value"
-      >
-        <span class="truncate">{{ option.label }}</span>
-        <span v-if="selectedFilter === option.value" class="i-lucide-chevron-right h-4 w-4 opacity-50" />
-      </button>
-    </div>
-
-    <!-- Mobile Filters (Top Bar) -->
-    <div class="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 md:hidden">
-      <button
-        v-for="option in filterOptions"
-        :key="option.value"
-        class="flex shrink-0 items-center gap-2 border rounded-full px-3 py-1.5 text-xs font-medium transition-all"
-        :class="selectedFilter === option.value
-          ? 'bg-primary text-primary-foreground border-primary'
-          : 'bg-background text-muted-foreground border-border hover:bg-muted hover:text-foreground'"
-        @click="selectedFilter = option.value"
-      >
-        <span>{{ option.label }}</span>
-      </button>
-    </div>
-
-    <!-- Right Content: Search & List -->
-    <div class="min-w-0 flex flex-1 flex-col space-y-3 md:space-y-4">
-      <!-- Search Input -->
-      <div class="flex flex-col gap-3">
-        <div class="group relative w-full">
-          <div
-            class="i-lucide-search absolute left-3 top-1/2 h-4 w-4 text-muted-foreground transition-colors -translate-y-1/2 group-focus-within:text-primary"
-          />
+  <div class="h-full min-h-0 flex flex-col gap-3">
+    <!-- Top Filter & Search Bar -->
+    <div class="flex shrink-0 flex-col gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative min-w-[200px] flex-1">
+          <span class="i-lucide-search pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 text-[var(--fg-tertiary)] -translate-y-1/2" />
           <Input
             v-model="searchQuery"
             type="text"
+            size="md"
+            variant="filled"
             :placeholder="t('chatSelector.searchPlaceholder')"
-            class="h-10 border-border/60 rounded-xl bg-background/80 pl-9 text-foreground shadow-sm transition-all focus:border-primary/35 hover:border-border focus:bg-background hover:bg-background placeholder:text-foreground/45 focus:ring-2 focus:ring-primary/15"
+            class="pl-8 pr-7"
           />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="absolute right-2 top-1/2 h-4.5 w-4.5 inline-flex cursor-pointer items-center justify-center rounded-full text-[var(--fg-tertiary)] -translate-y-1/2 hover:bg-[var(--surface-muted)] hover:text-[var(--fg-primary)]"
+            @click="searchQuery = ''"
+          >
+            <span class="i-lucide-x h-3 w-3" />
+          </button>
         </div>
 
-        <!-- Actions Area (Below Search) -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex shrink-0 items-center gap-1.5">
           <slot name="actions" />
         </div>
       </div>
 
-      <!-- Chat List Container -->
-      <div class="min-h-0 flex-1 overflow-hidden border rounded-2xl bg-card">
-        <!-- No Results Message -->
-        <div v-if="filteredChats.length === 0" class="h-full flex flex-col items-center justify-center py-16">
-          <div class="mb-4 h-16 w-16 flex items-center justify-center rounded-full bg-muted">
-            <span class="i-lucide-search-x h-8 w-8 text-muted-foreground" />
-          </div>
-          <p class="text-base text-muted-foreground font-medium">
-            {{ t('chatSelector.noChatsFound') }}
-          </p>
-        </div>
-
-        <!-- Virtual Chat List -->
-        <VList
-          v-else
-          :data="filteredChats"
-          class="no-scrollbar h-full"
+      <!-- Folder Pills (when folders exist) -->
+      <div
+        v-if="filterOptions.length > 1"
+        class="no-scrollbar flex items-center gap-1 overflow-x-auto"
+      >
+        <button
+          v-for="option in filterOptions"
+          :key="option.value"
+          type="button"
+          class="h-7 inline-flex shrink-0 cursor-pointer items-center rounded-[7px] px-2.5 text-xs font-medium transition-colors"
+          :class="selectedFilter === option.value
+            ? 'bg-[var(--surface-muted)] text-[var(--fg-primary)]'
+            : 'text-[var(--fg-tertiary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]'"
+          @click="selectedFilter = option.value"
         >
-          <template #default="{ item: chat }">
-            <div
-              :key="`${chat.id}-${isSelected(chat.id) ? 'checked' : 'unchecked'}`"
-              class="group flex cursor-pointer items-center gap-3 border-b px-3 py-3 transition-all hover:bg-accent/50 md:px-4"
-              :class="{
-                'bg-primary/5': isSelected(chat.id),
-              }"
-              role="button"
-              tabindex="0"
-              @click="toggleSelection(chat.id)"
-              @keydown="handleChatRowKeydown($event, chat.id)"
-            >
-              <EntityAvatar
-                :id="chat.id"
-                entity="other"
-                entity-type="chat"
-                :file-id="chat.avatarFileId"
-                :name="chat.name"
-                size="sm"
-                class="shrink-0"
-              />
-
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <p class="truncate text-sm text-foreground font-medium">
-                    {{ chat.title }}
-                  </p>
-                </div>
-                <p class="truncate text-xs text-muted-foreground">
-                  {{ chat.subtitle }}
-                </p>
-              </div>
-
-              <div
-                class="h-5 w-5 flex shrink-0 items-center justify-center border rounded-md transition-colors"
-                :class="isSelected(chat.id) ? 'border-primary bg-primary text-primary-foreground' : 'border-border/70 text-transparent'"
-              >
-                <span class="i-lucide-check h-3 w-3" />
-              </div>
-            </div>
-          </template>
-        </VList>
+          {{ option.label }}
+        </button>
       </div>
+    </div>
+
+    <!-- Virtualized List Container -->
+    <div class="min-h-0 flex-1 overflow-hidden border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-panel)]">
+      <Empty
+        v-if="filteredChats.length === 0"
+        icon="i-lucide-search-x"
+        :title="t('chatSelector.noChatsFound')"
+        compact
+        class="h-full"
+      />
+
+      <VList
+        v-else
+        :data="filteredChats"
+        class="no-scrollbar h-full p-1.5"
+      >
+        <template #default="{ item: chat }">
+          <div
+            :key="`${chat.id}-${isSelected(chat.id) ? 'checked' : 'unchecked'}`"
+            class="group mb-0.5 flex cursor-pointer select-none items-center gap-3 rounded-[9px] px-3 py-2 transition-colors duration-150"
+            :class="[
+              isSelected(chat.id)
+                ? 'bg-[var(--accent-soft)]/70'
+                : activeChatId === chat.id
+                  ? 'bg-[var(--surface-subtle)]'
+                  : 'hover:bg-[var(--surface-hover)]',
+            ]"
+            role="button"
+            tabindex="0"
+            @click="toggleSelection(chat.id)"
+            @keydown="handleChatRowKeydown($event, chat.id)"
+          >
+            <EntityAvatar
+              :id="chat.id"
+              entity="other"
+              entity-type="chat"
+              :file-id="chat.avatarFileId"
+              :name="chat.name"
+              size="sm"
+              class="shrink-0"
+            />
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p class="truncate text-[13.5px] text-[var(--fg-primary)] font-medium leading-tight">
+                  {{ chat.title }}
+                </p>
+                <Tag v-if="chatTypeLabel(chat.type)" tone="neutral" size="sm" class="hidden sm:inline-flex">
+                  {{ chatTypeLabel(chat.type) }}
+                </Tag>
+              </div>
+              <p class="mt-0.5 truncate text-[11px] text-[var(--fg-tertiary)] leading-none font-mono">
+                {{ chat.subtitle }}
+              </p>
+            </div>
+
+            <span
+              class="h-4.5 w-4.5 inline-flex shrink-0 items-center justify-center border rounded-[5px] transition-colors"
+              :class="isSelected(chat.id)
+                ? 'border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-fg)]'
+                : 'border-[var(--border-strong)] bg-[var(--surface-panel)] text-transparent group-hover:border-[var(--fg-tertiary)]'"
+            >
+              <span class="i-lucide-check h-3 w-3 stroke-[2.5]" />
+            </span>
+          </div>
+        </template>
+      </VList>
     </div>
   </div>
 </template>
-
-<style scoped>
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-</style>

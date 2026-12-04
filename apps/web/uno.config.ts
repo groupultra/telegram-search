@@ -25,8 +25,8 @@ export default defineConfig({
     presetWebFonts({
       provider: 'none',
       fonts: {
-        sans: 'Inter:400,500,600,700',
-        mono: 'Fira Code',
+        sans: 'Geist, Inter',
+        mono: 'Geist Mono, JetBrains Mono, Fira Code',
       },
     }),
     presetAnimations(),
@@ -42,44 +42,77 @@ export default defineConfig({
   ],
   theme: {
     colors: {
-      border: 'hsl(var(--border))',
-      input: 'hsl(var(--input))',
-      ring: 'hsl(var(--ring))',
-      background: 'hsl(var(--background))',
-      foreground: 'hsl(var(--foreground))',
-      primary: {
+      'surface-canvas': 'var(--surface-canvas)',
+      'surface-panel': 'var(--surface-panel)',
+      'surface-subtle': 'var(--surface-subtle)',
+      'surface-muted': 'var(--surface-muted)',
+      'surface-elevated': 'var(--surface-elevated)',
+      'surface-hover': 'var(--surface-hover)',
+      'surface-active': 'var(--surface-active)',
+      'line-subtle': 'var(--border-subtle)',
+      'line-default': 'var(--border-default)',
+      'line-strong': 'var(--border-strong)',
+      'fg-primary': 'var(--fg-primary)',
+      'fg-secondary': 'var(--fg-secondary)',
+      'fg-tertiary': 'var(--fg-tertiary)',
+      'fg-quaternary': 'var(--fg-quaternary)',
+      'brand-solid': 'var(--accent-solid)',
+      'brand-hover': 'var(--accent-solid-hover)',
+      'brand-fg': 'var(--accent-fg)',
+      'brand-soft': 'var(--accent-soft)',
+      'brand-soft-hover': 'var(--accent-soft-hover)',
+      'brand-soft-fg': 'var(--accent-soft-fg)',
+      'status-success': 'var(--status-success)',
+      'status-success-soft': 'var(--status-success-soft)',
+      'status-success-fg': 'var(--status-success-fg)',
+      'status-warning': 'var(--status-warning)',
+      'status-warning-soft': 'var(--status-warning-soft)',
+      'status-warning-fg': 'var(--status-warning-fg)',
+      'status-danger': 'var(--status-danger)',
+      'status-danger-hover': 'var(--status-danger-hover)',
+      'status-danger-soft': 'var(--status-danger-soft)',
+      'status-danger-fg': 'var(--status-danger-fg)',
+      'status-info': 'var(--status-info)',
+      'status-info-soft': 'var(--status-info-soft)',
+      'status-info-fg': 'var(--status-info-fg)',
+      'border': 'hsl(var(--border))',
+      'input': 'hsl(var(--input))',
+      'ring': 'hsl(var(--ring))',
+      'background': 'hsl(var(--background))',
+      'foreground': 'hsl(var(--foreground))',
+      'primary': {
         DEFAULT: 'hsl(var(--primary))',
         foreground: 'hsl(var(--primary-foreground))',
       },
-      secondary: {
+      'secondary': {
         DEFAULT: 'hsl(var(--secondary))',
         foreground: 'hsl(var(--secondary-foreground))',
       },
-      destructive: {
+      'destructive': {
         DEFAULT: 'hsl(var(--destructive))',
         foreground: 'hsl(var(--destructive-foreground))',
       },
-      muted: {
+      'muted': {
         DEFAULT: 'hsl(var(--muted))',
         foreground: 'hsl(var(--muted-foreground))',
       },
-      accent: {
+      'accent': {
         DEFAULT: 'hsl(var(--accent))',
         foreground: 'hsl(var(--accent-foreground))',
       },
-      popover: {
+      'popover': {
         DEFAULT: 'hsl(var(--popover))',
         foreground: 'hsl(var(--popover-foreground))',
       },
-      card: {
+      'card': {
         DEFAULT: 'hsl(var(--card))',
         foreground: 'hsl(var(--card-foreground))',
       },
     },
     borderRadius: {
-      lg: 'var(--radius)',
-      md: 'calc(var(--radius) - 2px)',
-      sm: 'calc(var(--radius) - 4px)',
+      lg: 'var(--radius-lg)',
+      md: 'var(--radius-md)',
+      sm: 'var(--radius-sm)',
     },
   },
 })

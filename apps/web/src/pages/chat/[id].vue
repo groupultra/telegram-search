@@ -1,18 +1,20 @@
 <script setup lang="ts">
 import type { CoreDialog, CoreMessage } from '@tg-search/core/types'
+import type { Ref } from 'vue'
 
 import { useBridge, useChatStore, useMessageStore, useSessionStore, useSettingsStore } from '@tg-search/client'
 import { CoreEventType } from '@tg-search/core'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import EntityAvatar from '../../components/avatar/EntityAvatar.vue'
 import SummaryDialog from '../../components/SummaryDialog.vue'
 import VirtualMessageList from '../../components/VirtualMessageList.vue'
 
+import { ActionIcon } from '../../components/ui/ActionIcon'
 import { Button } from '../../components/ui/Button'
 import {
   ContextMenu,
@@ -20,13 +22,16 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '../../components/ui/ContextMenu'
-import { Input } from '../../components/ui/Input'
+import { MessageComposer } from '../../components/ui/MessageComposer'
 import { getChatLink } from '../../utils/telegram-links'
 
 const { t } = useI18n()
-
+const router = useRouter()
 const route = useRoute('/chat/:id')
 const id = route.params.id
+
+const isChatSidebarCollapsed = inject<Ref<boolean>>('isChatSidebarCollapsed', ref(false))
+const toggleChatSidebar = inject<() => void>('toggleChatSidebar', () => {})
 
 const chatStore = useChatStore()
 const messageStore = useMessageStore()
@@ -42,9 +47,6 @@ const chatTelegramLink = computed(() => {
   return getChatLink(currentChat.value)
 })
 
-// Fetch batch size (per request) and window capacity (total in-memory) are intentionally
-// separated. A large window prevents cleanup from evicting messages the user is currently
-// viewing, which was the root cause of scroll drift when loading older messages.
 const messageFetchLimit = 50
 const messageWindowSize = 500
 const { isLoading: isLoadingMessages, fetchMessages } = messageStore.useFetchMessages(id.toString(), messageWindowSize)
@@ -63,11 +65,6 @@ const targetMessageParams = computed(() => ({
   messageUuid: route.query.messageUuid as string | undefined,
 }))
 
-// Header avatar is rendered via ChatAvatar wrapper
-
-// Use ChatAvatar wrapper to handle ensure and rendering
-
-// Initial load when component mounts
 onMounted(async () => {
   const initialMessageId = targetMessageParams.value.messageId
 
@@ -75,19 +72,14 @@ onMounted(async () => {
     await openMessageContext(initialMessageId, targetMessageParams.value.messageUuid)
   }
 
-  // Only load if there are no messages yet and we are not in context mode
   if (!isContextMode.value && sortedMessageIds.value.length === 0) {
     await loadOlderMessages()
   }
 })
 
-// When switching accounts while staying on the same chat route, reset the
-// message window and load the dialog history for the new account.
 watch(
   () => activeSessionId.value,
   async () => {
-    // If we don't have a chat id (should not happen here) or component
-    // is still mounting, just bail out.
     if (!id)
       return
 
@@ -97,17 +89,11 @@ watch(
   },
 )
 
-// Load older messages when scrolling to top.
-// Returns a status so VirtualMessageList's top-load state machine can
-// distinguish a real "no more messages" from a skipped request.
 async function loadOlderMessages(): Promise<'fetched' | 'skipped'> {
-  if (isContextMode.value)
-    return 'skipped'
-  if (isLoadingOlder.value)
+  if (isContextMode.value || isLoadingOlder.value)
     return 'skipped'
 
   isLoadingOlder.value = true
-
   try {
     await fetchMessages(messageFetchLimit, 'older')
     return 'fetched'
@@ -117,22 +103,16 @@ async function loadOlderMessages(): Promise<'fetched' | 'skipped'> {
   }
 }
 
-// Load newer messages when scrolling to bottom
 async function loadNewerMessages(): Promise<'fetched' | 'skipped'> {
-  if (isContextMode.value)
-    return 'skipped'
-  if (isLoadingNewer.value)
+  if (isContextMode.value || isLoadingNewer.value)
     return 'skipped'
 
-  // Get the current max message ID to fetch messages after it
   const currentMaxId = messageWindow.value?.maxId
   if (!currentMaxId || currentMaxId === -Infinity) {
-    console.warn('No messages loaded yet, cannot fetch newer messages')
     return 'skipped'
   }
 
   isLoadingNewer.value = true
-
   try {
     await fetchMessages(messageFetchLimit, 'newer')
     return 'fetched'
@@ -220,41 +200,47 @@ watch(
 </script>
 
 <template>
-  <div class="relative h-full flex flex-col bg-background">
+  <div class="relative h-full flex flex-col bg-[var(--surface-panel)]">
     <!-- Debug Panel -->
-    <div v-if="debugMode" class="absolute right-4 top-24 z-10 w-1/4 flex flex-col justify-left gap-2 border rounded-lg bg-card p-2 text-sm text-muted-foreground font-mono shadow-lg">
-      <span>
-        Messages: {{ sortedMessageArray.length }}
-      </span>
-      <span>
-        IDs: {{ sortedMessageIds[0] }} - {{ sortedMessageIds[sortedMessageIds.length - 1] }}
-      </span>
-      <span>
-        MinId: {{ messageWindow?.minId }} / MaxId: {{ messageWindow?.maxId }}
-      </span>
-      <span>
-        Loading: {{ isLoadingMessages }} / Older: {{ isLoadingOlder }} / Newer: {{ isLoadingNewer }}
-      </span>
-      <Button
-        size="sm"
-        :disabled="isLoadingOlder || isLoadingMessages"
-        @click="loadOlderMessages"
-      >
-        {{ t('chat.forceLoadOlder') }}
-      </Button>
-      <Button
-        size="sm"
-        variant="secondary"
-        :disabled="isLoadingNewer || isLoadingMessages"
-        @click="loadNewerMessages"
-      >
-        {{ t('chat.forceLoadNewer') }}
-      </Button>
+    <div
+      v-if="debugMode"
+      class="absolute right-4 top-16 z-30 w-64 flex flex-col gap-2 border border-[var(--border-default)] rounded-[12px] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--fg-secondary)] font-mono shadow-[var(--shadow-md)]"
+    >
+      <span>Messages: {{ sortedMessageArray.length }}</span>
+      <span>IDs: {{ sortedMessageIds[0] }} - {{ sortedMessageIds[sortedMessageIds.length - 1] }}</span>
+      <span>Min/Max: {{ messageWindow?.minId }} / {{ messageWindow?.maxId }}</span>
+      <div class="flex gap-1.5 pt-1">
+        <Button size="sm" variant="secondary" :disabled="isLoadingOlder || isLoadingMessages" @click="loadOlderMessages">
+          {{ t('chat.forceLoadOlder') }}
+        </Button>
+        <Button size="sm" variant="secondary" :disabled="isLoadingNewer || isLoadingMessages" @click="loadNewerMessages">
+          {{ t('chat.forceLoadNewer') }}
+        </Button>
+      </div>
     </div>
 
     <!-- Chat Header -->
-    <div class="sticky top-0 z-20 h-14 flex items-center justify-between gap-2 border-b bg-background/80 px-4 py-0 backdrop-blur-md md:h-16 supports-[backdrop-filter]:bg-background/60 md:px-6">
-      <div class="min-w-0 flex flex-1 items-center gap-3">
+    <header class="h-13 flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-panel)]/90 px-3.5 backdrop-blur-md md:px-5">
+      <div class="min-w-0 flex flex-1 items-center gap-2.5">
+        <!-- Mobile back button -->
+        <ActionIcon
+          icon="i-lucide-arrow-left"
+          size="sm"
+          class="md:hidden"
+          :title="t('common.back')"
+          @click="router.push('/chats')"
+        />
+
+        <!-- Desktop expand chat list button when collapsed -->
+        <ActionIcon
+          v-if="isChatSidebarCollapsed"
+          icon="i-lucide-panel-left-open"
+          size="sm"
+          class="hidden md:inline-flex"
+          :title="t('nav.expandSidebar')"
+          @click="toggleChatSidebar"
+        />
+
         <ContextMenu v-if="currentChat && currentChat.id != null">
           <ContextMenuTrigger>
             <div :class="chatTelegramLink ? 'cursor-context-menu' : ''">
@@ -264,32 +250,34 @@ watch(
                 entity-type="chat"
                 :file-id="currentChat?.avatarFileId"
                 :name="currentChat?.name"
-                size="md"
+                size="sm"
               />
             </div>
           </ContextMenuTrigger>
           <ContextMenuContent v-if="chatTelegramLink">
             <ContextMenuItem @select="openTelegram">
-              <span class="i-lucide-external-link mr-2 h-4 w-4" />
-              {{ t('messages.openInTelegram') }}
+              <span class="i-lucide-external-link h-3.5 w-3.5 text-[var(--fg-secondary)]" />
+              <span>{{ t('messages.openInTelegram') }}</span>
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
+
         <div class="min-w-0">
-          <h2 class="truncate text-lg font-semibold">
+          <h2 class="truncate text-[14.5px] text-[var(--fg-primary)] font-semibold leading-tight tracking-[-0.01em]">
             {{ currentChat?.name }}
           </h2>
-          <p v-if="currentChat?.id" class="truncate text-xs text-muted-foreground">
-            ID: {{ currentChat?.id }}
+          <p v-if="currentChat?.id" class="mt-0.5 truncate text-[11px] text-[var(--fg-tertiary)] leading-none font-mono">
+            ID {{ currentChat.id }}
           </p>
         </div>
       </div>
-      <div class="flex shrink-0 items-center gap-1">
+
+      <div class="flex shrink-0 items-center gap-1.5">
         <SummaryDialog :chat-id="id.toString()">
           <template #default="{ open }">
             <Button
               icon="i-lucide-sparkles"
-              variant="ghost"
+              variant="outline"
               size="sm"
               @click="open"
             >
@@ -297,20 +285,19 @@ watch(
             </Button>
           </template>
         </SummaryDialog>
-        <Button
+
+        <ActionIcon
           icon="i-lucide-search"
-          variant="ghost"
-          size="icon"
-          class="h-9 w-9"
-          :aria-label="t('chat.search')"
+          size="sm"
           :title="t('chat.search')"
           data-search-button
           @click="openGlobalSearch"
         />
       </div>
-    </div>
+    </header>
 
-    <div class="flex-1 overflow-hidden">
+    <!-- Message Stream -->
+    <div class="relative min-h-0 flex-1 overflow-hidden">
       <VirtualMessageList
         ref="virtualListRef"
         :messages="sortedMessageArray"
@@ -319,51 +306,25 @@ watch(
         :auto-scroll-to-bottom="!isContextMode"
         :debug="debugMode"
       />
-    </div>
 
-    <!-- Message Input -->
-    <div class="absolute bottom-6 left-0 right-0 z-20 px-4 md:bottom-6 md:px-6">
-      <div class="mx-auto max-w-4xl flex items-end gap-3 border border-border/65 rounded-2xl bg-background/90 p-2 shadow-sm backdrop-blur-xl transition-all duration-200 focus-within:border-primary/35 hover:border-border focus-within:bg-background hover:bg-background focus-within:ring-2 focus-within:ring-primary/15">
-        <!-- Input container with modern design -->
-        <div class="relative flex flex-1 items-center">
-          <div class="absolute left-2 flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              class="h-10 w-10 rounded-full text-muted-foreground hover:text-foreground"
-              title="Emoji"
-            >
-              <span class="i-lucide-smile h-5 w-5" />
-            </Button>
-          </div>
-          <Input
+      <!-- Floating Bottom Composer Dock with subtle fade -->
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 z-20 from-[var(--surface-panel)] via-[var(--surface-panel)]/90 to-transparent bg-gradient-to-t px-4 pb-3.5 pt-6 md:px-7">
+        <div class="pointer-events-auto mx-auto max-w-[820px]">
+          <MessageComposer
             v-model="messageInput"
-            type="text"
             :placeholder="t('chat.typeAMessage')"
-            class="h-10 w-full border-transparent bg-transparent pl-14 pr-14 text-base text-foreground shadow-none transition-all md:h-14 placeholder:text-foreground/45 focus-visible:ring-0"
-            @keyup.shift.enter="sendMessage"
-          />
-          <div class="absolute right-2 flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              class="h-10 w-10 rounded-full text-muted-foreground hover:text-foreground"
-              title="Attachment"
-            >
-              <span class="i-lucide-paperclip h-5 w-5" />
-            </Button>
-          </div>
+            :submit-on-enter="false"
+            :submit-on-shift-enter="true"
+            @submit="sendMessage"
+          >
+            <template #leading>
+              <ActionIcon icon="i-lucide-smile" size="sm" title="Emoji" />
+            </template>
+            <template #trailing>
+              <ActionIcon icon="i-lucide-paperclip" size="sm" title="Attachment" />
+            </template>
+          </MessageComposer>
         </div>
-
-        <!-- Send button with modern design -->
-        <Button
-          :disabled="!messageInput.trim()"
-          size="icon"
-          class="h-10 w-10 shrink-0 rounded-xl shadow-sm transition-transform md:h-14 md:w-14 active:scale-95 hover:scale-105"
-          @click="sendMessage"
-        >
-          <span class="i-lucide-send ml-0.5 mt-0.5 h-5 w-5 md:h-6 md:w-6" />
-        </Button>
       </div>
     </div>
   </div>

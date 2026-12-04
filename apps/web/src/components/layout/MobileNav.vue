@@ -1,145 +1,74 @@
 <script setup lang="ts">
-import type { ComponentPublicInstance } from 'vue'
-
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-
-import { MOBILE_NAV_ITEMS } from '../../constants'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 
-interface NavItem {
-  key: string
-  icon: 'sync' | 'chats' | 'ai-chat' | 'settings'
-  label: string
-}
+const navItems = computed(() => [
+  {
+    key: '/chats',
+    icon: 'i-lucide-messages-square',
+    label: t('nav.chats'),
+    active: route.path === '/chats' || route.path.startsWith('/chat/'),
+  },
+  {
+    key: '/sync',
+    icon: 'i-lucide-refresh-cw',
+    label: t('sync.sync'),
+    active: route.path.startsWith('/sync'),
+  },
+  {
+    key: '/ai-chat',
+    icon: 'i-lucide-sparkles',
+    label: t('aiChat.aiChat'),
+    active: route.path.startsWith('/ai-chat'),
+  },
+  {
+    key: '/settings',
+    icon: 'i-lucide-settings',
+    label: t('settings.settings'),
+    active: route.path.startsWith('/settings'),
+  },
+])
 
-const MOBILE_NAV_ICON_CLASS = {
-  'ai-chat': 'i-lucide-bot',
-  'chats': 'i-lucide-message-circle',
-  'settings': 'i-lucide-settings',
-  'sync': 'i-lucide-refresh-cw',
-} as const
+const isChatPage = computed(() => route.path.startsWith('/chat/'))
 
-const navItems = computed<NavItem[]>(() => {
-  return MOBILE_NAV_ITEMS.map(item => ({
-    key: item.path,
-    icon: item.icon,
-    label: t(item.labelKey),
-  }))
-})
-
-function handleItemClick(item: NavItem) {
-  router.push(item.key)
-}
-
-// Animation logic
-const navContainerRef = ref<HTMLElement | null>(null)
-const itemRefs = ref<Map<string, HTMLElement>>(new Map())
-
-function setItemRef(el: Element | ComponentPublicInstance | null, key: string) {
-  if (el instanceof HTMLElement) {
-    itemRefs.value.set(key, el)
+function handleSelect(path: string) {
+  if (route.path !== path) {
+    void router.push(path)
   }
 }
-
-const activeIndicatorStyle = ref({
-  width: '0px',
-  height: '0px',
-  transform: 'translate(0px, 0px)',
-  opacity: 0,
-})
-
-const activeKey = computed(() => {
-  // Find which nav item matches current path
-  const item = navItems.value.find(i => route.path.startsWith(i.key))
-  return item ? item.key : null
-})
-
-function updateIndicator() {
-  const key = activeKey.value
-  if (!key) {
-    activeIndicatorStyle.value.opacity = 0
-    return
-  }
-
-  const el = itemRefs.value.get(key)
-  const container = navContainerRef.value
-
-  if (el && container) {
-    // Find the icon container div inside the button
-    const iconDiv = el.querySelector('.nav-icon-container') as HTMLElement
-    if (iconDiv) {
-      const rect = iconDiv.getBoundingClientRect()
-      const containerRect = container.getBoundingClientRect()
-
-      activeIndicatorStyle.value = {
-        width: `${rect.width}px`,
-        height: `${rect.height}px`,
-        transform: `translate(${rect.left - containerRect.left}px, ${rect.top - containerRect.top}px)`,
-        opacity: 1,
-      }
-    }
-  }
-}
-
-watch(activeKey, () => {
-  nextTick(updateIndicator)
-}, { immediate: true })
-
-// Also update on resize
-let resizeSyncTimer: ReturnType<typeof setTimeout> | undefined
-
-onMounted(() => {
-  window.addEventListener('resize', updateIndicator)
-  resizeSyncTimer = setTimeout(updateIndicator, 100)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', updateIndicator)
-  if (resizeSyncTimer) {
-    clearTimeout(resizeSyncTimer)
-  }
-})
-
-const isChatPage = computed(() => {
-  // Check if we are in a specific chat route (e.g. /chat/123)
-  // But NOT /chats (the list)
-  return route.path.startsWith('/chat/')
-})
 </script>
 
 <template>
-  <div
+  <nav
     v-if="!isChatPage"
-    ref="navContainerRef"
-    class="pb-safe fixed bottom-6 left-4 right-4 z-50 h-16 flex items-center justify-around border rounded-full bg-background/80 px-2 shadow-2xl backdrop-blur-xl transition-all duration-300 md:hidden"
+    aria-label="Mobile navigation"
+    class="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
   >
-    <!-- Active Indicator Background -->
-    <div
-      class="absolute left-0 top-0 rounded-full bg-primary shadow-sm transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
-      :style="activeIndicatorStyle"
-    />
-
-    <!-- Nav Items -->
-    <button
-      v-for="item in navItems"
-      :key="item.key"
-      :ref="(el) => setItemRef(el, item.key)"
-      :aria-label="item.label"
-      class="relative z-10 flex flex-1 flex-col items-center justify-center py-1 transition-colors duration-200 active:scale-90"
-      :class="activeKey === item.key ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
-      @click="handleItemClick(item)"
-    >
-      <div class="nav-icon-container h-11 w-11 flex items-center justify-center rounded-full">
+    <div class="grid grid-cols-4 h-14">
+      <button
+        v-for="item in navItems"
+        :key="item.key"
+        type="button"
+        :aria-current="item.active ? 'page' : undefined"
+        class="relative flex flex-col cursor-pointer items-center justify-center gap-1 transition-colors duration-150"
+        :class="item.active ? 'text-[var(--fg-primary)]' : 'text-[var(--fg-tertiary)] active:text-[var(--fg-secondary)]'"
+        @click="handleSelect(item.key)"
+      >
         <span
-          :class="[MOBILE_NAV_ICON_CLASS[item.icon], activeKey === item.key ? 'text-primary-foreground' : '']"
-          class="block h-6 w-6 flex-shrink-0 leading-none transition-colors duration-200"
+          v-if="item.active"
+          aria-hidden="true"
+          class="absolute top-0 h-[2px] w-8 rounded-b-full bg-[var(--accent-solid)]"
         />
-      </div>
-    </button>
-  </div>
+        <span :class="item.icon" class="h-[19px] w-[19px]" />
+        <span class="max-w-full truncate px-1 text-[10.5px] font-medium leading-none">
+          {{ item.label }}
+        </span>
+      </button>
+    </div>
+  </nav>
 </template>

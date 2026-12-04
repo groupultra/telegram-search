@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
+import { ref } from 'vue'
 
 import { cn } from '@/lib/utils'
 
@@ -17,13 +18,21 @@ const modelValue = useVModel(props, 'modelValue', emits, {
   passive: true,
   defaultValue: props.defaultValue,
 })
+
+const textareaEl = ref<HTMLTextAreaElement | null>(null)
+
+defineExpose({
+  focus: () => textareaEl.value?.focus(),
+  el: textareaEl,
+})
 </script>
 
 <template>
   <textarea
+    ref="textareaEl"
     v-model="modelValue"
     :class="cn(
-      'flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+      'flex min-h-[72px] w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--surface-panel)] px-3 py-2 text-sm text-[var(--fg-primary)] placeholder:text-[var(--fg-quaternary)] transition-all duration-150 focus-visible:border-[var(--accent-solid)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45',
       props.class,
     )"
   />
