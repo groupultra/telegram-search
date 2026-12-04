@@ -481,6 +481,9 @@ export function createAvatarResolver(ctx: CoreContext, logger: Logger): MessageR
   const helper = useAvatarHelper(ctx, logger)
 
   return {
+    phase: 'index',
+    cost: 'network',
+    match: message => Boolean(message.fromId),
     /**
      * Process messages and ensure user avatars are fetched lazily.
      */

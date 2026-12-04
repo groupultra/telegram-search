@@ -64,6 +64,9 @@ export function createLinkResolver(ctx: CoreContext, logger: Logger, webPageMode
   }
 
   return {
+    phase: 'enrich',
+    cost: 'paid-api',
+    match: (_message, raw) => Boolean(raw && extractMessageUrls(raw).length > 0),
     run: async (opts: MessageResolverOpts) => {
       const { firecrawl } = await ctx.getAccountSettings()
 

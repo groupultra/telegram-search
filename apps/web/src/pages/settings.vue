@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { useAccountStore, useBridge } from '@tg-search/client'
-import { CoreEventType } from '@tg-search/core'
+import type { CapabilityMode, CapabilityPolicy, ChatTypeScope } from '@tg-search/core'
+
+import { useAccountStore, useBridge, useChatStore } from '@tg-search/client'
+import { CoreEventType, createDefaultCapabilitiesConfig } from '@tg-search/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -21,7 +23,9 @@ const { t } = useI18n()
 
 const bridge = useBridge()
 const accountStore = useAccountStore()
+const chatStore = useChatStore()
 const { accountSettings, hasFetchedSettings, isReady } = storeToRefs(accountStore)
+const { chats, folders } = storeToRefs(chatStore)
 const isConfigLoaded = ref(false)
 const isConfigLoading = ref(false)
 const isConfigSaving = ref(false)
@@ -30,13 +34,18 @@ const hasConfigLoadFailed = ref(false)
 const CONFIG_FETCH_ATTEMPTS = 4
 const CONFIG_FETCH_TIMEOUT_MS = 2000
 
-// Message resolvers configuration
-const messageResolvers = [
-  { key: 'media' },
-  { key: 'user' },
-  { key: 'link' },
-  { key: 'embedding' },
-]
+const capabilityDefinitions = [
+  { key: 'link', cost: 'paid-api' },
+  { key: 'photo-embedding', cost: 'paid-api' },
+  { key: 'embedding', cost: 'paid-api' },
+  { key: 'media', cost: 'network' },
+  { key: 'jieba', cost: 'local' },
+  { key: 'user', cost: 'network' },
+] as const
+
+const capabilityModes: CapabilityMode[] = ['off', 'all', 'allowlist', 'denylist']
+const chatTypeOptions: ChatTypeScope[] = ['user', 'group', 'supergroup', 'channel', 'bot']
+const chatSearchQueries = ref<Record<string, string>>({})
 
 const embeddingDimensions = Object.values([1536, 1024, 768])
 
@@ -185,31 +194,111 @@ const messageProcessing = computed(() => {
   return accountSettings.value?.messageProcessing ?? buildDefaultMessageProcessing()
 })
 
-// Computed properties for message resolver switches
-const isResolverEnabled = computed(() => (resolverKey: string) => {
-  const disabledResolvers = messageProcessing.value.resolvers.disabledResolvers
-  if (!disabledResolvers)
-    return true
-  return !disabledResolvers.includes(resolverKey)
-})
-
-function toggleMessageResolver(resolverKey: string, enabled: boolean) {
+function ensureCapabilityPolicy(capabilityKey: string): CapabilityPolicy {
   if (!accountSettings.value) {
+    return createDefaultCapabilitiesConfig()[capabilityKey] ?? {
+      mode: 'off',
+      chatIds: [],
+      folderIds: [],
+      chatTypes: [],
+    }
+  }
+
+  accountSettings.value.messageProcessing ??= buildDefaultMessageProcessing()
+  accountSettings.value.messageProcessing.capabilities ??= createDefaultCapabilitiesConfig()
+
+  if (!accountSettings.value.messageProcessing.capabilities[capabilityKey]) {
+    const fallback = createDefaultCapabilitiesConfig()[capabilityKey] ?? {
+      mode: 'off',
+      chatIds: [],
+      folderIds: [],
+      chatTypes: [],
+    }
+    accountSettings.value.messageProcessing.capabilities[capabilityKey] = {
+      mode: fallback.mode,
+      chatIds: [...fallback.chatIds],
+      folderIds: [...fallback.folderIds],
+      chatTypes: [...fallback.chatTypes],
+    }
+  }
+
+  return accountSettings.value.messageProcessing.capabilities[capabilityKey]
+}
+
+function getCapabilityPolicy(capabilityKey: string): CapabilityPolicy {
+  return messageProcessing.value.capabilities?.[capabilityKey] ?? createDefaultCapabilitiesConfig()[capabilityKey] ?? {
+    mode: 'off',
+    chatIds: [],
+    folderIds: [],
+    chatTypes: [],
+  }
+}
+
+function setCapabilityMode(capabilityKey: string, mode: CapabilityMode) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  policy.mode = mode
+}
+
+function toggleCapabilityChatType(capabilityKey: string, chatType: ChatTypeScope) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  const idx = policy.chatTypes.indexOf(chatType)
+  if (idx >= 0) {
+    policy.chatTypes.splice(idx, 1)
+  }
+  else {
+    policy.chatTypes.push(chatType)
+  }
+}
+
+function toggleCapabilityFolder(capabilityKey: string, folderId: number) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  const idx = policy.folderIds.indexOf(folderId)
+  if (idx >= 0) {
+    policy.folderIds.splice(idx, 1)
+  }
+  else {
+    policy.folderIds.push(folderId)
+  }
+}
+
+function addCapabilityChatId(capabilityKey: string, chatId: string) {
+  const trimmed = chatId.trim()
+  if (!trimmed)
     return
-  }
 
-  // Ensure messageProcessing and resolvers are initialized.
-  const disabledResolvers = messageProcessing.value.resolvers.disabledResolvers
-  const index = disabledResolvers.indexOf(resolverKey)
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  if (!policy.chatIds.includes(trimmed)) {
+    policy.chatIds.push(trimmed)
+  }
+  chatSearchQueries.value[capabilityKey] = ''
+}
 
-  if (enabled && index !== -1) {
-    // Enable resolver - remove from disabled list
-    disabledResolvers.splice(index, 1)
+function removeCapabilityChatId(capabilityKey: string, chatId: string) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  const idx = policy.chatIds.indexOf(chatId)
+  if (idx >= 0) {
+    policy.chatIds.splice(idx, 1)
   }
-  else if (!enabled && index === -1) {
-    // Disable resolver - add to disabled list
-    disabledResolvers.push(resolverKey)
-  }
+}
+
+function getChatLabel(chatId: string): string {
+  const chat = chats.value.find(c => String(c.id) === chatId)
+  return chat ? `${chat.name} (${chatId})` : chatId
+}
+
+function getFilteredChats(capabilityKey: string) {
+  const query = (chatSearchQueries.value[capabilityKey] ?? '').trim().toLowerCase()
+  const selected = new Set(getCapabilityPolicy(capabilityKey).chatIds)
+  return chats.value
+    .filter(chat => !selected.has(String(chat.id)))
+    .filter((chat) => {
+      if (!query)
+        return true
+      return chat.name.toLowerCase().includes(query)
+        || String(chat.id).includes(query)
+        || (chat.username?.toLowerCase().includes(query) ?? false)
+    })
+    .slice(0, 6)
 }
 
 async function updateConfig() {
@@ -629,41 +718,146 @@ async function updateConfig() {
               <div class="border-t pt-6">
                 <div class="mb-4 space-y-1">
                   <h3 class="text-sm font-medium">
-                    Message Resolvers
+                    {{ t('settings.capabilities.title') }}
                   </h3>
                   <p class="text-xs text-muted-foreground">
-                    {{ t('settings.resolversDescription') }}
+                    {{ t('settings.capabilities.description') }}
                   </p>
                 </div>
-                <div class="grid gap-4 md:grid-cols-2">
+                <div class="space-y-4">
                   <div
-                    v-for="resolver in messageResolvers"
-                    :key="resolver.key"
-                    class="flex items-center justify-between gap-4 border rounded-lg bg-background/50 p-4"
+                    v-for="cap in capabilityDefinitions"
+                    :key="cap.key"
+                    class="border rounded-lg bg-background/50 p-4 space-y-3"
                   >
-                    <div class="min-w-0 flex flex-1 flex-col gap-1">
-                      <span class="break-words text-sm font-medium">{{ t(`settings.resolvers.${resolver.key}`) }}</span>
-                      <span class="break-all text-xs text-muted-foreground">{{ t(`settings.resolvers.${resolver.key}Description`) }}</span>
-                    </div>
-                    <Switch
-                      :checked="isResolverEnabled(resolver.key)"
-                      @update:checked="(checked: boolean) => toggleMessageResolver(resolver.key, checked)"
-                    />
-                  </div>
-                </div>
-              </div>
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex items-center gap-2">
+                          <span class="break-words text-sm font-medium">{{ t(`settings.resolvers.${cap.key}`) }}</span>
+                          <span
+                            class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase"
+                            :class="cap.cost === 'paid-api'
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : cap.cost === 'network'
+                                ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                                : 'bg-muted text-muted-foreground'"
+                          >
+                            {{ t(`settings.capabilities.cost.${cap.cost}`) }}
+                          </span>
+                        </div>
+                        <p class="break-words text-xs text-muted-foreground">
+                          {{ t(`settings.resolvers.${cap.key}Description`) }}
+                        </p>
+                      </div>
 
-              <div class="border-t pt-6">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <label class="break-words text-sm font-medium">{{ t('settings.enablePhotoEmbedding') }}</label>
-                    <p class="break-all text-xs text-muted-foreground">
-                      {{ t('settings.enablePhotoEmbeddingDescription') }}
-                    </p>
+                      <div class="inline-flex shrink-0 items-center border rounded-md bg-muted/40 p-0.5">
+                        <button
+                          v-for="mode in capabilityModes"
+                          :key="mode"
+                          type="button"
+                          class="rounded px-2.5 py-1 text-xs font-medium transition-colors"
+                          :class="getCapabilityPolicy(cap.key).mode === mode
+                            ? 'bg-background text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground'"
+                          @click="setCapabilityMode(cap.key, mode)"
+                        >
+                          {{ t(`settings.capabilities.mode.${mode}`) }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      v-if="getCapabilityPolicy(cap.key).mode === 'allowlist' || getCapabilityPolicy(cap.key).mode === 'denylist'"
+                      class="border-t pt-3 space-y-3"
+                    >
+                      <div class="space-y-1.5">
+                        <span class="text-xs text-muted-foreground font-medium">{{ t('settings.capabilities.chatTypes') }}</span>
+                        <div class="flex flex-wrap gap-1.5">
+                          <button
+                            v-for="chatType in chatTypeOptions"
+                            :key="chatType"
+                            type="button"
+                            class="border rounded-full px-2.5 py-0.5 text-xs transition-colors"
+                            :class="getCapabilityPolicy(cap.key).chatTypes.includes(chatType)
+                              ? 'border-primary bg-primary/10 text-primary font-medium'
+                              : 'border-border bg-background text-muted-foreground hover:text-foreground'"
+                            @click="toggleCapabilityChatType(cap.key, chatType)"
+                          >
+                            {{ chatType }}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div v-if="folders.length > 0" class="space-y-1.5">
+                        <span class="text-xs text-muted-foreground font-medium">{{ t('settings.capabilities.folders') }}</span>
+                        <div class="flex flex-wrap gap-1.5">
+                          <button
+                            v-for="folder in folders"
+                            :key="folder.id"
+                            type="button"
+                            class="border rounded-full px-2.5 py-0.5 text-xs transition-colors"
+                            :class="getCapabilityPolicy(cap.key).folderIds.includes(folder.id)
+                              ? 'border-primary bg-primary/10 text-primary font-medium'
+                              : 'border-border bg-background text-muted-foreground hover:text-foreground'"
+                            @click="toggleCapabilityFolder(cap.key, folder.id)"
+                          >
+                            {{ folder.emoticon ? `${folder.emoticon} ` : '' }}{{ folder.title }}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="space-y-2">
+                        <span class="text-xs text-muted-foreground font-medium">{{ t('settings.capabilities.chats') }}</span>
+                        <div v-if="getCapabilityPolicy(cap.key).chatIds.length > 0" class="flex flex-wrap gap-1.5">
+                          <span
+                            v-for="chatId in getCapabilityPolicy(cap.key).chatIds"
+                            :key="chatId"
+                            class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary"
+                          >
+                            <span>{{ getChatLabel(chatId) }}</span>
+                            <button
+                              type="button"
+                              class="ml-0.5 hover:text-destructive"
+                              @click="removeCapabilityChatId(cap.key, chatId)"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        </div>
+                        <div class="flex gap-2">
+                          <input
+                            v-model="chatSearchQueries[cap.key]"
+                            type="text"
+                            :placeholder="t('settings.capabilities.chatSearchPlaceholder')"
+                            class="h-8 flex-1 border border-input rounded-md bg-background px-2.5 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            @keydown.enter.prevent="addCapabilityChatId(cap.key, chatSearchQueries[cap.key] ?? '')"
+                          >
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="!(chatSearchQueries[cap.key] ?? '').trim()"
+                            @click="addCapabilityChatId(cap.key, chatSearchQueries[cap.key] ?? '')"
+                          >
+                            {{ t('settings.capabilities.addChatId') }}
+                          </Button>
+                        </div>
+                        <div
+                          v-if="(chatSearchQueries[cap.key] ?? '').trim() && getFilteredChats(cap.key).length > 0"
+                          class="flex flex-wrap gap-1.5"
+                        >
+                          <button
+                            v-for="chat in getFilteredChats(cap.key)"
+                            :key="chat.id"
+                            type="button"
+                            class="border rounded-md bg-muted/40 px-2 py-1 text-xs hover:bg-muted"
+                            @click="addCapabilityChatId(cap.key, String(chat.id))"
+                          >
+                            + {{ chat.name }} ({{ chat.id }})
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <Switch
-                    v-model:checked="messageProcessing.enablePhotoEmbedding"
-                  />
                 </div>
               </div>
             </div>

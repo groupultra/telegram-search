@@ -139,6 +139,9 @@ export function createMediaResolver(
   const downloadQueue = newQueue(MEDIA_DOWNLOAD_CONCURRENCY)
 
   return {
+    phase: 'enrich',
+    cost: 'network',
+    match: (message, rawMessage) => Boolean(rawMessage?.media && message.media && message.media.length > 0),
     async* stream(opts: MessageResolverOpts) {
       logger.verbose('Executing media resolver')
 

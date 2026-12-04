@@ -252,6 +252,26 @@
     "receiveMessagesSettings": "새 메시지 처리 방식",
     "resolversDescription": "활성화할 메시지 리졸버를 제어합니다. 비활성화된 리졸버는 메시지를 처리하지 않습니다.",
     "resolversSettings": "메시지 리졸버 설정",
+    "capabilities": {
+      "title": "메시지 처리 기능 및 범위",
+      "description": "대화, 폴더 또는 대화 유형별로 각 기능의 실행 범위(전체 / 허용 목록 / 차단 목록 / 끄기)를 제어합니다.",
+      "mode": {
+        "off": "끄기",
+        "all": "전체",
+        "allowlist": "허용 목록",
+        "denylist": "차단 목록"
+      },
+      "cost": {
+        "local": "로컬",
+        "network": "네트워크",
+        "paid-api": "API"
+      },
+      "chatTypes": "대화 유형",
+      "folders": "Telegram 폴더",
+      "chats": "특정 대화",
+      "chatSearchPlaceholder": "대화 이름 검색 또는 Chat ID 입력...",
+      "addChatId": "추가"
+    },
     "resolvers": {
       "media": "미디어 리졸버",
       "mediaDescription": "메시지의 이미지, 동영상, 파일 등 미디어 콘텐츠를 처리합니다.",
@@ -260,7 +280,11 @@
       "link": "링크 리졸버",
       "linkDescription": "메시지의 링크를 처리합니다. Firecrawl API 키가 설정되면 링크된 페이지를 크롤링하고 인덱싱합니다.",
       "embedding": "임베딩 리졸버",
-      "embeddingDescription": "메시지 내용을 의미 검색을 위한 벡터로 변환합니다."
+      "embeddingDescription": "메시지 내용을 의미 검색을 위한 벡터로 변환합니다.",
+      "photo-embedding": "사진 임베딩",
+      "photo-embeddingDescription": "멀티모달 LLM으로 이미지를 설명하고 벡터화하여 이미지 의미 검색에 활용합니다.",
+      "jieba": "Jieba 토크나이저",
+      "jiebaDescription": "키워드 전체 텍스트 검색을 위해 메시지 텍스트를 토큰화합니다."
     },
     "save": "저장",
     "savingSettings": "설정 저장 중...",

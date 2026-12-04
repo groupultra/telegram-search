@@ -34,13 +34,12 @@ function createPhoto(overrides: Partial<DBSelectPhoto>): DBSelectPhoto {
   } as DBSelectPhoto
 }
 
-function createCtx(batchSize = 10, enablePhotoEmbedding = true) {
+function createCtx(batchSize = 10, visionApiKey = 'vision-key') {
   return {
     getDB: () => ({}),
     getAccountSettings: async () => ({
-      visionLLM: { apiKey: 'vision-key', apiBase: 'https://vision.local', model: 'vl' },
+      visionLLM: { apiKey: visionApiKey, apiBase: 'https://vision.local', model: 'vl' },
       embedding: { apiKey: 'embed-key', dimension: EmbeddingDimension.DIMENSION_768, batchSize },
-      messageProcessing: { enablePhotoEmbedding },
     }),
   } as unknown as CoreContext
 }
@@ -102,10 +101,10 @@ describe('photo embedding resolver', () => {
     expect(vi.mocked(embedContents).mock.calls.map(([contents]) => contents)).toEqual([['one', 'two'], ['three']])
   })
 
-  it('does nothing when photo embedding is disabled', async () => {
+  it('does nothing when vision API key is not configured', async () => {
     const photoModels = createPhotoModels([createPhoto({ image_bytes: Buffer.from([1]) as any })])
 
-    await createPhotoEmbeddingResolver(createCtx(10, false), useLogger(), photoModels, undefined).run!(opts)
+    await createPhotoEmbeddingResolver(createCtx(10, ''), useLogger(), photoModels, undefined).run!(opts)
 
     expect(photoModels.findPhotosByMessageUUIDs).not.toHaveBeenCalled()
     expect(describeImage).not.toHaveBeenCalled()

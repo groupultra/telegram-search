@@ -2,129 +2,248 @@ import type { Logger } from '@guiiai/logg'
 import type { Api } from 'telegram'
 
 import type { CoreContext } from '../context'
-import type { MessageResolver, MessageResolverRegistryFn } from '../message-resolvers'
+import type {
+  ChatScopeMetadata,
+  MessageResolverPhase,
+  MessageResolverRegistryFn,
+  ResolverExecutionContext,
+  ResolverMiddleware,
+  ResolverSpanRecord,
+} from '../message-resolvers'
+import type { MessageProcessSource } from '../types/account-settings'
 import type { SyncOptions } from '../types/events'
 
 import { withSpan } from '@tg-search/observability'
 
+import {
+  composeResolverMiddlewares,
+  createDependencyGuardMiddleware,
+  createMatchFilterMiddleware,
+  createObservabilityMiddleware,
+  createOnlyResolversMiddleware,
+  createPaidApiConcurrencyMiddleware,
+  createPolicyFilterMiddleware,
+  createSyncOptionsMiddleware,
+} from '../message-resolvers'
 import { chatMessageModels } from '../models/chat-message'
+import { chatModels } from '../models/chats'
 import { CoreEventType } from '../types/events'
 import { convertToCoreMessage } from '../utils/message'
 
 export type MessageResolverService = ReturnType<typeof createMessageResolverService>
 
-const PREREQUISITE_RESOLVERS = new Set(['media', 'link'])
+export interface ProcessMessagesOptions {
+  takeout?: boolean
+  syncOptions?: SyncOptions
+  forceRefetch?: boolean
+  batchId?: string
+  source?: MessageProcessSource
+  /**
+   * Explicit subset of resolver names to run (e.g. from MessageReprocess).
+   */
+  resolvers?: string[]
+}
+
+export interface CreateMessageResolverServiceOptions {
+  /**
+   * Additional custom middlewares appended before the terminal resolver runner.
+   */
+  middlewares?: ResolverMiddleware[]
+  /**
+   * Max concurrent executions across `paid-api` resolvers (e.g. Firecrawl, Vision, Embedding).
+   */
+  paidApiConcurrency?: number
+}
 
 export function createMessageResolverService(
   ctx: CoreContext,
   logger: Logger,
   resolvers: MessageResolverRegistryFn,
+  serviceOptions: CreateMessageResolverServiceOptions = {},
 ) {
   logger = logger.withContext('core:message-resolver:service')
+
+  // Shared across batches so paid-api resolvers respect a global concurrency cap.
+  const paidApiConcurrencyMiddleware = createPaidApiConcurrencyMiddleware(serviceOptions.paidApiConcurrency ?? 2)
+  const customMiddlewares = serviceOptions.middlewares ?? []
+
+  async function resolveChatMetadata(
+    accountId: string | undefined,
+    chatIds: string[],
+  ): Promise<Map<string, ChatScopeMetadata>> {
+    const map = new Map<string, ChatScopeMetadata>()
+    for (const chatId of chatIds) {
+      map.set(chatId, { chatId })
+    }
+
+    if (!accountId || chatIds.length === 0) {
+      return map
+    }
+
+    try {
+      const result = await chatModels.fetchChatScopesByAccountId(ctx.getDB(), accountId, chatIds)
+      const scopes = result.orUndefined()
+      if (scopes) {
+        for (const scope of scopes) {
+          map.set(scope.chatId, scope)
+        }
+      }
+    }
+    catch (error) {
+      logger.withError(error).debug('Failed to fetch chat scopes for policy filtering; falling back to chatId-only metadata')
+    }
+
+    return map
+  }
 
   // TODO: worker_threads?
   async function processMessages(
     messages: Api.Message[],
-    options: {
-      takeout?: boolean
-      syncOptions?: SyncOptions
-      forceRefetch?: boolean
-      batchId?: string
-    } = {},
+    options: ProcessMessagesOptions = {},
   ) {
     return withSpan('resolver:processMessages', () => processMessagesInner(messages, options), {
       messageCount: messages.length,
       ...(options.takeout != null ? { takeout: options.takeout } : {}),
       ...(options.batchId != null ? { batchId: options.batchId } : {}),
+      ...(options.source != null ? { source: options.source } : {}),
     })
   }
 
   async function processMessagesInner(
     messages: Api.Message[],
-    options: {
-      takeout?: boolean
-      syncOptions?: SyncOptions
-      forceRefetch?: boolean
-      batchId?: string
-    } = {},
+    options: ProcessMessagesOptions = {},
   ) {
     const start = performance.now()
+    const source: MessageProcessSource = options.source ?? (options.takeout ? 'takeout' : 'realtime')
+
     logger.withFields({
       count: messages.length,
       takeout: options.takeout,
+      source,
       syncOptions: options.syncOptions,
       forceRefetch: options.forceRefetch,
+      resolvers: options.resolvers,
     }).verbose('Process messages')
 
-    // Sort by message ID in reverse order to process in reverse.
-    messages = messages.sort((a, b) => Number(b.id) - Number(a.id))
+    // Sort by message ID in reverse order to process in reverse, keeping
+    // converted CoreMessage[] and raw Api.Message[] index-aligned.
+    const sortedRawMessages = [...messages].sort((a, b) => Number(b.id) - Number(a.id))
+    const coreMessages: NonNullable<ReturnType<ReturnType<typeof convertToCoreMessage>['orUndefined']>>[] = []
+    const alignedRawMessages: Api.Message[] = []
 
-    const coreMessages = messages
-      .map(message => convertToCoreMessage(message).orUndefined())
-      .filter(message => message != null)
+    for (const rawMessage of sortedRawMessages) {
+      const converted = convertToCoreMessage(rawMessage).orUndefined()
+      if (converted != null) {
+        coreMessages.push(converted)
+        alignedRawMessages.push(rawMessage)
+      }
+    }
 
     logger.withFields({ count: coreMessages.length }).debug('Converted messages')
 
-    // Avatar resolver is disabled by default (configured in generateDefaultConfig).
-    // Current strategy: client-driven, on-demand avatar loading via entity:avatar:fetch.
-    const disabledResolvers = (await ctx.getAccountSettings()).messageProcessing?.resolvers?.disabledResolvers
-
-    // Resolve enabled resolvers and preserve registration order.
-    const allResolvers = Array.from(resolvers.registry.entries())
-      .filter(([name]) => {
-        const shouldSkip = disabledResolvers.includes(name)
-          || (name === 'media' && (options.syncOptions?.skipMedia || options.syncOptions?.syncMedia === false))
-          || (name === 'embedding' && (options.syncOptions?.skipEmbedding))
-          || (name === 'jieba' && (options.syncOptions?.skipJieba))
-          // Photo embedding depends on media resolver, skip if media is disabled
-          || (name === 'photo-embedding' && (options.syncOptions?.skipMedia || options.syncOptions?.syncMedia === false))
-
-        if (shouldSkip) {
-          ctx.metrics?.resolverSkipped.inc({ resolver: name })
-          return false
-        }
-        return true
-      })
+    const accountSettings = await ctx.getAccountSettings()
+    const capabilities = accountSettings.messageProcessing?.capabilities
+    const accountId = ctx.getCurrentAccountId()
+    const uniqueChatIds = Array.from(new Set(coreMessages.map(m => m.chatId).filter(Boolean)))
+    const chatMetaByChatId = await resolveChatMetadata(accountId, uniqueChatIds)
 
     const baseResolverOpts = {
       messages: coreMessages,
-      rawMessages: messages,
+      rawMessages: alignedRawMessages,
       syncOptions: options.syncOptions,
       forceRefetch: options.forceRefetch,
+      source,
     }
 
-    // For realtime delivery, resolve sender names before the first client push.
-    // Otherwise convertToCoreMessage may fall back to numeric IDs when Telegram
-    // hasn't hydrated message.sender yet, and the UI keeps that stale value.
-    const userResolver = allResolvers.find(([name]) => name === 'user')
-    if (userResolver?.[1].run) {
-      try {
-        await withSpan('resolver:user:pre-emit', async () => {
-          const result = (await userResolver[1].run!(baseResolverOpts)).unwrap()
+    const resolverSpans: ResolverSpanRecord[] = []
+    const completedByMessageUuid = new Map<string, Set<string>>()
 
-          if (result.length > 0) {
-            ctx.emitter.emit(CoreEventType.StorageRecordMessages, { messages: result })
+    const markMessagesCompleted = (resolverName: string, processedMessages: typeof coreMessages) => {
+      for (const message of processedMessages) {
+        if (!message.uuid) {
+          continue
+        }
+        let completed = completedByMessageUuid.get(message.uuid)
+        if (!completed) {
+          completed = new Set<string>()
+          completedByMessageUuid.set(message.uuid, completed)
+        }
+        completed.add(resolverName)
+      }
+    }
+
+    const terminalRunner = async (execCtx: ResolverExecutionContext) => {
+      const { name, resolver, opts } = execCtx
+      logger.withFields({ name, count: opts.messages.length }).verbose('Process messages with resolver')
+
+      if (resolver.run) {
+        const result = (await resolver.run(opts)).unwrap()
+        execCtx.processedCount = opts.messages.length
+        markMessagesCompleted(name, opts.messages)
+
+        if (result.length > 0) {
+          ctx.emitter.emit(CoreEventType.StorageRecordMessages, { messages: result })
+        }
+      }
+      else if (resolver.stream) {
+        let streamedCount = 0
+        for await (const message of resolver.stream(opts)) {
+          streamedCount += 1
+          if (!options.takeout) {
+            ctx.emitter.emit(CoreEventType.MessageData, { messages: [message] })
           }
-        }, { resolver: 'user', messageCount: coreMessages.length })
-      }
-      catch (error) {
-        logger.withError(error).warn('Failed to resolve users before realtime message delivery')
+
+          ctx.emitter.emit(CoreEventType.StorageRecordMessages, { messages: [message] })
+        }
+        execCtx.processedCount = streamedCount
+        markMessagesCompleted(name, opts.messages)
       }
     }
 
-    // Store the messages first and use the persisted metadata for client delivery.
-    const accountId = ctx.getCurrentAccountId()
+    const executeWithMiddleware = composeResolverMiddlewares([
+      createObservabilityMiddleware(ctx, logger, span => resolverSpans.push(span)),
+      createOnlyResolversMiddleware(),
+      createSyncOptionsMiddleware(),
+      createPolicyFilterMiddleware(),
+      createDependencyGuardMiddleware(),
+      createMatchFilterMiddleware(),
+      paidApiConcurrencyMiddleware,
+      ...customMiddlewares,
+    ], terminalRunner)
+
+    const runPhase = async (phase: MessageResolverPhase) => {
+      const entries = Array.from(resolvers.registry.entries())
+        .filter(([, resolver]) => (resolver.phase ?? 'index') === phase)
+
+      if (entries.length === 0) {
+        return
+      }
+
+      await Promise.allSettled(
+        entries.map(([name, resolver]) => executeWithMiddleware({
+          name,
+          resolver,
+          opts: baseResolverOpts,
+          source,
+          onlyResolvers: options.resolvers,
+          capabilities,
+          chatMetaByChatId,
+          completedByMessageUuid,
+        })),
+      )
+    }
+
+    // Phase 1: pre-persist (e.g. user resolver hydrates sender names before first client push).
+    await runPhase('pre-persist')
+
+    // Persist messages and hydrate DB-assigned UUIDs & timestamps before enrich/index phases.
     const recordedMessages = await chatMessageModels.recordMessages(ctx.getDB(), accountId, coreMessages)
 
-    // Update coreMessages with the actual DB metadata so refreshed pages retain
-    // persisted state like updatedAt/deletedAt instead of falling back to the
-    // transient Telegram payload.
     const messageRecordMap = new Map<string, typeof recordedMessages[number]>()
     for (const msg of recordedMessages) {
       messageRecordMap.set(`${msg.in_chat_id}:${msg.platform_message_id}`, msg)
     }
 
-    // Apply the actual DB fields to the core messages.
     for (const msg of coreMessages) {
       const record = messageRecordMap.get(`${msg.chatId}:${msg.platformMessageId}`)
       if (record) {
@@ -139,61 +258,11 @@ export function createMessageResolverService(
       ctx.emitter.emit(CoreEventType.MessageData, { messages: coreMessages })
     }
 
-    // Embedding or resolve messages
-    const resolverSpans: Array<{ name: string, duration: number, count: number }> = []
+    // Phase 2: enrich (e.g. media download, link/firecrawl scraping).
+    await runPhase('enrich')
 
-    const executeResolver = async (name: string, resolver: MessageResolver) => {
-      return withSpan(`resolver:${name}`, async () => {
-        const resolverStart = performance.now()
-        logger.withFields({ name }).verbose('Process messages with resolver')
-
-        try {
-          if (resolver.run) {
-            const result = (await resolver.run(baseResolverOpts)).unwrap()
-
-            if (result.length > 0) {
-              ctx.emitter.emit(CoreEventType.StorageRecordMessages, { messages: result })
-            }
-          }
-          else if (resolver.stream) {
-            for await (const message of resolver.stream(baseResolverOpts)) {
-              if (!options.takeout) {
-                ctx.emitter.emit(CoreEventType.MessageData, { messages: [message] })
-              }
-
-              ctx.emitter.emit(CoreEventType.StorageRecordMessages, { messages: [message] })
-            }
-          }
-
-          ctx.metrics?.resolverOutcome.inc({ resolver: name, outcome: 'success' })
-        }
-        catch (error) {
-          ctx.metrics?.resolverOutcome.inc({ resolver: name, outcome: 'error' })
-          logger.withError(error).warn('Failed to process messages')
-        }
-        finally {
-          const duration = performance.now() - resolverStart
-          resolverSpans.push({
-            name,
-            duration,
-            count: coreMessages.length,
-          })
-
-          ctx.metrics?.resolverDuration.observe({ resolver: name }, duration)
-        }
-      }, { resolver: name, messageCount: coreMessages.length })
-    }
-
-    // Run media and link first to satisfy downstream resolvers: photo-embedding reads
-    // persisted media records, embedding and jieba index the crawled link text.
-    const prerequisiteResolvers = allResolvers.filter(([name]) => PREREQUISITE_RESOLVERS.has(name))
-    await Promise.allSettled(prerequisiteResolvers.map(([name, resolver]) => executeResolver(name, resolver)))
-
-    // Run remaining resolvers concurrently after the prerequisites are complete.
-    const otherResolvers = allResolvers.filter(([name]) => !PREREQUISITE_RESOLVERS.has(name) && name !== 'user')
-    const promises = otherResolvers.map(([name, resolver]) => executeResolver(name, resolver))
-
-    await Promise.allSettled(promises)
+    // Phase 3: index (e.g. photo-embedding, embedding, jieba, avatar).
+    await runPhase('index')
 
     if (options.batchId) {
       ctx.emitter.emit(CoreEventType.MessageProcessed, {
@@ -205,9 +274,9 @@ export function createMessageResolverService(
 
     // Record batch duration if metrics sink is available (Node/server runtime only).
     const durationMs = performance.now() - start
-    const source = options.takeout ? 'takeout' : 'realtime'
-    ctx.metrics?.messageBatchDuration.observe({ source }, durationMs)
-    ctx.metrics?.messagesProcessed.inc({ source }, coreMessages.length)
+    const metricSource = options.takeout ? 'takeout' : 'realtime'
+    ctx.metrics?.messageBatchDuration.observe({ source: metricSource }, durationMs)
+    ctx.metrics?.messagesProcessed.inc({ source: metricSource }, coreMessages.length)
   }
 
   return {

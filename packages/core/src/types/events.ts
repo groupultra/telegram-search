@@ -2,7 +2,7 @@ import type { CorePagination } from '@tg-search/common'
 import type { EventEmitter } from 'eventemitter3'
 import type { Api } from 'telegram'
 
-import type { AccountSettings } from './account-settings'
+import type { AccountSettings, MessageProcessSource } from './account-settings'
 import type { CoreChatFolder, CoreDialog, DialogType } from './dialog'
 import type { CoreMessage } from './message'
 import type { CoreTask, CoreTaskData } from './task'
@@ -516,6 +516,12 @@ export interface MessageResolverEventToCore {
     syncOptions?: SyncOptions
     forceRefetch?: boolean
     batchId?: string
+    source?: MessageProcessSource
+    /**
+     * Optional explicit list of resolver names to run for this batch.
+     * When provided, only these resolvers execute (bypassing account capability policy).
+     */
+    resolvers?: string[]
   }) => void
   /**
    * Re-processes specific messages to regenerate resolver outputs (e.g., media downloads).
@@ -523,10 +529,8 @@ export interface MessageResolverEventToCore {
    *
    * @param chatId - Chat ID containing the messages
    * @param messageIds - Array of message IDs to re-process
-   * @param resolvers - Optional array of resolver names to run. **Note:** Currently not implemented;
-   *                    all enabled resolvers will run regardless of this parameter. This parameter
-   *                    is reserved for future enhancement to support selective resolver execution.
-   *                    If omitted or provided, runs all enabled resolvers (not disabled in account settings).
+   * @param resolvers - Optional array of resolver names to run. When provided, only these
+   *                    resolvers execute (bypassing account capability policy).
    */
   [CoreEventType.MessageReprocess]: (data: { chatId: string, messageIds: number[], resolvers?: string[] }) => void
 }

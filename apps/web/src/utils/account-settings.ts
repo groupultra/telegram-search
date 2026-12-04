@@ -1,14 +1,13 @@
 import type { AccountSettings, CoreEventType, UiNotificationData } from '@tg-search/core'
 
 import { deepClone } from '@tg-search/common'
-import { normalizeAccountSettings } from '@tg-search/core'
+import { createDefaultCapabilitiesConfig, normalizeAccountSettings } from '@tg-search/core'
 
 export function buildDefaultMessageProcessing() {
   return {
     receiveMessages: { receiveAll: true, downloadMedia: true },
-    resolvers: { disabledResolvers: ['avatar'] },
+    capabilities: createDefaultCapabilitiesConfig(),
     defaults: { syncMedia: true, maxMediaSize: 0 },
-    enablePhotoEmbedding: false,
   }
 }
 
