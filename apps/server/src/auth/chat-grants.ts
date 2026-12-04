@@ -1,9 +1,12 @@
+import type { Buffer } from 'node:buffer'
+
 import type { CoreDB, OAuthChatGrantRow } from '@tg-search/core'
 import type { BetterAuthPlugin } from 'better-auth'
 
 import type { RemoteApplication } from '../remote/application'
 
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes, scrypt } from 'node:crypto'
+import { promisify } from 'node:util'
 
 import { getOAuthProviderState } from '@better-auth/oauth-provider'
 import { models } from '@tg-search/core'
@@ -63,8 +66,12 @@ export function hasChatScopedAccess(scopes: Iterable<string>): boolean {
   return false
 }
 
-export function hashOAuthQuery(canonicalQuery: string): string {
-  return createHash('sha256').update(canonicalQuery).digest('hex')
+const scryptAsync = promisify(scrypt)
+const PENDING_QUERY_SALT = 'tgs:oauth-pending-query:v1'
+
+export async function hashOAuthQuery(canonicalQuery: string): Promise<string> {
+  const derived = await scryptAsync(canonicalQuery, PENDING_QUERY_SALT, 32) as Buffer
+  return derived.toString('hex')
 }
 
 function normalizeChatIds(chatIds: readonly string[]): string[] {
@@ -76,7 +83,7 @@ export async function findChatGrantById(db: CoreDB, grantId: string): Promise<Ch
 }
 
 export async function findPendingChatGrant(db: CoreDB, userId: string, canonicalQuery: string): Promise<ChatGrantRecord | undefined> {
-  const row = await models.oauthChatGrantModels.findLatestPending(db, userId, hashOAuthQuery(canonicalQuery))
+  const row = await models.oauthChatGrantModels.findLatestPending(db, userId, await hashOAuthQuery(canonicalQuery))
   if (!row || Date.now() - row.createdAt.getTime() > PENDING_GRANT_TTL_MS)
     return undefined
   return row
@@ -99,7 +106,7 @@ export async function createPendingChatGrant(db: CoreDB, input: {
     clientId: input.clientId,
     allChats: input.allChats,
     chatIds: normalizedChatIds,
-    pendingQueryHash: hashOAuthQuery(input.canonicalQuery),
+    pendingQueryHash: await hashOAuthQuery(input.canonicalQuery),
     createdAt: new Date(),
   })
 }
