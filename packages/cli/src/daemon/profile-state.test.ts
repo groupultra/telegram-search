@@ -32,7 +32,9 @@ describe('profile lock', () => {
     // Cause: every starter read the stale lock, then unlinked whatever was at
     // the path. A slower starter deleted the winner's fresh lock and acquired
     // too, so two daemons opened one PGlite directory.
-    for (let round = 0; round < 20; round++) {
+    // A later fix moved the lock aside to check it; the path was empty for a
+    // moment and a third starter acquired in that gap (seen in CI).
+    for (let round = 0; round < 50; round++) {
       const paths = await createPaths()
       await writeFile(paths.daemonLock, `${JSON.stringify({ pid: DEAD_PID, startedAt: 1 })}\n`)
 

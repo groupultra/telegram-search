@@ -4,7 +4,7 @@ import process from 'node:process'
 
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { chmod, link, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { chmod, link, mkdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -27,6 +27,8 @@ interface ProfileLock {
   processIdentity?: string
   startedAt: number
   role: ProfileLockRole
+  /** Makes each lock generation unique, even for two locks of one process in one millisecond. */
+  nonce?: string
 }
 
 /** A lock as read from disk; `raw` identifies this exact lock generation. */
@@ -176,34 +178,43 @@ export async function isDescriptorOwnerActive(descriptor: DaemonDescriptor): Pro
   return !actualIdentity || descriptor.processIdentity === actualIdentity
 }
 
+/** A takeover guard older than this belongs to a process that died inside it. */
+const TAKEOVER_GUARD_STALE_MS = 10_000
+
 /**
- * Removes the lock that was judged stale, and only that one. Another starter
- * can replace a stale lock between the staleness check and this call, so an
- * unconditional unlink here would delete a live lock and let two processes
- * own the profile.
+ * Removes the lock that was judged stale, and only that one. Returns false
+ * when another process is removing a stale lock now; the caller should wait
+ * and look again.
+ *
+ * Several starters can judge the same lock stale. Moving the lock aside to
+ * check it left the path empty for a moment, and a third starter acquired in
+ * that gap while the first put a live lock back (two owners). Instead, the
+ * removal runs under an exclusive guard file and checks the content again
+ * there: while the guard is held, only the stale lock's owner, which is dead,
+ * could change the path.
  */
-async function removeStaleLock(paths: ProfilePaths, staleRaw: string): Promise<void> {
-  const claimed = `${paths.daemonLock}.${process.pid}.${randomUUID()}.stale`
+async function removeStaleLock(paths: ProfilePaths, staleRaw: string): Promise<boolean> {
+  const guard = `${paths.daemonLock}.takeover`
   try {
-    await rename(paths.daemonLock, claimed)
+    await writeFile(guard, `${process.pid}\n`, { flag: 'wx', mode: 0o600 })
   }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-      return
-    throw error
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST')
+      throw error
+    // NOTICE: a guard left by a crashed process would block every starter.
+    // The guarded section takes milliseconds, so an old guard is abandoned.
+    const details = await stat(guard).catch(() => undefined)
+    if (details && Date.now() - details.mtimeMs > TAKEOVER_GUARD_STALE_MS)
+      await rm(guard, { force: true })
+    return false
   }
   try {
-    if (await readFile(claimed, 'utf8') === staleRaw)
-      return
-    // The renamed file is a newer, live lock: give it back without replacing
-    // any lock taken in the meantime.
-    await link(claimed, paths.daemonLock).catch((error) => {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST')
-        throw error
-    })
+    if (await readFile(paths.daemonLock, 'utf8').catch(() => undefined) === staleRaw)
+      await removeIfExists(paths.daemonLock)
+    return true
   }
   finally {
-    await rm(claimed, { force: true })
+    await rm(guard, { force: true })
   }
 }
 
@@ -237,6 +248,7 @@ export async function acquireProfileLock(paths: ProfilePaths, options: {
     processIdentity: await processIdentity(process.pid),
     startedAt: options.startedAt,
     role: options.role,
+    nonce: randomUUID(),
   }
   const raw = `${JSON.stringify(lock)}\n`
   // Create the lock by hard-linking a complete file: `wx` followed by a write
@@ -258,14 +270,16 @@ export async function acquireProfileLock(paths: ProfilePaths, options: {
       const existing = await readLockFile(paths)
       if (existing === undefined)
         continue
-      if (existing === 'unreadable') {
-        await removeStaleLock(paths, await readFile(paths.daemonLock, 'utf8').catch(() => ''))
+      const staleRaw = existing === 'unreadable'
+        ? await readFile(paths.daemonLock, 'utf8').catch(() => undefined)
+        : await isLockOwnerActive(paths, existing) ? undefined : existing.raw
+      if (staleRaw !== undefined) {
+        if (!await removeStaleLock(paths, staleRaw))
+          await waitForLockPoll(options.wait?.signal)
         continue
       }
-      if (!await isLockOwnerActive(paths, existing)) {
-        await removeStaleLock(paths, existing.raw)
+      if (existing === 'unreadable')
         continue
-      }
       if (existing.role === 'daemon' || !options.wait || Date.now() >= options.wait.deadlineAt)
         throw new ProfileLockedError(existing)
       await waitForLockPoll(options.wait.signal)
