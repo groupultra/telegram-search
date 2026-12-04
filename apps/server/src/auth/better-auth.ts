@@ -82,6 +82,12 @@ export function createAuth({ db, config, getApplication }: CreateAuthOptions): A
         clientRegistrationDefaultScopes: ['offline_access', ...ownerScopes],
         // Third-party clients register themselves (CIMD), so they can never ask for database administration; only `tgs-cli` can.
         clientRegistrationAllowedScopes: ['openid', 'profile', 'offline_access', ...ownerScopes],
+        // Clients such as LobeHub/ChatGPT may pass `prompt=select_account`; route them to `/auth/sign-in`
+        // so signed-in users can confirm or switch their Telegram account before continuing to consent.
+        selectAccount: {
+          page: '/auth/sign-in',
+          shouldRedirect: () => false,
+        },
         // Every chat-scoped authorization lands on `/auth/consent` so the user can choose specific chats
         // (or all chats) per authorization instance rather than silently inheriting an earlier grant.
         postLogin: {

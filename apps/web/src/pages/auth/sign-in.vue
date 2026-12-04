@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PublicClient } from '../../lib/server-auth'
+import type { PublicClient, ServerSessionUser } from '../../lib/server-auth'
 
 import { useAccountStore } from '@tg-search/client'
 import { computed, onMounted, ref } from 'vue'
@@ -9,7 +9,15 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthCard from '../../components/auth/AuthCard.vue'
 
 import { Button } from '../../components/ui/Button'
-import { currentOAuthQuery, getPublicClientBeforeSignIn, safeRedirectPath } from '../../lib/server-auth'
+import {
+  continueAccountSelection,
+  currentOAuthQuery,
+  getPublicClient,
+  getPublicClientBeforeSignIn,
+  getServerSessionUser,
+  hasPromptValue,
+  safeRedirectPath,
+} from '../../lib/server-auth'
 import { useServerAuthStore } from '../../stores/server-auth'
 import { LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS } from '../login/styles'
 
@@ -23,14 +31,22 @@ const serverAuth = useServerAuthStore()
 
 // The authorization server redirects a client's request here with its signed query (`sig`).
 const isAuthorizationRequest = computed(() => typeof route.query.sig === 'string' && typeof route.query.client_id === 'string')
+const isSelectAccountPrompt = computed(() => isAuthorizationRequest.value && hasPromptValue(route.query.prompt, 'select_account'))
+const signedInUser = ref<ServerSessionUser>()
 const client = ref<PublicClient>()
 const isLoading = ref(false)
 const error = ref('')
+
+const canConfirmCurrentAccount = computed(() => isSelectAccountPrompt.value && signedInUser.value !== undefined)
 
 async function continueSignIn() {
   isLoading.value = true
   error.value = ''
   try {
+    if (canConfirmCurrentAccount.value) {
+      window.location.assign(await continueAccountSelection(currentOAuthQuery()))
+      return
+    }
     const outcome = await serverAuth.completeSignIn(isAuthorizationRequest.value ? currentOAuthQuery() : undefined)
     if (outcome.kind === 'navigate')
       window.location.assign(outcome.url)
@@ -53,8 +69,17 @@ async function logInToTelegram() {
 }
 
 onMounted(async () => {
-  if (isAuthorizationRequest.value)
-    client.value = await getPublicClientBeforeSignIn(route.query.client_id as string, currentOAuthQuery()).catch(() => undefined)
+  signedInUser.value = await getServerSessionUser().catch(() => undefined)
+  if (isAuthorizationRequest.value) {
+    const clientId = route.query.client_id as string
+    client.value = signedInUser.value
+      ? await getPublicClient(clientId).catch(() => undefined)
+      : await getPublicClientBeforeSignIn(clientId, currentOAuthQuery()).catch(() => undefined)
+  }
+  // When the client explicitly asked for `prompt=select_account` and a session already exists,
+  // let the user confirm or switch accounts instead of auto-advancing silently.
+  if (canConfirmCurrentAccount.value)
+    return
   if (accountStore.isReady)
     await continueSignIn()
 })
@@ -70,18 +95,40 @@ onMounted(async () => {
       <p v-if="error" role="alert" class="border border-destructive/30 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
         {{ error }}
       </p>
-      <Button
-        as="button"
-        type="button"
-        size="lg"
-        :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS"
-        :disabled="isLoading"
-        @click="accountStore.isReady ? continueSignIn() : logInToTelegram()"
-      >
-        <span v-if="isLoading" class="i-lucide-loader-2 mr-2 animate-spin" />
-        <span v-else class="i-lucide-send mr-2 h-5 w-5" />
-        {{ isLoading ? t('login.processing') : accountStore.isReady ? t('serverAuth.signIn.continue') : t('serverAuth.signIn.withTelegram') }}
-      </Button>
+      <div class="flex flex-col gap-3">
+        <Button
+          as="button"
+          type="button"
+          size="lg"
+          :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS"
+          :disabled="isLoading"
+          @click="canConfirmCurrentAccount || accountStore.isReady ? continueSignIn() : logInToTelegram()"
+        >
+          <span v-if="isLoading" class="i-lucide-loader-2 mr-2 animate-spin" />
+          <span v-else class="i-lucide-send mr-2 h-5 w-5" />
+          {{
+            isLoading
+              ? t('login.processing')
+              : canConfirmCurrentAccount
+                ? (signedInUser?.name ? t('serverAuth.signIn.continueAs', { name: signedInUser.name }) : t('serverAuth.signIn.continue'))
+                : accountStore.isReady
+                  ? t('serverAuth.signIn.continue')
+                  : t('serverAuth.signIn.withTelegram')
+          }}
+        </Button>
+        <Button
+          v-if="canConfirmCurrentAccount"
+          as="button"
+          type="button"
+          variant="ghost"
+          size="lg"
+          class="w-full rounded-xl"
+          :disabled="isLoading"
+          @click="logInToTelegram()"
+        >
+          {{ t('serverAuth.signIn.switchAccount') }}
+        </Button>
+      </div>
       <p class="text-center text-xs text-muted-foreground">
         {{ t('serverAuth.signIn.notice') }}
       </p>
