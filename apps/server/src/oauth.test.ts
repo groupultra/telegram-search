@@ -617,4 +617,86 @@ describe('oAuth authorization, MCP, and remote API', () => {
     })
     expect(stillAllowedB.status).toBe(200)
   })
+
+  it('supports prompt=select_account for both signed-out and signed-in clients before continuing to chat consent', async () => {
+    // Better Auth advertises `select_account` in `prompt_values_supported`, and clients that pass
+    // `prompt=select_account` failed with `unsupported_prompt_select_account` when `selectAccount` was unset.
+    const f = await fixture()
+    await f.registerPublicClient('select-client', 'Select Client')
+    const verifier = 's'.repeat(64)
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    const authorize = new URLSearchParams({
+      response_type: 'code',
+      client_id: 'select-client',
+      redirect_uri: 'https://client.example/callback',
+      scope: 'chats:read messages:read',
+      state: 'select-state',
+      prompt: 'select_account',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      resource,
+    })
+
+    // Signed-out user: redirects to `/auth/sign-in`, then sign-in resumes straight to `/auth/consent`.
+    const signedOutRedirect = await f.request(`/api/auth/oauth2/authorize?${authorize}`)
+    expect(signedOutRedirect.status).toBe(302)
+    const signInUrl = new URL(signedOutRedirect.headers.get('location')!, publicUrl)
+    expect(signInUrl.pathname).toBe('/auth/sign-in')
+    const { jar, body: resumed } = await f.signIn(987654321, signInUrl.search.slice(1))
+    expect(resumed.redirect).toBe(true)
+    expect(new URL(resumed.url!, publicUrl).pathname).toBe('/auth/consent')
+
+    // Signed-in user with `prompt=select_account`: redirects to `/auth/sign-in`, then `/oauth2/continue`
+    // with `{ selected: true }` advances to `/auth/consent` where per-chat selection completes the flow.
+    const signedInRedirect = await f.request(`/api/auth/oauth2/authorize?${authorize}`, { headers: { cookie: jar.header() } })
+    expect(signedInRedirect.status).toBe(302)
+    const selectUrl = new URL(signedInRedirect.headers.get('location')!, publicUrl)
+    expect(selectUrl.pathname).toBe('/auth/sign-in')
+
+    const continued = await f.request('/api/auth/oauth2/continue', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ selected: true, oauth_query: selectUrl.search.slice(1) }),
+    })
+    expect(continued.status).toBe(200)
+    const consentUrl = new URL((await continued.json() as { url: string }).url, publicUrl)
+    expect(consentUrl.pathname).toBe('/auth/consent')
+
+    const grantResponse = await f.request('/api/auth/oauth2/chat-grant', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ oauth_query: consentUrl.search.slice(1), allChats: false, chatIds: ['-1001'] }),
+    })
+    expect(grantResponse.status).toBe(200)
+    const { grantId } = await grantResponse.json() as { grantId: string }
+
+    const consent = await f.request('/api/auth/oauth2/consent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+    })
+    expect(consent.status).toBe(200)
+    const callback = new URL((await consent.json() as { url: string }).url)
+    expect(callback.origin + callback.pathname).toBe('https://client.example/callback')
+
+    const token = await f.request('/api/auth/oauth2/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: callback.searchParams.get('code')!,
+        redirect_uri: 'https://client.example/callback',
+        client_id: 'select-client',
+        code_verifier: verifier,
+        resource,
+      }).toString(),
+    })
+    expect(token.status).toBe(200)
+    expect(decodeJwt((await token.json() as { access_token: string }).access_token)).toMatchObject({
+      aud: resource,
+      azp: 'select-client',
+      telegram_id: '987654321',
+      chat_grant_id: grantId,
+    })
+  })
 })

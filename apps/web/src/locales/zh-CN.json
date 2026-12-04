@@ -378,7 +378,9 @@
       "withTelegram": "登录 Telegram",
       "notice": "登录 Telegram 的同时会连接账号用于搜索，只需登录一次。",
       "failed": "登录失败，请重试。",
-      "continue": "继续"
+      "continue": "继续",
+      "continueAs": "以 {name} 继续",
+      "switchAccount": "切换其他 Telegram 账号"
     },
     "consent": {
       "title": "允许 {client} 访问你的数据吗？",

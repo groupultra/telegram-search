@@ -7,13 +7,16 @@ import koLocale from '../../locales/ko.json'
 import zhCnLocale from '../../locales/zh-CN.json'
 
 import {
+  continueAccountSelection,
   decideDeviceAuthorization,
   exchangeSignInTicket,
   filterConsentChats,
   getConsentChats,
   getDeviceAuthorization,
   getServerAuthStatus,
+  getServerSessionUser,
   hasChatScopedScopes,
+  hasPromptValue,
   isServerAuthRoute,
   listChatGrants,
   revokeChatGrant,
@@ -92,6 +95,19 @@ describe('authorization calls', () => {
     expect(await submitConsent({ accept: true, oauthQuery: 'client_id=c&sig=s' })).toBe('https://client.example/callback?code=c')
     expect(calls[0].url).toBe('/api/auth/oauth2/consent')
     expect(JSON.parse(calls[0].init.body as string)).toEqual({ accept: true, oauth_query: 'client_id=c&sig=s' })
+  })
+
+  it('continues account selection with selected=true and reads signed-in session user', async () => {
+    const calls = mockFetch(url => url === '/api/auth/get-session'
+      ? Response.json({ user: { id: 'u1', name: 'Alice' } })
+      : Response.json({ redirect: true, url: '/auth/consent?client_id=c&sig=s2' }))
+    expect(await getServerSessionUser()).toEqual({ id: 'u1', name: 'Alice' })
+    expect(await continueAccountSelection('client_id=c&prompt=select_account&sig=s')).toBe('/auth/consent?client_id=c&sig=s2')
+    expect(calls[1]).toMatchObject({ url: '/api/auth/oauth2/continue', init: { method: 'POST' } })
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ selected: true, oauth_query: 'client_id=c&prompt=select_account&sig=s' })
+    expect(hasPromptValue('select_account consent', 'select_account')).toBe(true)
+    expect(hasPromptValue('consent', 'select_account')).toBe(false)
+    expect(hasPromptValue(undefined, 'select_account')).toBe(false)
   })
 
   it('requires a sign-in before looking up a device code', async () => {
@@ -182,7 +198,7 @@ describe('chat grant helpers', () => {
     for (const locale of Object.keys(locales) as Array<keyof typeof locales>) {
       i18n.global.locale.value = locale
       for (const key of keys)
-        expect(() => i18n.global.t(key, { client: 'LobeHub', host: 'lobehub.com', count: 2 })).not.toThrow()
+        expect(() => i18n.global.t(key, { client: 'LobeHub', host: 'lobehub.com', count: 2, name: 'Alice' })).not.toThrow()
     }
   })
 })

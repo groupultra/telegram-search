@@ -104,13 +104,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T
 }
 
+export interface ServerSessionUser {
+  id: string
+  name?: string
+}
+
 /**
  * `disabled` when the server runs without OAuth (`TGS_AUTH=none`): the auth
  * routes do not exist there, so the session endpoint answers 404.
  */
 export async function getServerAuthStatus(): Promise<ServerAuthStatus> {
   try {
-    const session = await request<{ user?: { id: string } } | null>('/get-session')
+    const session = await request<{ user?: ServerSessionUser } | null>('/get-session')
     return session?.user ? 'signed-in' : 'signed-out'
   }
   catch (error) {
@@ -118,6 +123,25 @@ export async function getServerAuthStatus(): Promise<ServerAuthStatus> {
       return 'disabled'
     throw error
   }
+}
+
+/** Returns the signed-in server user, or `undefined` when signed out or OAuth is disabled. */
+export async function getServerSessionUser(): Promise<ServerSessionUser | undefined> {
+  try {
+    const session = await request<{ user?: ServerSessionUser } | null>('/get-session')
+    return session?.user
+  }
+  catch (error) {
+    if (error instanceof ServerAuthError && error.status === 404)
+      return undefined
+    throw error
+  }
+}
+
+export function hasPromptValue(prompt: unknown, target: string): boolean {
+  if (typeof prompt !== 'string')
+    return false
+  return prompt.split(' ').includes(target)
 }
 
 /** Only same-origin paths may follow sign-in, so a crafted link cannot redirect elsewhere. */
@@ -167,6 +191,18 @@ export async function getPublicClientBeforeSignIn(clientId: string, oauthQuery: 
 /** The query string as the server signed it; re-encoding would break its signature. */
 export function currentOAuthQuery(): string {
   return window.location.search.replace(/^\?/, '')
+}
+
+/** Completes an OAuth `prompt=select_account` confirmation for an already signed-in user. */
+export async function continueAccountSelection(oauthQuery: string): Promise<string> {
+  const result = await request<{ url?: string, redirect_uri?: string }>('/oauth2/continue', {
+    method: 'POST',
+    body: JSON.stringify({ selected: true, oauth_query: oauthQuery }),
+  })
+  const url = result.url ?? result.redirect_uri
+  if (!url)
+    throw new ServerAuthError(500, undefined, 'The server did not return a redirect URL')
+  return url
 }
 
 /** Completes the consent step and returns the URL that hands the authorization code to the client. */

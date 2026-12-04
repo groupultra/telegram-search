@@ -378,7 +378,9 @@
       "withTelegram": "Log in with Telegram",
       "notice": "Your Telegram login also connects the account for search. You only log in once.",
       "failed": "Sign-in failed. Try again.",
-      "continue": "Continue"
+      "continue": "Continue",
+      "continueAs": "Continue as {name}",
+      "switchAccount": "Use another Telegram account"
     },
     "consent": {
       "title": "Allow {client} to access your data?",

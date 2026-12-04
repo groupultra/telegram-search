@@ -378,7 +378,9 @@
       "withTelegram": "Telegram으로 로그인",
       "notice": "Telegram 로그인과 동시에 검색용 계정이 연결됩니다. 한 번만 로그인하면 됩니다.",
       "failed": "로그인에 실패했습니다. 다시 시도하세요.",
-      "continue": "계속"
+      "continue": "계속",
+      "continueAs": "{name}(으)로 계속",
+      "switchAccount": "다른 Telegram 계정 사용"
     },
     "consent": {
       "title": "{client}에 데이터 접근을 허용할까요?",
