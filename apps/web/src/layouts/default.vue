@@ -118,35 +118,27 @@ watch(isAIChatDrawerOpen, (open) => {
         @open-search="openGlobalSearch"
       />
 
-      <!-- Framed Application Workspace -->
-      <div
-        class="min-w-0 flex flex-1 overflow-hidden"
-        :class="!isMobile ? 'py-2 pr-2' : ''"
-      >
+      <!-- Main Application Workspace (full-bleed flat layout, hairline dividers only) -->
+      <div class="min-w-0 flex flex-1 overflow-hidden bg-[var(--surface-panel)]">
+        <!-- Context-aware Chats Split Pane (Desktop only, strictly on /chats and /chat/:id) -->
         <div
-          class="h-full min-w-0 w-full flex overflow-hidden bg-[var(--surface-panel)]"
-          :class="!isMobile ? 'rounded-[14px] border border-[var(--border-subtle)] shadow-[var(--shadow-xs)]' : ''"
+          v-if="!isMobile && isChatsWorkspace && !isChatSidebarCollapsed"
+          class="h-full w-76 flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]"
         >
-          <!-- Context-aware Chats Split Pane (Desktop only, strictly on /chats and /chat/:id) -->
-          <div
-            v-if="!isMobile && isChatsWorkspace && !isChatSidebarCollapsed"
-            class="h-full w-76 flex shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--surface-panel)]"
-          >
-            <ChatListSection
-              v-model:search-query="chatSearchQuery"
-              show-header
-              @collapse="isChatSidebarCollapsed = true"
-            />
-          </div>
-
-          <!-- Active Workspace Page -->
-          <main
-            class="relative min-w-0 flex flex-1 flex-col overflow-hidden bg-[var(--surface-panel)]"
-            :class="isMobile && !$route.path.startsWith('/chat/') ? 'pb-14' : ''"
-          >
-            <RouterView :key="$route.fullPath" />
-          </main>
+          <ChatListSection
+            v-model:search-query="chatSearchQuery"
+            show-header
+            @collapse="isChatSidebarCollapsed = true"
+          />
         </div>
+
+        <!-- Active Workspace Page -->
+        <main
+          class="relative min-w-0 flex flex-1 flex-col overflow-hidden bg-[var(--surface-panel)]"
+          :class="isMobile && !$route.path.startsWith('/chat/') ? 'pb-14' : ''"
+        >
+          <RouterView :key="$route.fullPath" />
+        </main>
       </div>
 
       <!-- Mobile Bottom Tab Bar -->

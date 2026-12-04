@@ -42,9 +42,9 @@ const segOptions = [
       </div>
     </header>
 
-    <div class="flex-1 overflow-y-auto p-6">
-      <div class="grid mx-auto max-w-5xl gap-5 md:grid-cols-2">
-        <section class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 space-y-4">
+    <div class="flex-1 overflow-y-auto px-6 py-2">
+      <div class="mx-auto max-w-4xl divide-y divide-[var(--border-subtle)]">
+        <section class="py-7 space-y-4">
           <div>
             <h2 class="text-sm text-[var(--fg-primary)] font-semibold">
               Buttons
@@ -95,7 +95,7 @@ const segOptions = [
           </div>
         </section>
 
-        <section class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 space-y-4">
+        <section class="py-7 space-y-4">
           <div>
             <h2 class="text-sm text-[var(--fg-primary)] font-semibold">
               Tags, Badges &amp; Progress
@@ -125,14 +125,14 @@ const segOptions = [
               99+
             </Badge>
           </div>
-          <div class="pt-1 space-y-2.5">
+          <div class="max-w-md pt-1 space-y-2.5">
             <Progress :model-value="72" tone="accent" />
             <Progress :model-value="94" tone="success" size="sm" />
             <Progress :model-value="35" tone="danger" size="sm" />
           </div>
         </section>
 
-        <section class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 space-y-4">
+        <section class="py-7 space-y-4">
           <div>
             <h2 class="text-sm text-[var(--fg-primary)] font-semibold">
               Inputs &amp; Composer
@@ -141,7 +141,7 @@ const segOptions = [
               Outlined, filled, and unified composer inputs.
             </p>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-2 max-w-2xl gap-4">
             <FormField label="Outlined Field">
               <Input placeholder="gpt-4o-mini" />
             </FormField>
@@ -149,10 +149,12 @@ const segOptions = [
               <Input variant="filled" placeholder="Search chats..." />
             </FormField>
           </div>
-          <MessageComposer v-model="composerValue" placeholder="Type a message..." />
+          <div class="max-w-2xl">
+            <MessageComposer v-model="composerValue" placeholder="Type a message..." />
+          </div>
         </section>
 
-        <section class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 space-y-4">
+        <section class="py-7 space-y-4">
           <div>
             <h2 class="text-sm text-[var(--fg-primary)] font-semibold">
               Selection &amp; Theme Controls
@@ -172,12 +174,12 @@ const segOptions = [
               Select chat
             </label>
           </div>
-          <div class="border-t border-[var(--border-subtle)] pt-3">
+          <div class="max-w-sm border-t border-[var(--border-subtle)] pt-4">
             <AppearanceControls compact />
           </div>
         </section>
 
-        <section class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 md:col-span-2">
+        <section class="py-7">
           <Empty
             icon="i-lucide-message-square-dashed"
             title="Select a conversation"
@@ -187,7 +189,7 @@ const segOptions = [
             <Button size="sm" variant="primary" icon="i-lucide-search">
               Open Search
             </Button>
-            <Button size="sm" variant="outline">
+            <Button size="sm" variant="ghost">
               Go to Sync
             </Button>
           </Empty>

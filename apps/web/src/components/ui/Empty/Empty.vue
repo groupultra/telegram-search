@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<{
   >
     <div
       :class="cn(
-        'mb-3.5 flex items-center justify-center rounded-[12px] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--fg-tertiary)]',
+        'mb-3.5 flex items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--fg-tertiary)]',
         compact ? 'h-10 w-10' : 'h-12 w-12',
       )"
     >

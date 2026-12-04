@@ -38,13 +38,10 @@ html.dark {
   outline-offset: 2px;
 }
 
-/* Subtle architectural grid for auth & standalone surfaces */
+/* Calm minimal backdrop for standalone auth routes */
 .bg-auth-grid {
-  background-color: var(--surface-canvas);
-  background-image:
-    radial-gradient(circle at 50% 0%, var(--accent-soft), transparent 55%),
-    radial-gradient(var(--border-default) 1px, transparent 1px);
-  background-size: 100% 100%, 24px 24px;
+  background-color: var(--surface-panel);
+  background-image: radial-gradient(circle at 50% -10%, var(--accent-soft), transparent 52%);
 }
 
 /* Refined scrollbars */

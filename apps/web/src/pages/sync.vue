@@ -556,7 +556,7 @@ function startSync() {
 
       <div class="flex shrink-0 items-center gap-1.5">
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           icon="i-lucide-sliders-horizontal"
           @click="isSyncOptionsDialogOpen = true"
@@ -565,7 +565,7 @@ function startSync() {
         </Button>
 
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           icon="i-lucide-rotate-ccw"
           :disabled="isButtonDisabled"
@@ -589,8 +589,8 @@ function startSync() {
 
     <!-- Master-Detail Workspace -->
     <div class="min-h-0 flex flex-1 overflow-hidden">
-      <!-- Left: Chat Selector -->
-      <div class="min-h-0 min-w-0 flex flex-1 flex-col p-4 md:p-5">
+      <!-- Left: Edge-to-Edge Chat Selector -->
+      <div class="min-h-0 min-w-0 flex flex-1 flex-col">
         <ChatSelector
           v-model:selected-chats="selectedChats"
           v-model:visible-chat-ids="visibleChatIds"
@@ -602,7 +602,7 @@ function startSync() {
           <template #actions>
             <Button
               v-if="hasMobileStatusContent"
-              variant="outline"
+              variant="ghost"
               size="sm"
               icon="i-lucide-bar-chart-2"
               class="md:hidden"
@@ -612,7 +612,7 @@ function startSync() {
             </Button>
 
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               icon="i-lucide-check-square"
               :disabled="isSelectAllDisabled"
@@ -624,83 +624,96 @@ function startSync() {
         </ChatSelector>
       </div>
 
-      <!-- Right: Inspector & Sync Telemetry Panel (Desktop) -->
-      <aside class="w-86 shrink-0 flex-col gap-4 overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--surface-subtle)]/35 p-5 hidden md:flex">
+      <!-- Right: Flat Hairline-Divided Inspector Column (Desktop) -->
+      <aside class="w-84 shrink-0 flex-col overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--surface-canvas)]/50 hidden md:flex divide-y divide-[var(--border-subtle)]">
         <!-- Active Batch or Multi-Select Telemetry -->
-        <SyncStatsCard
-          v-if="hasSelectedStatusPanel"
-          :label="t('sync.selectedChatsLabel')"
-          :title="summarySelectionTitle"
-          :progress="summaryProgress"
-          :total-count="summaryTotalCount"
-          :synced-count="summarySyncedCount"
-          :unsynced-count="summaryUnsyncedCount"
-          :has-error="summaryHasError"
-          :show-abort="isTaskInProgress"
-          @abort="handleAbort"
-        />
+        <div v-if="hasSelectedStatusPanel" class="p-5">
+          <SyncStatsCard
+            :label="t('sync.selectedChatsLabel')"
+            :title="summarySelectionTitle"
+            :progress="summaryProgress"
+            :total-count="summaryTotalCount"
+            :synced-count="summarySyncedCount"
+            :unsynced-count="summaryUnsyncedCount"
+            :has-error="summaryHasError"
+            :show-abort="isTaskInProgress"
+            @abort="handleAbort"
+          />
+        </div>
 
         <!-- Focused Chat Telemetry -->
-        <SyncStatsCard
-          v-if="visualizationChat"
-          :label="t('sync.currentChatLabel')"
-          :title="visualizationChat.name || t('chatSelector.chat', { id: visualizationChat.id })"
-          :subtitle="`ID ${visualizationChat.id}`"
-          :progress="currentChatProgress"
-          :total-count="currentChatTotalCount"
-          :synced-count="currentChatSyncedCount"
-          :unsynced-count="currentChatUnsyncedCount"
-          :loading="chatStatsLoading && !focusedChatStats"
-          :show-abort="isTaskInProgress && !hasSelectedStatusPanel"
-          @abort="handleAbort"
-        />
+        <div v-if="visualizationChat" class="p-5">
+          <SyncStatsCard
+            :label="t('sync.currentChatLabel')"
+            :title="visualizationChat.name || t('chatSelector.chat', { id: visualizationChat.id })"
+            :subtitle="`ID ${visualizationChat.id}`"
+            :progress="currentChatProgress"
+            :total-count="currentChatTotalCount"
+            :synced-count="currentChatSyncedCount"
+            :unsynced-count="currentChatUnsyncedCount"
+            :loading="chatStatsLoading && !focusedChatStats"
+            :show-abort="isTaskInProgress && !hasSelectedStatusPanel"
+            @abort="handleAbort"
+          />
+        </div>
 
-        <!-- Ready State Overview when nothing selected -->
+        <!-- Ready State Overview when nothing selected (flat, no card box) -->
         <div
           v-if="!hasSelectedStatusPanel && !visualizationChat"
-          class="border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-panel)] p-4 shadow-[var(--shadow-xs)] space-y-4"
+          class="p-5 space-y-5"
         >
-          <div class="flex items-start gap-3">
-            <div class="h-9 w-9 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)] text-[var(--fg-secondary)]">
-              <span class="i-lucide-bar-chart-2 h-4.5 w-4.5" />
-            </div>
-            <div class="min-w-0">
-              <h3 class="text-sm text-[var(--fg-primary)] font-semibold">
-                {{ t('nav.syncOverviewTitle') }}
-              </h3>
-              <p class="mt-0.5 text-xs text-[var(--fg-tertiary)] leading-relaxed">
-                {{ t('nav.syncOverviewDescription') }}
-              </p>
-            </div>
+          <div>
+            <p class="text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.06em] uppercase">
+              {{ t('sync.sync') }}
+            </p>
+            <h3 class="mt-1 text-sm text-[var(--fg-primary)] font-semibold">
+              {{ t('nav.syncOverviewTitle') }}
+            </h3>
+            <p class="mt-1 text-xs text-[var(--fg-tertiary)] leading-relaxed">
+              {{ t('nav.syncOverviewDescription') }}
+            </p>
           </div>
 
-          <div class="border-t border-[var(--border-subtle)] pt-3 text-xs space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--fg-tertiary)]">{{ t('nav.availableChats') }}</span>
-              <span class="text-[var(--fg-primary)] font-semibold tabular-nums">{{ chats.length }}</span>
+          <dl class="text-xs divide-y divide-[var(--border-subtle)]">
+            <div class="flex items-center justify-between py-2.5">
+              <dt class="text-[var(--fg-tertiary)]">
+                {{ t('nav.availableChats') }}
+              </dt>
+              <dd class="text-[var(--fg-primary)] font-semibold tabular-nums">
+                {{ chats.length }}
+              </dd>
             </div>
-            <div class="flex items-center justify-between">
-              <span class="text-[var(--fg-tertiary)]">{{ t('sync.syncMedia') }}</span>
-              <Tag :tone="syncMedia ? 'success' : 'neutral'" size="sm">
+            <div class="flex items-center justify-between py-2.5">
+              <dt class="text-[var(--fg-tertiary)]">
+                {{ t('sync.syncMedia') }}
+              </dt>
+              <dd
+                class="font-medium"
+                :class="syncMedia ? 'text-[var(--status-success-fg)]' : 'text-[var(--fg-tertiary)]'"
+              >
                 {{ syncMedia ? t('nav.mediaSyncOn') : t('nav.mediaSyncOff') }}
-              </Tag>
+              </dd>
             </div>
-            <div v-if="syncMedia" class="flex items-center justify-between">
-              <span class="text-[var(--fg-tertiary)]">{{ t('sync.maxMediaSize') }}</span>
-              <span class="text-[var(--fg-secondary)] font-medium tabular-nums">
+            <div v-if="syncMedia" class="flex items-center justify-between py-2.5">
+              <dt class="text-[var(--fg-tertiary)]">
+                {{ t('sync.maxMediaSize') }}
+              </dt>
+              <dd class="text-[var(--fg-secondary)] font-medium tabular-nums">
                 {{ maxMediaSize > 0 ? `${maxMediaSize} MB` : t('sync.noLimit') }}
-              </span>
+              </dd>
             </div>
-            <div v-if="timeRange?.start" class="flex items-center justify-between">
-              <span class="text-[var(--fg-tertiary)]">{{ t('sync.timeRange') }}</span>
-              <span class="truncate text-[var(--fg-secondary)] font-medium">
+            <div v-if="timeRange?.start" class="flex items-center justify-between gap-2 py-2.5">
+              <dt class="shrink-0 text-[var(--fg-tertiary)]">
+                {{ t('sync.timeRange') }}
+              </dt>
+              <dd class="truncate text-[var(--fg-secondary)] font-medium">
                 {{ formattedRangeLabel }}
-              </span>
+              </dd>
             </div>
-          </div>
+          </dl>
 
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             icon="i-lucide-sliders-horizontal"
             block
@@ -710,8 +723,8 @@ function startSync() {
           </Button>
         </div>
 
-        <!-- Subtle Tip Card -->
-        <div class="border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-panel)]/70 p-3.5 text-xs text-[var(--fg-tertiary)] leading-relaxed">
+        <!-- Subtle Tip Section (flat, no card box) -->
+        <div class="p-5 text-xs text-[var(--fg-tertiary)] leading-relaxed">
           <div class="mb-1 flex items-center gap-1.5 text-[var(--fg-secondary)] font-medium">
             <span class="i-lucide-info h-3.5 w-3.5" />
             <span>{{ t('sync.syncPrompt') }}</span>
@@ -762,7 +775,7 @@ function startSync() {
         </DialogHeader>
 
         <div class="py-2 space-y-4">
-          <div class="flex items-center justify-between gap-4 border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)]/50 px-3.5 py-3">
+          <div class="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
             <div class="space-y-0.5">
               <label for="sync-media" class="text-[13px] text-[var(--fg-primary)] font-medium">
                 {{ t('sync.syncMedia') }}

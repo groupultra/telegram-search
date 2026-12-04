@@ -20,13 +20,13 @@ const items = computed(() => props.scopes
 </script>
 
 <template>
-  <ul class="space-y-2">
+  <ul class="border-y border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
     <li
       v-for="item in items"
       :key="item.scope"
-      class="flex items-start gap-3 border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)]/50 px-3.5 py-2.5"
+      class="flex items-start gap-3 py-3"
     >
-      <span :class="item.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-soft-fg)]" />
+      <span :class="item.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg-secondary)]" />
       <div class="min-w-0">
         <p class="text-[13px] text-[var(--fg-primary)] font-medium">
           {{ t(`${item.key}.title`) }}

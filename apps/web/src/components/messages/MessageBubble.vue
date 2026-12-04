@@ -274,7 +274,7 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
                   bubbleShapeClass,
                   isOwnMessage
                     ? 'bg-[var(--bubble-own-bg)] text-[var(--bubble-own-fg)]'
-                    : 'border border-[var(--bubble-incoming-border)] bg-[var(--bubble-incoming-bg)] text-[var(--bubble-incoming-fg)]',
+                    : 'bg-[var(--bubble-incoming-bg)] text-[var(--bubble-incoming-fg)]',
                 ]
                 : 'p-0',
             ]"

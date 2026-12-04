@@ -11,13 +11,13 @@
   --font-mono: "Geist Mono", "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* 4-Layer Neutral Surfaces (Light: Alabaster & Graphite) */
-  --surface-canvas: #f4f4f6;
+  --surface-canvas: #f8f8f9;
   --surface-panel: #ffffff;
-  --surface-subtle: #f2f2f5;
-  --surface-muted: #e7e7ec;
+  --surface-subtle: #f3f3f5;
+  --surface-muted: #e8e8ec;
   --surface-elevated: #ffffff;
-  --surface-hover: rgba(15, 15, 20, 0.045);
-  --surface-active: rgba(15, 15, 20, 0.08);
+  --surface-hover: rgba(15, 15, 20, 0.04);
+  --surface-active: rgba(15, 15, 20, 0.075);
 
   /* Hairline Borders */
   --border-subtle: rgba(15, 15, 20, 0.075);
@@ -103,13 +103,13 @@
 
 .dark {
   /* 4-Layer Neutral Surfaces (Dark: Obsidian & Zinc) */
-  --surface-canvas: #09090b;
+  --surface-canvas: #0c0c0e;
   --surface-panel: #111114;
   --surface-subtle: #18181d;
   --surface-muted: #222229;
   --surface-elevated: #19191f;
-  --surface-hover: rgba(255, 255, 255, 0.055);
-  --surface-active: rgba(255, 255, 255, 0.095);
+  --surface-hover: rgba(255, 255, 255, 0.05);
+  --surface-active: rgba(255, 255, 255, 0.09);
 
   /* Hairline Borders */
   --border-subtle: rgba(255, 255, 255, 0.075);

@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 
 import { filterConsentChats } from '../../lib/server-auth'
 import { Input } from '../ui/Input'
+import { Segmented } from '../ui/Segmented'
 
 const props = defineProps<{
   mode: 'selected' | 'all'
@@ -25,6 +26,11 @@ const { t } = useI18n()
 
 const searchQuery = ref('')
 const activeCategory = ref<ChatFilterCategory>('all')
+
+const modeOptions = computed(() => [
+  { value: 'selected' as const, label: t('serverAuth.consent.chatScope.selectedChats'), icon: 'i-lucide-check-square' },
+  { value: 'all' as const, label: t('serverAuth.consent.chatScope.allChats'), icon: 'i-lucide-globe' },
+])
 
 const categories: Array<{ id: ChatFilterCategory, labelKey: string }> = [
   { id: 'all', labelKey: 'serverAuth.consent.chatScope.filterAll' },
@@ -97,63 +103,31 @@ function clearSelection() {
       </p>
     </div>
 
-    <div class="grid grid-cols-2 gap-2" role="radiogroup" :aria-label="t('serverAuth.consent.chatScope.title')">
-      <button
-        type="button"
-        role="radio"
-        :aria-checked="mode === 'selected'"
-        :disabled="disabled"
-        class="flex flex-col cursor-pointer items-start gap-1 border rounded-[10px] px-3 py-2.5 text-left transition-all disabled:opacity-45"
-        :class="mode === 'selected'
-          ? 'border-[var(--accent-solid)] bg-[var(--accent-soft)] text-[var(--fg-primary)]'
-          : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)]/40 text-[var(--fg-secondary)] hover:border-[var(--border-default)]'"
-        @click="emit('update:mode', 'selected')"
-      >
-        <span class="flex items-center gap-1.5 text-[13px] font-medium">
-          <span class="i-lucide-check-square h-3.5 w-3.5 text-[var(--accent-soft-fg)]" />
-          {{ t('serverAuth.consent.chatScope.selectedChats') }}
-        </span>
-        <span class="text-[11.5px] text-[var(--fg-tertiary)]">
-          {{ t('serverAuth.consent.chatScope.selectedChatsHint') }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        role="radio"
-        :aria-checked="mode === 'all'"
-        :disabled="disabled"
-        class="flex flex-col cursor-pointer items-start gap-1 border rounded-[10px] px-3 py-2.5 text-left transition-all disabled:opacity-45"
-        :class="mode === 'all'
-          ? 'border-[var(--accent-solid)] bg-[var(--accent-soft)] text-[var(--fg-primary)]'
-          : 'border-[var(--border-subtle)] bg-[var(--surface-subtle)]/40 text-[var(--fg-secondary)] hover:border-[var(--border-default)]'"
-        @click="emit('update:mode', 'all')"
-      >
-        <span class="flex items-center gap-1.5 text-[13px] font-medium">
-          <span class="i-lucide-globe h-3.5 w-3.5 text-[var(--accent-soft-fg)]" />
-          {{ t('serverAuth.consent.chatScope.allChats') }}
-        </span>
-        <span class="text-[11.5px] text-[var(--fg-tertiary)]">
-          {{ t('serverAuth.consent.chatScope.allChatsHint') }}
-        </span>
-      </button>
-    </div>
+    <Segmented
+      :model-value="mode"
+      :options="modeOptions"
+      :disabled="disabled"
+      size="md"
+      block
+      @update:model-value="(v) => emit('update:mode', v)"
+    />
 
     <div
       v-if="mode === 'all'"
-      class="flex items-start gap-2 border border-[var(--status-warning)]/25 rounded-[10px] bg-[var(--status-warning-soft)] px-3.5 py-2.5 text-xs text-[var(--status-warning-fg)]"
+      class="flex items-start gap-2 rounded-[9px] bg-[var(--status-warning-soft)] px-3.5 py-2.5 text-xs text-[var(--status-warning-fg)]"
     >
       <span class="i-lucide-shield-alert mt-0.5 h-4 w-4 shrink-0" />
       <span>{{ t('serverAuth.consent.chatScope.allChatsWarning') }}</span>
     </div>
 
-    <div v-else class="border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-subtle)]/35 p-3 space-y-2.5">
+    <div v-else class="space-y-2.5">
       <div class="relative">
         <span class="i-lucide-search pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 text-[var(--fg-tertiary)] -translate-y-1/2" />
         <Input
           v-model="searchQuery"
           type="search"
           size="sm"
+          variant="filled"
           :disabled="disabled || loading"
           :placeholder="t('serverAuth.consent.chatScope.searchPlaceholder')"
           class="pl-8"
@@ -169,7 +143,7 @@ function clearSelection() {
             :disabled="disabled || loading"
             class="h-6.5 cursor-pointer rounded-[6px] px-2 text-xs font-medium transition-colors"
             :class="activeCategory === cat.id
-              ? 'bg-[var(--accent-solid)] text-[var(--accent-fg)]'
+              ? 'bg-[var(--surface-muted)] text-[var(--fg-primary)]'
               : 'text-[var(--fg-tertiary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]'"
             @click="activeCategory = cat.id"
           >
@@ -196,30 +170,30 @@ function clearSelection() {
         <span>{{ t('serverAuth.consent.chatScope.loading') }}</span>
       </div>
 
-      <div v-else-if="chats.length === 0" class="rounded-[8px] bg-[var(--surface-subtle)] px-3 py-6 text-center text-xs text-[var(--fg-tertiary)]">
+      <div v-else-if="chats.length === 0" class="py-6 text-center text-xs text-[var(--fg-tertiary)]">
         {{ accountConnected ? t('serverAuth.consent.chatScope.noChats') : t('serverAuth.consent.chatScope.notConnected') }}
       </div>
 
-      <div v-else-if="filteredChats.length === 0" class="rounded-[8px] bg-[var(--surface-subtle)] px-3 py-6 text-center text-xs text-[var(--fg-tertiary)]">
+      <div v-else-if="filteredChats.length === 0" class="py-6 text-center text-xs text-[var(--fg-tertiary)]">
         {{ t('serverAuth.consent.chatScope.noMatches') }}
       </div>
 
-      <ul v-else class="max-h-52 overflow-y-auto pr-0.5 space-y-1">
+      <ul v-else class="max-h-56 overflow-y-auto border-y border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]/60">
         <li v-for="chat in filteredChats" :key="chat.id">
           <button
             type="button"
             role="checkbox"
             :aria-checked="selectedSet.has(chat.id)"
             :disabled="disabled"
-            class="w-full flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-45"
-            :class="selectedSet.has(chat.id) ? 'bg-[var(--accent-soft)]' : ''"
+            class="w-full flex cursor-pointer items-center gap-2.5 px-2 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-45"
+            :class="selectedSet.has(chat.id) ? 'bg-[var(--accent-soft)]/50' : ''"
             @click="toggleChat(chat.id)"
           >
             <span
               class="h-4 w-4 flex shrink-0 items-center justify-center border rounded-[5px] transition-colors"
               :class="selectedSet.has(chat.id)
                 ? 'border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-fg)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-panel)]'"
+                : 'border-[var(--border-strong)] bg-transparent'"
             >
               <span v-if="selectedSet.has(chat.id)" class="i-lucide-check h-3 w-3 stroke-[2.5]" />
             </span>

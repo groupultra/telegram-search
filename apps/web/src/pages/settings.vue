@@ -310,10 +310,10 @@ async function updateConfig() {
       </Button>
     </header>
 
-    <!-- 2-Column Settings Body -->
+    <!-- Flat 2-Column Editorial Settings Layout (zero nested cards) -->
     <div class="min-h-0 flex flex-1 overflow-hidden">
       <!-- Left Settings Navigation (Desktop) -->
-      <aside class="w-54 shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--surface-subtle)]/35 p-3 hidden lg:flex">
+      <aside class="w-52 shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--surface-canvas)]/45 p-3 hidden lg:flex">
         <nav class="space-y-0.5">
           <button
             v-for="item in navSections"
@@ -321,7 +321,7 @@ async function updateConfig() {
             type="button"
             class="w-full flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors"
             :class="activeSection === item.id
-              ? 'bg-[var(--surface-panel)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-subtle)]'
+              ? 'bg-[var(--surface-active)] text-[var(--fg-primary)]'
               : 'text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]'"
             @click="scrollToSection(item.id)"
           >
@@ -341,47 +341,43 @@ async function updateConfig() {
         </div>
       </aside>
 
-      <!-- Scrollable Settings Canvas -->
-      <div class="min-w-0 flex-1 overflow-y-auto px-4 py-6 md:px-10">
-        <div class="mx-auto max-w-[700px] pb-12 space-y-8">
-          <!-- Appearance Section (always interactive, even before backend connects) -->
-          <section id="settings-appearance" class="scroll-mt-6 space-y-3">
+      <!-- Scrollable Flat Settings Canvas -->
+      <div class="min-w-0 flex-1 overflow-y-auto px-5 py-7 md:px-12">
+        <div class="mx-auto max-w-[680px] pb-16 divide-y divide-[var(--border-subtle)]">
+          <!-- Appearance Section -->
+          <section id="settings-appearance" class="scroll-mt-6 pb-8 space-y-4">
             <div>
               <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
                 {{ t('appearance.title') }}
               </h2>
               <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                {{ t('appearance.description') }} · {{ t('appearance.localOnly') }}
+                {{ t('appearance.description') }}
               </p>
             </div>
 
-            <div class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 shadow-[var(--shadow-xs)]">
-              <AppearanceControls />
-            </div>
+            <AppearanceControls />
           </section>
 
           <!-- Backend Connection / Loading State -->
           <section
             v-if="!isReady"
             id="settings-models"
-            class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-subtle)]/40 p-5"
+            class="py-8"
           >
-            <div class="flex items-start gap-3">
-              <span class="i-lucide-wifi-off mt-0.5 h-4.5 w-4.5 shrink-0 text-[var(--fg-tertiary)]" />
-              <div class="text-sm text-[var(--fg-secondary)]">
-                {{ t('settings.waitingForConnection') }}
-              </div>
+            <div class="flex items-start gap-3 text-sm text-[var(--fg-secondary)]">
+              <span class="i-lucide-wifi-off mt-0.5 h-4 w-4 shrink-0 text-[var(--fg-tertiary)]" />
+              <span>{{ t('settings.waitingForConnection') }}</span>
             </div>
           </section>
 
           <section
             v-else-if="!isConfigLoaded"
             id="settings-models"
-            class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 shadow-[var(--shadow-xs)] space-y-3"
+            class="py-8"
           >
             <div class="flex items-start gap-3">
               <span
-                class="mt-0.5 h-4.5 w-4.5 shrink-0"
+                class="mt-0.5 h-4 w-4 shrink-0"
                 :class="hasConfigLoadFailed ? 'i-lucide-alert-circle text-[var(--status-danger-fg)]' : 'i-lucide-loader-2 animate-spin text-[var(--accent-soft-fg)]'"
               />
               <div class="min-w-0 flex-1">
@@ -407,7 +403,7 @@ async function updateConfig() {
           <!-- Server-Synced Account Settings -->
           <template v-else>
             <!-- AI & Model Providers -->
-            <section id="settings-models" class="scroll-mt-6 space-y-4">
+            <section id="settings-models" class="scroll-mt-6 py-8 space-y-8">
               <div>
                 <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
                   {{ t('nav.settingsNav.models') }}
@@ -418,19 +414,12 @@ async function updateConfig() {
               </div>
 
               <!-- Embedding Provider -->
-              <div class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 shadow-[var(--shadow-xs)] space-y-4">
-                <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-                  <div class="h-8.5 w-8.5 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[9px] bg-[var(--surface-subtle)] text-[var(--fg-primary)]">
-                    <span class="i-lucide-cpu h-4 w-4" />
-                  </div>
-                  <div class="min-w-0">
-                    <h3 class="text-sm text-[var(--fg-primary)] font-semibold leading-none">
-                      {{ t('settings.embedding') }}
-                    </h3>
-                    <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
-                      Vector embedding model for semantic search
-                    </p>
-                  </div>
+              <div class="space-y-4">
+                <div class="flex items-center gap-2">
+                  <span class="i-lucide-cpu h-4 w-4 text-[var(--fg-tertiary)]" />
+                  <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
+                    {{ t('settings.embedding') }}
+                  </h3>
                 </div>
 
                 <div class="grid gap-3.5 sm:grid-cols-2">
@@ -463,19 +452,12 @@ async function updateConfig() {
               </div>
 
               <!-- LLM Provider -->
-              <div class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 shadow-[var(--shadow-xs)] space-y-4">
-                <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-                  <div class="h-8.5 w-8.5 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[9px] bg-[var(--surface-subtle)] text-[var(--fg-primary)]">
-                    <span class="i-lucide-message-square-code h-4 w-4" />
-                  </div>
-                  <div class="min-w-0">
-                    <h3 class="text-sm text-[var(--fg-primary)] font-semibold leading-none">
-                      {{ t('settings.llm') }}
-                    </h3>
-                    <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
-                      Large Language Model for chat and summarization
-                    </p>
-                  </div>
+              <div class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
+                <div class="flex items-center gap-2">
+                  <span class="i-lucide-message-square-code h-4 w-4 text-[var(--fg-tertiary)]" />
+                  <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
+                    {{ t('settings.llm') }}
+                  </h3>
                 </div>
 
                 <div class="grid gap-3.5 sm:grid-cols-2">
@@ -499,19 +481,17 @@ async function updateConfig() {
               </div>
 
               <!-- Vision LLM Provider -->
-              <div class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 shadow-[var(--shadow-xs)] space-y-4">
-                <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-                  <div class="h-8.5 w-8.5 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[9px] bg-[var(--surface-subtle)] text-[var(--fg-primary)]">
-                    <span class="i-lucide-eye h-4 w-4" />
-                  </div>
-                  <div class="min-w-0">
-                    <h3 class="text-sm text-[var(--fg-primary)] font-semibold leading-none">
+              <div class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="i-lucide-eye h-4 w-4 text-[var(--fg-tertiary)]" />
+                    <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
                       {{ t('settings.visionLLM') }}
                     </h3>
-                    <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
-                      {{ t('settings.visionLLMDescription') }}
-                    </p>
                   </div>
+                  <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
+                    {{ t('settings.visionLLMDescription') }}
+                  </p>
                 </div>
 
                 <div class="grid gap-3.5 sm:grid-cols-2">
@@ -535,19 +515,17 @@ async function updateConfig() {
               </div>
 
               <!-- Firecrawl Link Indexing -->
-              <div class="border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] p-5 shadow-[var(--shadow-xs)] space-y-4">
-                <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-                  <div class="h-8.5 w-8.5 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[9px] bg-[var(--surface-subtle)] text-[var(--fg-primary)]">
-                    <span class="i-lucide-link h-4 w-4" />
-                  </div>
-                  <div class="min-w-0">
-                    <h3 class="text-sm text-[var(--fg-primary)] font-semibold leading-none">
+              <div class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="i-lucide-link h-4 w-4 text-[var(--fg-tertiary)]" />
+                    <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
                       {{ t('settings.firecrawl') }}
                     </h3>
-                    <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
-                      {{ t('settings.firecrawlDescription') }}
-                    </p>
                   </div>
+                  <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
+                    {{ t('settings.firecrawlDescription') }}
+                  </p>
                 </div>
 
                 <div class="grid gap-3.5 sm:grid-cols-2">
@@ -561,8 +539,8 @@ async function updateConfig() {
               </div>
             </section>
 
-            <!-- Message Processing Section -->
-            <section id="settings-processing" class="scroll-mt-6 space-y-4">
+            <!-- Message Processing Section (Flat Hairline Rows) -->
+            <section id="settings-processing" class="scroll-mt-6 py-8 space-y-4">
               <div>
                 <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
                   {{ t('settings.messageProcessing') }}
@@ -572,8 +550,8 @@ async function updateConfig() {
                 </p>
               </div>
 
-              <div class="overflow-hidden border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-panel)] shadow-[var(--shadow-xs)] divide-y divide-[var(--border-subtle)]">
-                <div class="flex items-center justify-between gap-4 px-5 py-3.5">
+              <div class="divide-y divide-[var(--border-subtle)]">
+                <div class="flex items-center justify-between gap-4 py-3.5 first:pt-1">
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
                       {{ t('settings.receiveAll') }}
@@ -588,7 +566,7 @@ async function updateConfig() {
                   />
                 </div>
 
-                <div class="flex items-center justify-between gap-4 px-5 py-3.5">
+                <div class="flex items-center justify-between gap-4 py-3.5">
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
                       {{ t('settings.receiveMessagesDownloadMedia') }}
@@ -603,79 +581,45 @@ async function updateConfig() {
                   />
                 </div>
 
-                <div class="px-5 py-3.5 space-y-3">
-                  <div class="flex items-center justify-between gap-4">
-                    <div class="min-w-0 space-y-0.5">
-                      <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                        {{ t('sync.syncMedia') }}
-                      </p>
-                      <p class="text-xs text-[var(--fg-tertiary)]">
-                        {{ t('sync.syncMediaDescription') }}
-                      </p>
-                    </div>
-                    <Switch v-model:checked="messageProcessing.defaults.syncMedia" />
+                <div class="flex items-center justify-between gap-4 py-3.5">
+                  <div class="min-w-0 space-y-0.5">
+                    <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
+                      {{ t('sync.syncMedia') }}
+                    </p>
+                    <p class="text-xs text-[var(--fg-tertiary)]">
+                      {{ t('sync.syncMediaDescription') }}
+                    </p>
                   </div>
-
-                  <div
-                    v-if="messageProcessing.defaults.syncMedia"
-                    class="flex flex-wrap items-center justify-between gap-3 border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)]/50 px-3.5 py-2.5"
-                  >
-                    <div class="min-w-0">
-                      <p class="text-xs text-[var(--fg-primary)] font-medium">
-                        {{ t('sync.maxMediaSize') }}
-                      </p>
-                      <p class="text-[11px] text-[var(--fg-tertiary)]">
-                        {{ t('sync.maxMediaSizeDescription') }}
-                      </p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-2">
-                      <Input
-                        v-model.number="messageProcessing.defaults.maxMediaSize"
-                        type="number"
-                        min="0"
-                        step="1"
-                        size="sm"
-                        class="w-22 text-right tabular-nums"
-                        placeholder="0"
-                      />
-                      <span class="text-xs text-[var(--fg-tertiary)] font-mono">MB</span>
-                    </div>
-                  </div>
+                  <Switch v-model:checked="messageProcessing.defaults.syncMedia" />
                 </div>
 
-                <div class="px-5 py-4 space-y-3">
-                  <div>
+                <div
+                  v-if="messageProcessing.defaults.syncMedia"
+                  class="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                >
+                  <div class="min-w-0">
                     <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                      {{ t('settings.resolversSettings') }}
+                      {{ t('sync.maxMediaSize') }}
                     </p>
                     <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                      {{ t('settings.resolversDescription') }}
+                      {{ t('sync.maxMediaSizeDescription') }}
                     </p>
                   </div>
-
-                  <div class="grid gap-2.5 sm:grid-cols-2">
-                    <div
-                      v-for="resolver in messageResolvers"
-                      :key="resolver.key"
-                      class="flex items-start justify-between gap-3 border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)]/40 p-3"
-                    >
-                      <div class="min-w-0 space-y-0.5">
-                        <p class="text-[13px] text-[var(--fg-primary)] font-medium">
-                          {{ t(`settings.resolvers.${resolver.key}`) }}
-                        </p>
-                        <p class="text-[11.5px] text-[var(--fg-tertiary)] leading-relaxed">
-                          {{ t(`settings.resolvers.${resolver.key}Description`) }}
-                        </p>
-                      </div>
-                      <Switch
-                        :checked="isResolverEnabled(resolver.key)"
-                        @update:checked="(checked: boolean) => toggleMessageResolver(resolver.key, checked)"
-                      />
-                    </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <Input
+                      v-model.number="messageProcessing.defaults.maxMediaSize"
+                      type="number"
+                      min="0"
+                      step="1"
+                      size="sm"
+                      class="w-22 text-right tabular-nums"
+                      placeholder="0"
+                    />
+                    <span class="text-xs text-[var(--fg-tertiary)] font-mono">MB</span>
                   </div>
                 </div>
 
-                <div class="flex items-center justify-between gap-4 px-5 py-3.5">
+                <div class="flex items-center justify-between gap-4 py-3.5">
                   <div class="min-w-0 space-y-0.5">
                     <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
                       {{ t('settings.enablePhotoEmbedding') }}
@@ -687,10 +631,43 @@ async function updateConfig() {
                   <Switch v-model:checked="messageProcessing.enablePhotoEmbedding" />
                 </div>
               </div>
+
+              <!-- Message Resolvers as flat list -->
+              <div class="pt-4 space-y-2">
+                <div>
+                  <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
+                    {{ t('settings.resolversSettings') }}
+                  </h3>
+                  <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
+                    {{ t('settings.resolversDescription') }}
+                  </p>
+                </div>
+
+                <div class="divide-y divide-[var(--border-subtle)]">
+                  <div
+                    v-for="resolver in messageResolvers"
+                    :key="resolver.key"
+                    class="flex items-center justify-between gap-4 py-3"
+                  >
+                    <div class="min-w-0 space-y-0.5">
+                      <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
+                        {{ t(`settings.resolvers.${resolver.key}`) }}
+                      </p>
+                      <p class="text-xs text-[var(--fg-tertiary)]">
+                        {{ t(`settings.resolvers.${resolver.key}Description`) }}
+                      </p>
+                    </div>
+                    <Switch
+                      :checked="isResolverEnabled(resolver.key)"
+                      @update:checked="(checked: boolean) => toggleMessageResolver(resolver.key, checked)"
+                    />
+                  </div>
+                </div>
+              </div>
             </section>
 
             <!-- Authorized Apps (OAuth Grants) -->
-            <div id="settings-apps" class="scroll-mt-6">
+            <div v-if="serverAuth.status === 'signed-in'" id="settings-apps" class="scroll-mt-6 py-8">
               <AuthorizedAppsCard />
             </div>
           </template>

@@ -9,7 +9,6 @@ import EntityAvatar from './avatar/EntityAvatar.vue'
 
 import { Empty } from './ui/Empty'
 import { Input } from './ui/Input'
-import { Tag } from './ui/Tag'
 
 const props = defineProps<{
   chats: CoreDialog[]
@@ -75,7 +74,6 @@ const filteredChats = computed(() => {
   return filtered.map(chat => ({
     id: chat.id,
     title: chat.name || t('chatSelector.chat', { id: chat.id }),
-    subtitle: t('chatSelector.id', { id: chat.id }),
     type: chat.type,
     avatarFileId: chat.avatarFileId,
     name: chat.name,
@@ -132,9 +130,9 @@ function chatTypeLabel(type?: string) {
 </script>
 
 <template>
-  <div class="h-full min-h-0 flex flex-col gap-3">
-    <!-- Top Filter & Search Bar -->
-    <div class="flex shrink-0 flex-col gap-2.5">
+  <div class="h-full min-h-0 flex flex-col">
+    <!-- Flat Toolbar (Search + Actions + Folder Tabs) -->
+    <div class="shrink-0 border-b border-[var(--border-subtle)] px-4 pb-2.5 pt-3 space-y-2.5 md:px-6">
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative min-w-[200px] flex-1">
           <span class="i-lucide-search pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 text-[var(--fg-tertiary)] -translate-y-1/2" />
@@ -161,7 +159,7 @@ function chatTypeLabel(type?: string) {
         </div>
       </div>
 
-      <!-- Folder Pills (when folders exist) -->
+      <!-- Minimal Folder Tabs -->
       <div
         v-if="filterOptions.length > 1"
         class="no-scrollbar flex items-center gap-1 overflow-x-auto"
@@ -181,8 +179,8 @@ function chatTypeLabel(type?: string) {
       </div>
     </div>
 
-    <!-- Virtualized List Container -->
-    <div class="min-h-0 flex-1 overflow-hidden border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-panel)]">
+    <!-- Edge-to-Edge Flat Virtualized List (no outer box) -->
+    <div class="min-h-0 flex-1 overflow-hidden">
       <Empty
         v-if="filteredChats.length === 0"
         icon="i-lucide-search-x"
@@ -194,17 +192,17 @@ function chatTypeLabel(type?: string) {
       <VList
         v-else
         :data="filteredChats"
-        class="no-scrollbar h-full p-1.5"
+        class="no-scrollbar h-full py-1"
       >
         <template #default="{ item: chat }">
           <div
             :key="`${chat.id}-${isSelected(chat.id) ? 'checked' : 'unchecked'}`"
-            class="group mb-0.5 flex cursor-pointer select-none items-center gap-3 rounded-[9px] px-3 py-2 transition-colors duration-150"
+            class="group flex cursor-pointer select-none items-center gap-3 border-b border-[var(--border-subtle)]/60 px-4 py-2.5 transition-colors duration-150 md:px-6"
             :class="[
               isSelected(chat.id)
-                ? 'bg-[var(--accent-soft)]/70'
+                ? 'bg-[var(--accent-soft)]/55'
                 : activeChatId === chat.id
-                  ? 'bg-[var(--surface-subtle)]'
+                  ? 'bg-[var(--surface-subtle)]/70'
                   : 'hover:bg-[var(--surface-hover)]',
             ]"
             role="button"
@@ -223,16 +221,12 @@ function chatTypeLabel(type?: string) {
             />
 
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <p class="truncate text-[13.5px] text-[var(--fg-primary)] font-medium leading-tight">
-                  {{ chat.title }}
-                </p>
-                <Tag v-if="chatTypeLabel(chat.type)" tone="neutral" size="sm" class="hidden sm:inline-flex">
-                  {{ chatTypeLabel(chat.type) }}
-                </Tag>
-              </div>
-              <p class="mt-0.5 truncate text-[11px] text-[var(--fg-tertiary)] leading-none font-mono">
-                {{ chat.subtitle }}
+              <p class="truncate text-[13.5px] text-[var(--fg-primary)] font-medium leading-tight">
+                {{ chat.title }}
+              </p>
+              <p class="mt-0.5 truncate text-xs text-[var(--fg-tertiary)] leading-none">
+                <span v-if="chatTypeLabel(chat.type)">{{ chatTypeLabel(chat.type) }} · </span>
+                <span class="font-mono">ID {{ chat.id }}</span>
               </p>
             </div>
 
@@ -240,7 +234,7 @@ function chatTypeLabel(type?: string) {
               class="h-4.5 w-4.5 inline-flex shrink-0 items-center justify-center border rounded-[5px] transition-colors"
               :class="isSelected(chat.id)
                 ? 'border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-fg)]'
-                : 'border-[var(--border-strong)] bg-[var(--surface-panel)] text-transparent group-hover:border-[var(--fg-tertiary)]'"
+                : 'border-[var(--border-strong)] bg-transparent text-transparent group-hover:border-[var(--fg-tertiary)]'"
             >
               <span class="i-lucide-check h-3 w-3 stroke-[2.5]" />
             </span>

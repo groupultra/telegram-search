@@ -411,9 +411,9 @@ function isRowActive(chatId: number) {
                 class="group mb-0.5 flex cursor-pointer select-none items-center gap-2.5 rounded-[10px] px-2.5 py-2 transition-colors duration-150"
                 :class="[
                   isRowActive(chat.id)
-                    ? 'bg-[var(--surface-subtle)] ring-1 ring-[var(--border-subtle)]'
+                    ? 'bg-[var(--surface-subtle)]'
                     : isChatInAIContext(chat.id)
-                      ? 'bg-[var(--accent-soft)] ring-1 ring-[var(--accent-ring)]'
+                      ? 'bg-[var(--accent-soft)]'
                       : 'hover:bg-[var(--surface-hover)]',
                 ]"
                 @pointerdown="startLongPress(chat.id)"

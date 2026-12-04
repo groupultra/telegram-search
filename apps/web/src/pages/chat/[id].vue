@@ -277,7 +277,7 @@ watch(
           <template #default="{ open }">
             <Button
               icon="i-lucide-sparkles"
-              variant="outline"
+              variant="ghost"
               size="sm"
               @click="open"
             >

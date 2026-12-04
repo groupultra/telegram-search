@@ -350,7 +350,7 @@ onMounted(() => {
 
       <div class="flex shrink-0 items-center gap-1.5">
         <Button
-          :variant="filteredChatsCount > 0 ? 'secondary' : 'outline'"
+          :variant="filteredChatsCount > 0 ? 'secondary' : 'ghost'"
           size="sm"
           icon="i-lucide-filter"
           @click="isScopeSelectorOpen = true"
@@ -378,8 +378,8 @@ onMounted(() => {
         v-if="messages.length === 0"
         class="mx-auto h-full max-w-lg flex flex-col items-center justify-center text-center"
       >
-        <div class="mb-4 h-12 w-12 flex items-center justify-center border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface-subtle)] text-[var(--accent-soft-fg)] shadow-[var(--shadow-xs)]">
-          <span class="i-lucide-sparkles h-5.5 w-5.5" />
+        <div class="mb-4 h-11 w-11 flex items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--accent-soft-fg)]">
+          <span class="i-lucide-sparkles h-5 w-5" />
         </div>
         <h2 class="text-base text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
           {{ t('nav.aiWelcomeTitle') }}
@@ -407,7 +407,7 @@ onMounted(() => {
 
           <!-- Assistant Message -->
           <div v-else class="min-w-0 w-full flex items-start gap-3">
-            <div class="mt-0.5 h-7 w-7 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[8px] bg-[var(--surface-subtle)] text-[var(--fg-primary)]">
+            <div class="mt-0.5 h-7 w-7 flex shrink-0 items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--fg-primary)]">
               <span class="i-lucide-sparkles h-3.5 w-3.5" />
             </div>
 
@@ -415,7 +415,7 @@ onMounted(() => {
               <!-- Streaming Status -->
               <div
                 v-if="(isSearching || isLoading) && message.isStreaming && !message.content"
-                class="inline-flex items-center gap-2 border border-[var(--border-subtle)] rounded-full bg-[var(--surface-subtle)] px-3 py-1 text-xs text-[var(--fg-secondary)]"
+                class="inline-flex items-center gap-2 rounded-full bg-[var(--surface-subtle)] px-3 py-1 text-xs text-[var(--fg-secondary)]"
               >
                 <span class="i-lucide-loader-2 h-3.5 w-3.5 animate-spin text-[var(--accent-soft-fg)]" />
                 <span>{{ isSearching ? (searchStage || t('aiChat.searchingContext')) : t('aiChat.aiThinking') }}</span>
@@ -431,25 +431,25 @@ onMounted(() => {
                 />
               </div>
 
-              <!-- Retrieved Messages -->
+              <!-- Retrieved Messages (flat hairline section, no card-in-card) -->
               <div
                 v-if="message.retrievedMessages && message.retrievedMessages.length > 0"
-                class="border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-subtle)]/50 p-3 space-y-2"
+                class="border-t border-[var(--border-subtle)] pt-3 space-y-1.5"
               >
                 <div class="flex items-center gap-1.5 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.04em] uppercase">
                   <span class="i-lucide-quote h-3 w-3" />
                   <span>{{ t('aiChat.retrievedInfo') }} ({{ message.retrievedMessages.length }})</span>
                 </div>
 
-                <div class="grid gap-1.5">
+                <div class="divide-y divide-[var(--border-subtle)]/60">
                   <button
                     v-for="(retrieved, idx) in message.retrievedMessages"
                     :key="`${message.id}-retrieved-${idx}`"
                     type="button"
-                    class="w-full cursor-pointer border border-[var(--border-subtle)] rounded-[9px] bg-[var(--surface-panel)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--border-default)] hover:bg-[var(--surface-hover)]"
+                    class="w-full cursor-pointer rounded-[8px] px-2.5 py-2 text-left text-xs transition-colors -mx-2.5 hover:bg-[var(--surface-hover)]"
                     @click="viewMessageInChat(retrieved.chatId, retrieved.platformMessageId)"
                   >
-                    <div class="mb-1 flex items-center justify-between gap-2">
+                    <div class="mb-0.5 flex items-center justify-between gap-2">
                       <div class="min-w-0 flex items-center gap-1.5">
                         <span v-if="retrieved.chatName" class="truncate text-[var(--fg-primary)] font-semibold">
                           {{ retrieved.chatName }}
@@ -458,9 +458,9 @@ onMounted(() => {
                           {{ new Date(retrieved.platformTimestamp * 1000).toLocaleString() }}
                         </span>
                       </div>
-                      <Tag v-if="retrieved.similarity" tone="neutral" size="sm" class="tabular-nums">
+                      <span v-if="retrieved.similarity" class="shrink-0 text-[11px] text-[var(--fg-tertiary)] font-medium tabular-nums">
                         {{ (retrieved.similarity * 100).toFixed(0) }}%
-                      </Tag>
+                      </span>
                     </div>
                     <p class="line-clamp-2 text-[var(--fg-secondary)]">
                       {{ retrieved.content || '[Media]' }}
@@ -469,10 +469,10 @@ onMounted(() => {
                 </div>
               </div>
 
-              <!-- Retrieved Photos -->
+              <!-- Retrieved Photos (flat hairline section) -->
               <div
                 v-if="message.retrievedPhotos && message.retrievedPhotos.length > 0"
-                class="border border-[var(--border-subtle)] rounded-[12px] bg-[var(--surface-subtle)]/50 p-3 space-y-2"
+                class="border-t border-[var(--border-subtle)] pt-3 space-y-2"
               >
                 <div class="flex items-center gap-1.5 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.04em] uppercase">
                   <span class="i-lucide-image h-3 w-3" />
@@ -481,10 +481,10 @@ onMounted(() => {
                 <PhotoSearchResults :photos="message.retrievedPhotos" />
               </div>
 
-              <!-- Debug / Tool Calls Disclosure -->
+              <!-- Debug / Tool Calls Disclosure (flat, no nested boxes) -->
               <details
                 v-if="message.debugInfo"
-                class="border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-subtle)]/40 px-3 py-2 text-xs"
+                class="border-t border-[var(--border-subtle)] pt-2.5 text-xs"
               >
                 <summary class="flex cursor-pointer list-none items-center gap-1.5 text-[var(--fg-tertiary)] font-medium hover:text-[var(--fg-primary)]">
                   <span class="i-lucide-terminal h-3.5 w-3.5" />
@@ -496,12 +496,12 @@ onMounted(() => {
                     {{ message.debugInfo.toolCalls.reduce((sum, item) => sum + (item.duration || 0), 0) }}ms
                   </span>
                 </summary>
-                <div class="mt-2.5 border-t border-[var(--border-subtle)] pt-2 text-[11px] text-[var(--fg-secondary)] space-y-1.5">
-                  <div v-if="message.debugInfo.toolCalls?.length" class="space-y-1.5">
+                <div class="mt-2.5 pl-1 text-[11px] text-[var(--fg-secondary)] space-y-2">
+                  <div v-if="message.debugInfo.toolCalls?.length" class="space-y-2">
                     <details
                       v-for="(tool, idx) in message.debugInfo.toolCalls"
                       :key="`tool-${idx}`"
-                      class="border border-[var(--border-subtle)] rounded-[8px] bg-[var(--surface-panel)] p-2"
+                      class="border-l-2 border-[var(--border-subtle)] py-0.5 pl-3"
                     >
                       <summary class="flex cursor-pointer items-center justify-between gap-2 font-medium font-mono">
                         <span>{{ tool.name }}</span>
@@ -511,8 +511,8 @@ onMounted(() => {
                         </span>
                       </summary>
                       <div class="mt-1.5 space-y-1">
-                        <pre v-if="tool.input" class="overflow-x-auto rounded bg-[var(--surface-subtle)] p-1.5 text-[10px] font-mono">{{ JSON.stringify(tool.input, null, 2) }}</pre>
-                        <pre v-if="tool.output" class="overflow-x-auto rounded bg-[var(--surface-subtle)] p-1.5 text-[10px] font-mono">{{ JSON.stringify(tool.output, null, 2) }}</pre>
+                        <pre v-if="tool.input" class="overflow-x-auto rounded bg-[var(--surface-subtle)] p-2 text-[10px] font-mono">{{ JSON.stringify(tool.input, null, 2) }}</pre>
+                        <pre v-if="tool.output" class="overflow-x-auto rounded bg-[var(--surface-subtle)] p-2 text-[10px] font-mono">{{ JSON.stringify(tool.output, null, 2) }}</pre>
                       </div>
                     </details>
                   </div>
@@ -585,7 +585,7 @@ onMounted(() => {
         </DialogDescription>
       </DialogHeader>
 
-      <div class="min-h-0 flex-1 overflow-hidden p-4">
+      <div class="min-h-0 flex-1 overflow-hidden">
         <ChatSelector
           v-model:selected-chats="tempSelectedChatIds"
           v-model:active-chat-id="activeChatId"

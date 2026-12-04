@@ -68,17 +68,17 @@ function navigate(to: string) {
 <template>
   <aside
     aria-label="Primary navigation"
-    class="h-full w-15 flex shrink-0 flex-col select-none items-center justify-between bg-[var(--surface-canvas)] py-3"
+    class="h-full w-14 flex shrink-0 flex-col select-none items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--surface-canvas)] py-3"
   >
     <!-- Top group: Brand + Search + Workspaces -->
-    <div class="w-full flex flex-col items-center gap-1.5">
+    <div class="w-full flex flex-col items-center gap-1">
       <button
         type="button"
-        class="mb-2 cursor-pointer rounded-[10px] transition-transform duration-150 active:scale-95"
+        class="mb-2 cursor-pointer rounded-[9px] transition-transform duration-150 active:scale-95"
         :title="t('home.home')"
         @click="navigate(props.lastChatPath || '/chats')"
       >
-        <BrandMark size="md" />
+        <BrandMark size="sm" />
       </button>
 
       <!-- Global Search Trigger -->
@@ -86,20 +86,20 @@ function navigate(to: string) {
         <TooltipTrigger as-child>
           <button
             type="button"
-            class="mb-1 h-9.5 w-9.5 inline-flex cursor-pointer items-center justify-center border border-[var(--border-subtle)] rounded-[10px] bg-[var(--surface-panel)] text-[var(--fg-secondary)] shadow-[var(--shadow-xs)] transition-all duration-150 active:scale-95 hover:border-[var(--border-default)] hover:text-[var(--fg-primary)]"
+            class="h-9 w-9 inline-flex cursor-pointer items-center justify-center rounded-[9px] text-[var(--fg-tertiary)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
             :aria-label="t('nav.search')"
             @click="emit('openSearch')"
           >
-            <span class="i-lucide-search h-4 w-4" />
+            <span class="i-lucide-search h-[18px] w-[18px]" />
           </button>
         </TooltipTrigger>
         <TooltipContent side="right">
           <span>{{ t('nav.search') }}</span>
-          <kbd class="ml-1 border border-[var(--border-default)] rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-[10px] text-[var(--fg-tertiary)] font-mono">⌘K</kbd>
+          <kbd class="ml-1 rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-[10px] text-[var(--fg-tertiary)] font-mono">⌘K</kbd>
         </TooltipContent>
       </Tooltip>
 
-      <div class="my-1 h-px w-6 bg-[var(--border-subtle)]" />
+      <div class="my-1.5 h-px w-5 bg-[var(--border-subtle)]" />
 
       <!-- Workspace Destinations -->
       <nav class="w-full flex flex-col items-center gap-1">
@@ -109,16 +109,16 @@ function navigate(to: string) {
               type="button"
               :aria-label="item.label"
               :aria-current="item.active ? 'page' : undefined"
-              class="group relative h-9.5 w-9.5 inline-flex cursor-pointer items-center justify-center rounded-[10px] transition-all duration-150 active:scale-95"
+              class="relative h-9 w-9 inline-flex cursor-pointer items-center justify-center rounded-[9px] transition-colors duration-150"
               :class="item.active
-                ? 'bg-[var(--surface-panel)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-subtle)]'
+                ? 'bg-[var(--surface-active)] text-[var(--fg-primary)]'
                 : 'text-[var(--fg-tertiary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]'"
               @click="navigate(item.to)"
             >
               <span
                 v-if="item.active"
                 aria-hidden="true"
-                class="absolute top-1/2 h-4 w-[3px] rounded-r-full bg-[var(--accent-solid)] -left-2.5 -translate-y-1/2"
+                class="absolute top-1/2 h-4 w-[2.5px] rounded-r-full bg-[var(--accent-solid)] -left-2.5 -translate-y-1/2"
               />
               <span :class="item.icon" class="h-[18px] w-[18px]" />
             </button>
@@ -139,7 +139,7 @@ function navigate(to: string) {
               <button
                 type="button"
                 :aria-label="t('appearance.title')"
-                class="h-9 w-9 inline-flex cursor-pointer items-center justify-center rounded-[10px] text-[var(--fg-tertiary)] transition-all duration-150 active:scale-95 hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
+                class="h-9 w-9 inline-flex cursor-pointer items-center justify-center rounded-[9px] text-[var(--fg-tertiary)] transition-colors duration-150 hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
               >
                 <span class="i-lucide-palette h-[18px] w-[18px]" />
               </button>
@@ -149,7 +149,7 @@ function navigate(to: string) {
             {{ t('appearance.title') }}
           </TooltipContent>
         </Tooltip>
-        <PopoverContent side="right" align="end" :side-offset="12" class="w-76 p-4">
+        <PopoverContent side="right" align="end" :side-offset="10" class="w-72 p-4">
           <AppearanceControls compact />
         </PopoverContent>
       </Popover>
@@ -157,7 +157,7 @@ function navigate(to: string) {
       <UserDropdown>
         <button
           type="button"
-          class="relative cursor-pointer rounded-full p-0.5 transition-transform duration-150 active:scale-95 hover:ring-2 hover:ring-[var(--border-default)]"
+          class="relative cursor-pointer rounded-full p-0.5 transition-opacity duration-150 hover:opacity-85"
           :title="activeSession?.me?.name || t('settings.notLoggedIn')"
         >
           <EntityAvatar
@@ -170,7 +170,7 @@ function navigate(to: string) {
           />
           <div
             v-else
-            class="h-8 w-8 flex items-center justify-center border border-[var(--border-default)] rounded-full bg-[var(--surface-panel)] text-[var(--fg-tertiary)]"
+            class="h-8 w-8 flex items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--fg-tertiary)]"
           >
             <span class="i-lucide-user h-4 w-4" />
           </div>
