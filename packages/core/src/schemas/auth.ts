@@ -225,6 +225,25 @@ export const authDeviceCodeTable = pgTable('auth_device_codes', {
   uniqueIndex('auth_device_code_user_code_unique_index').on(table.userCode),
 ])
 
+/**
+ * Per-authorization chat read scope bound to an OAuth consent and its tokens
+ * through `reference_id`. Each authorization gets its own row so one user can
+ * grant different chat subsets to multiple instances of the same OAuth client.
+ */
+export const authOauthChatGrantTable = pgTable('auth_oauth_chat_grants', {
+  id: text().primaryKey(),
+  userId: text('user_id').notNull().references(() => authUserTable.id, { onDelete: 'cascade' }),
+  clientId: text('client_id').notNull().references(() => authOauthClientTable.clientId, { onDelete: 'cascade' }),
+  allChats: boolean('all_chats').notNull().default(false),
+  chatIds: text('chat_ids').array().notNull(),
+  pendingQueryHash: text('pending_query_hash'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+}, table => [
+  index('auth_oauth_chat_grant_user_client_index').on(table.userId, table.clientId),
+  index('auth_oauth_chat_grant_pending_query_index').on(table.userId, table.pendingQueryHash),
+])
+
 /** Better Auth model name to table, passed to the Drizzle adapter. */
 export const authSchema = {
   user: authUserTable,

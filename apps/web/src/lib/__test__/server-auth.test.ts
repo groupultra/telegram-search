@@ -1,7 +1,27 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
-import { decideDeviceAuthorization, exchangeSignInTicket, getDeviceAuthorization, getServerAuthStatus, isServerAuthRoute, safeRedirectPath, ServerAuthError, submitConsent } from '../server-auth'
+import enLocale from '../../locales/en.json'
+import koLocale from '../../locales/ko.json'
+import zhCnLocale from '../../locales/zh-CN.json'
+
+import {
+  decideDeviceAuthorization,
+  exchangeSignInTicket,
+  filterConsentChats,
+  getConsentChats,
+  getDeviceAuthorization,
+  getServerAuthStatus,
+  hasChatScopedScopes,
+  isServerAuthRoute,
+  listChatGrants,
+  revokeChatGrant,
+  safeRedirectPath,
+  saveChatGrant,
+  ServerAuthError,
+  submitConsent,
+} from '../server-auth'
 
 function mockFetch(handler: (url: string, init: RequestInit) => Response) {
   const calls: Array<{ url: string, init: RequestInit }> = []
@@ -99,5 +119,70 @@ describe('authorization calls', () => {
   it('surfaces the status of a rejected call so pages can send the user to sign in', async () => {
     mockFetch(() => Response.json({ code: 'UNAUTHORIZED', message: 'Unauthorized' }, { status: 401 }))
     await expect(getDeviceAuthorization('ABCDEFGH')).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' })
+  })
+
+  it('loads consent chats, saves chat grants, lists active grants, and revokes one grant', async () => {
+    const calls = mockFetch((url) => {
+      if (url === '/api/auth/oauth2/consent-chats')
+        return Response.json({ accountConnected: true, source: 'live', chats: [{ id: '-1001', name: 'Ops Group', type: 'supergroup' }] })
+      if (url === '/api/auth/oauth2/chat-grant')
+        return Response.json({ grantId: 'cg_1', allChats: false, chatIds: ['-1001'] })
+      if (url === '/api/auth/oauth2/chat-grants')
+        return Response.json({ grants: [{ id: 'cg_1', clientId: 'c', clientName: 'LobeHub', allChats: false, chats: [{ id: '-1001', name: 'Ops Group' }], scopes: ['messages:read'], createdAt: '2026-12-04T00:00:00.000Z' }] })
+      return Response.json({ revoked: true })
+    })
+
+    expect(await getConsentChats()).toEqual({ accountConnected: true, source: 'live', chats: [{ id: '-1001', name: 'Ops Group', type: 'supergroup' }] })
+    expect(await saveChatGrant({ oauthQuery: 'client_id=c&sig=s', allChats: false, chatIds: ['-1001'] })).toEqual({ grantId: 'cg_1', allChats: false, chatIds: ['-1001'] })
+    expect(JSON.parse(calls[1].init.body as string)).toEqual({ oauth_query: 'client_id=c&sig=s', allChats: false, chatIds: ['-1001'] })
+    expect(await listChatGrants()).toHaveLength(1)
+    await revokeChatGrant('cg_1')
+    expect(calls[3]).toMatchObject({ url: '/api/auth/oauth2/chat-grants/revoke', init: { method: 'POST' } })
+    expect(JSON.parse(calls[3].init.body as string)).toEqual({ grantId: 'cg_1' })
+  })
+})
+
+describe('chat grant helpers', () => {
+  it('identifies chat-scoped resource scopes', () => {
+    expect(hasChatScopedScopes(['openid', 'profile'])).toBe(false)
+    expect(hasChatScopedScopes(['openid', 'messages:read'])).toBe(true)
+    expect(hasChatScopedScopes(['chats:read'])).toBe(true)
+    expect(hasChatScopedScopes(['media:read'])).toBe(true)
+  })
+
+  it('filters consent chats by category and search query', () => {
+    const chats = [
+      { id: '-1001', name: 'Engineering Group', type: 'supergroup' as const, username: 'eng_team' },
+      { id: '-1002', name: 'Small Group', type: 'group' as const },
+      { id: '-1003', name: 'Release News', type: 'channel' as const, username: 'releases' },
+      { id: '42', name: 'Alice', type: 'user' as const, username: 'alice' },
+      { id: '99', name: 'Helper Bot', type: 'bot' as const, username: 'helper_bot' },
+    ]
+    expect(filterConsentChats(chats, { category: 'groups' }).map(c => c.id)).toEqual(['-1001', '-1002'])
+    expect(filterConsentChats(chats, { category: 'channels' }).map(c => c.id)).toEqual(['-1003'])
+    expect(filterConsentChats(chats, { category: 'direct' }).map(c => c.id)).toEqual(['42', '99'])
+    expect(filterConsentChats(chats, { query: '@eng_team' }).map(c => c.id)).toEqual(['-1001'])
+    expect(filterConsentChats(chats, { query: '-1003' }).map(c => c.id)).toEqual(['-1003'])
+  })
+
+  it('compiles all serverAuth locale messages without vue-i18n syntax errors', () => {
+    // An unescaped `@username` in a locale string triggered vue-i18n linked-message SyntaxError: 10
+    // at runtime and prevented ChatGrantPicker from rendering on /auth/consent.
+    const locales = { 'en': enLocale, 'zh-CN': zhCnLocale, 'ko': koLocale } as const
+    const i18n = createI18n({ legacy: false, locale: 'en', messages: locales })
+
+    function collectKeys(obj: Record<string, unknown>, prefix = ''): string[] {
+      return Object.entries(obj).flatMap(([key, value]) => {
+        const next = prefix ? `${prefix}.${key}` : key
+        return typeof value === 'object' && value !== null ? collectKeys(value as Record<string, unknown>, next) : [next]
+      })
+    }
+
+    const keys = collectKeys(enLocale.serverAuth, 'serverAuth')
+    for (const locale of Object.keys(locales) as Array<keyof typeof locales>) {
+      i18n.global.locale.value = locale
+      for (const key of keys)
+        expect(() => i18n.global.t(key, { client: 'LobeHub', host: 'lobehub.com', count: 2 })).not.toThrow()
+    }
   })
 })

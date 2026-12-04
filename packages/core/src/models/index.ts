@@ -7,6 +7,7 @@ import type { ChatFolderModels } from './chat-folders'
 import type { ChatMessageModels } from './chat-message'
 import type { ChatMessageStatsModels } from './chat-message-stats'
 import type { ChatModels } from './chats'
+import type { OAuthChatGrantModels } from './oauth-chat-grants'
 import type { PhotoModels } from './photos'
 import type { RuntimeLeaseModels } from './runtime-leases'
 import type { StickerModels } from './stickers'
@@ -23,6 +24,7 @@ import { chatFolderModels } from './chat-folders'
 import { chatMessageModels } from './chat-message'
 import { chatMessageStatsModels } from './chat-message-stats'
 import { chatModels } from './chats'
+import { oauthChatGrantModels } from './oauth-chat-grants'
 import { photoModels } from './photos'
 import { runtimeLeaseModels } from './runtime-leases'
 import { stickerModels } from './stickers'
@@ -43,6 +45,7 @@ export const models = {
   accountTelegramSessionModels,
   accountModels,
   botScheduledTaskModels,
+  oauthChatGrantModels,
   runtimeLeaseModels,
   systemSettingsModels,
   webPageModels,
@@ -51,6 +54,7 @@ export const models = {
 export type Models = typeof models
 export type { AccountTelegramSessionRow } from './account-telegram-sessions'
 export type { DBSelectBotScheduledTask } from './bot-scheduled-tasks'
+export type { ActiveOAuthChatGrantRow, OAuthChatGrantRow } from './oauth-chat-grants'
 export type {
   AccountJoinedChatModels,
   AccountModels,
@@ -61,6 +65,7 @@ export type {
   ChatMessageModels,
   ChatMessageStatsModels,
   ChatModels,
+  OAuthChatGrantModels,
   PhotoModels,
   RuntimeLeaseModels,
   StickerModels,
