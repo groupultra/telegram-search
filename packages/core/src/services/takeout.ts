@@ -541,7 +541,7 @@ export function createTakeoutService(
           const batchId = `${task.state.taskId}-${batchSeq++}`
           pendingBatches.add(batchId)
 
-          ctx.emitter.emit(CoreEventType.MessageProcess, { messages, isTakeout: true, syncOptions, batchId })
+          ctx.emitter.emit(CoreEventType.MessageProcess, { messages, isTakeout: true, source: 'takeout', syncOptions, batchId })
           messages = []
 
           // Update metrics (even if not processed yet, for download speed visibility)
@@ -564,7 +564,7 @@ export function createTakeoutService(
       if (messages.length > 0 && !task.state.abortController.signal.aborted) {
         const batchId = `${task.state.taskId}-${batchSeq++}`
         pendingBatches.add(batchId)
-        ctx.emitter.emit(CoreEventType.MessageProcess, { messages, isTakeout: true, syncOptions, batchId })
+        ctx.emitter.emit(CoreEventType.MessageProcess, { messages, isTakeout: true, source: 'takeout', syncOptions, batchId })
       }
 
       // Wait for all pending batches to complete

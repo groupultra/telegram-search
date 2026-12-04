@@ -95,16 +95,14 @@ export function registerMessageEventHandlers(ctx: CoreContext, logger: Logger) {
 
         logger.withFields({ count: messages.length, resolvers }).verbose('Fetched messages for re-processing')
 
-        // NOTE: The 'resolvers' parameter is currently not passed to message:process.
-        // The message:process event runs all enabled resolvers (not disabled in account settings).
-        // This is acceptable for the initial implementation since re-downloading media
-        // will also update other resolver outputs (embeddings, tokens, etc.) if enabled.
-        // Future enhancement: Add resolver filtering to message:process event to run only
-        // specific resolvers and avoid unnecessary work.
-        //
         // Force refetch to skip database cache and re-download from Telegram.
-        // This is necessary when media files are missing from storage (404 errors).
-        ctx.emitter.emit(CoreEventType.MessageProcess, { messages, forceRefetch: true })
+        // Forward optional `resolvers` so only the requested capabilities run.
+        ctx.emitter.emit(CoreEventType.MessageProcess, {
+          messages,
+          forceRefetch: true,
+          source: 'reprocess',
+          ...(resolvers && resolvers.length > 0 ? { resolvers } : {}),
+        })
       }
       catch (error) {
         logger.withError(error as Error).warn('Failed to re-process messages')

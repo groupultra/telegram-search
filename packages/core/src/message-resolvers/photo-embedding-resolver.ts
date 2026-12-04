@@ -76,11 +76,15 @@ export function createPhotoEmbeddingResolver(
   }
 
   return {
+    phase: 'index',
+    dependsOn: ['media'],
+    cost: 'paid-api',
+    match: message => Boolean(message.media?.some(m => m.type === 'photo')),
     run: async (opts: MessageResolverOpts) => {
-      const { visionLLM, embedding, messageProcessing } = await ctx.getAccountSettings()
+      const { visionLLM, embedding } = await ctx.getAccountSettings()
 
-      // Skip expensive vision/embedding calls unless photo embedding is enabled and both APIs are configured.
-      if (!messageProcessing?.enablePhotoEmbedding || !visionLLM.apiKey.trim() || !embedding.apiKey.trim()) {
+      // Skip expensive vision/embedding calls unless both APIs are configured.
+      if (!visionLLM.apiKey.trim() || !embedding.apiKey.trim()) {
         return Ok([])
       }
 

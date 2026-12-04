@@ -1,30 +1,17 @@
 <script setup lang="ts">
-import buildTime from '~build/time'
+import type { CapabilityMode, CapabilityPolicy, ChatTypeScope } from '@tg-search/core'
 
-import { useAccountStore, useBridge } from '@tg-search/client'
-import { CoreEventType } from '@tg-search/core'
-import { abbreviatedSha as gitShortSha } from '~build/git'
-import { version as pkgVersion } from '~build/package'
+import { useAccountStore, useBridge, useChatStore } from '@tg-search/client'
+import { CoreEventType, createDefaultCapabilitiesConfig } from '@tg-search/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
-import AppearanceControls from '../components/appearance/AppearanceControls.vue'
 import AuthorizedAppsCard from '../components/auth/AuthorizedAppsCard.vue'
 
 import { Button } from '../components/ui/Button'
-import { FormField } from '../components/ui/FormField'
-import { Input } from '../components/ui/Input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../components/ui/Select'
 import { Switch } from '../components/ui/Switch'
-import { useServerAuthStore } from '../stores/server-auth'
 import {
   buildDefaultMessageProcessing,
   createAccountSettingsSavePayload,
@@ -36,63 +23,31 @@ const { t } = useI18n()
 
 const bridge = useBridge()
 const accountStore = useAccountStore()
-const serverAuth = useServerAuthStore()
+const chatStore = useChatStore()
 const { accountSettings, hasFetchedSettings, isReady } = storeToRefs(accountStore)
+const { chats, folders } = storeToRefs(chatStore)
 const isConfigLoaded = ref(false)
 const isConfigLoading = ref(false)
 const isConfigSaving = ref(false)
 const hasConfigLoadFailed = ref(false)
 
-type SettingsSectionId = 'appearance' | 'models' | 'processing' | 'apps'
-
-const activeSection = ref<SettingsSectionId>('appearance')
-
 const CONFIG_FETCH_ATTEMPTS = 4
 const CONFIG_FETCH_TIMEOUT_MS = 2000
 
-const messageResolvers = [
-  { key: 'media' },
-  { key: 'user' },
-  { key: 'link' },
-  { key: 'embedding' },
-]
+const capabilityDefinitions = [
+  { key: 'link', cost: 'paid-api' },
+  { key: 'photo-embedding', cost: 'paid-api' },
+  { key: 'embedding', cost: 'paid-api' },
+  { key: 'media', cost: 'network' },
+  { key: 'jieba', cost: 'local' },
+  { key: 'user', cost: 'network' },
+] as const
 
-const embeddingDimensions = [1536, 1024, 768]
+const capabilityModes: CapabilityMode[] = ['off', 'all', 'allowlist', 'denylist']
+const chatTypeOptions: ChatTypeScope[] = ['user', 'group', 'supergroup', 'channel', 'bot']
+const chatSearchQueries = ref<Record<string, string>>({})
 
-const buildVersionLabel = computed(() => {
-  const version = pkgVersion ?? 'dev'
-  const commit = gitShortSha
-  return commit ? `v${version} (${commit})` : `v${version}`
-})
-
-const buildTimeLabel = computed(() => {
-  const date = new Date(buildTime)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(date)
-})
-
-const navSections = computed(() => {
-  const items: Array<{ id: SettingsSectionId, label: string, icon: string }> = [
-    { id: 'appearance', label: t('nav.settingsNav.appearance'), icon: 'i-lucide-palette' },
-    { id: 'models', label: t('nav.settingsNav.models'), icon: 'i-lucide-cpu' },
-    { id: 'processing', label: t('nav.settingsNav.processing'), icon: 'i-lucide-sliders-horizontal' },
-  ]
-  if (serverAuth.status === 'signed-in') {
-    items.push({ id: 'apps', label: t('nav.settingsNav.apps'), icon: 'i-lucide-shield-check' })
-  }
-  return items
-})
-
-function scrollToSection(id: SettingsSectionId) {
-  activeSection.value = id
-  const target = document.getElementById(`settings-${id}`)
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
+const embeddingDimensions = Object.values([1536, 1024, 768])
 
 function waitForFetchedSettings(timeout = CONFIG_FETCH_TIMEOUT_MS) {
   if (hasFetchedSettings.value && accountSettings.value) {
@@ -106,6 +61,7 @@ function waitForFetchedSettings(timeout = CONFIG_FETCH_TIMEOUT_MS) {
         if (!fetched || !settings) {
           return
         }
+
         cleanup()
         resolve(settings)
       },
@@ -132,6 +88,7 @@ function waitForMatchingSavedSettings(timeout: number, expectedSettings: ReturnT
         if (!settings || !isMatchingAccountSettingsResponse({ accountSettings: settings }, expectedSettings)) {
           return
         }
+
         cleanup()
         resolve(settings)
       },
@@ -201,6 +158,7 @@ watch(
     if (!settings) {
       return
     }
+
     ensureAccountSettingsDefaults(settings)
   },
   { immediate: true },
@@ -215,6 +173,7 @@ watch(
       hasConfigLoadFailed.value = false
       return
     }
+
     void loadAccountSettings()
   },
   { immediate: true },
@@ -235,36 +194,111 @@ const messageProcessing = computed(() => {
   return accountSettings.value?.messageProcessing ?? buildDefaultMessageProcessing()
 })
 
-const embeddingDimensionValue = computed({
-  get: () => String(accountSettings.value?.embedding?.dimension ?? 1536),
-  set: (value: string) => {
-    if (accountSettings.value?.embedding) {
-      accountSettings.value.embedding.dimension = Number(value)
-    }
-  },
-})
-
-const isResolverEnabled = computed(() => (resolverKey: string) => {
-  const disabledResolvers = messageProcessing.value.resolvers.disabledResolvers
-  if (!disabledResolvers)
-    return true
-  return !disabledResolvers.includes(resolverKey)
-})
-
-function toggleMessageResolver(resolverKey: string, enabled: boolean) {
+function ensureCapabilityPolicy(capabilityKey: string): CapabilityPolicy {
   if (!accountSettings.value) {
+    return createDefaultCapabilitiesConfig()[capabilityKey] ?? {
+      mode: 'off',
+      chatIds: [],
+      folderIds: [],
+      chatTypes: [],
+    }
+  }
+
+  accountSettings.value.messageProcessing ??= buildDefaultMessageProcessing()
+  accountSettings.value.messageProcessing.capabilities ??= createDefaultCapabilitiesConfig()
+
+  if (!accountSettings.value.messageProcessing.capabilities[capabilityKey]) {
+    const fallback = createDefaultCapabilitiesConfig()[capabilityKey] ?? {
+      mode: 'off',
+      chatIds: [],
+      folderIds: [],
+      chatTypes: [],
+    }
+    accountSettings.value.messageProcessing.capabilities[capabilityKey] = {
+      mode: fallback.mode,
+      chatIds: [...fallback.chatIds],
+      folderIds: [...fallback.folderIds],
+      chatTypes: [...fallback.chatTypes],
+    }
+  }
+
+  return accountSettings.value.messageProcessing.capabilities[capabilityKey]
+}
+
+function getCapabilityPolicy(capabilityKey: string): CapabilityPolicy {
+  return messageProcessing.value.capabilities?.[capabilityKey] ?? createDefaultCapabilitiesConfig()[capabilityKey] ?? {
+    mode: 'off',
+    chatIds: [],
+    folderIds: [],
+    chatTypes: [],
+  }
+}
+
+function setCapabilityMode(capabilityKey: string, mode: CapabilityMode) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  policy.mode = mode
+}
+
+function toggleCapabilityChatType(capabilityKey: string, chatType: ChatTypeScope) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  const idx = policy.chatTypes.indexOf(chatType)
+  if (idx >= 0) {
+    policy.chatTypes.splice(idx, 1)
+  }
+  else {
+    policy.chatTypes.push(chatType)
+  }
+}
+
+function toggleCapabilityFolder(capabilityKey: string, folderId: number) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  const idx = policy.folderIds.indexOf(folderId)
+  if (idx >= 0) {
+    policy.folderIds.splice(idx, 1)
+  }
+  else {
+    policy.folderIds.push(folderId)
+  }
+}
+
+function addCapabilityChatId(capabilityKey: string, chatId: string) {
+  const trimmed = chatId.trim()
+  if (!trimmed)
     return
-  }
 
-  const disabledResolvers = messageProcessing.value.resolvers.disabledResolvers
-  const index = disabledResolvers.indexOf(resolverKey)
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  if (!policy.chatIds.includes(trimmed)) {
+    policy.chatIds.push(trimmed)
+  }
+  chatSearchQueries.value[capabilityKey] = ''
+}
 
-  if (enabled && index !== -1) {
-    disabledResolvers.splice(index, 1)
+function removeCapabilityChatId(capabilityKey: string, chatId: string) {
+  const policy = ensureCapabilityPolicy(capabilityKey)
+  const idx = policy.chatIds.indexOf(chatId)
+  if (idx >= 0) {
+    policy.chatIds.splice(idx, 1)
   }
-  else if (!enabled && index === -1) {
-    disabledResolvers.push(resolverKey)
-  }
+}
+
+function getChatLabel(chatId: string): string {
+  const chat = chats.value.find(c => String(c.id) === chatId)
+  return chat ? `${chat.name} (${chatId})` : chatId
+}
+
+function getFilteredChats(capabilityKey: string) {
+  const query = (chatSearchQueries.value[capabilityKey] ?? '').trim().toLowerCase()
+  const selected = new Set(getCapabilityPolicy(capabilityKey).chatIds)
+  return chats.value
+    .filter(chat => !selected.has(String(chat.id)))
+    .filter((chat) => {
+      if (!query)
+        return true
+      return chat.name.toLowerCase().includes(query)
+        || String(chat.id).includes(query)
+        || (chat.username?.toLowerCase().includes(query) ?? false)
+    })
+    .slice(0, 6)
 }
 
 async function updateConfig() {
@@ -291,272 +325,338 @@ async function updateConfig() {
 </script>
 
 <template>
-  <div class="h-full flex flex-col overflow-hidden bg-[var(--surface-panel)]">
-    <!-- Top Header -->
-    <header class="h-13 flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 md:px-6">
-      <h1 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
-        {{ t('settings.settings') }}
-      </h1>
+  <div class="h-full flex flex-col overflow-hidden bg-background">
+    <header class="h-14 flex shrink-0 items-center justify-between border-b bg-card/50 px-4 py-0 backdrop-blur-sm md:h-16 md:px-6">
+      <div class="flex items-center gap-3">
+        <h1 class="text-lg font-semibold">
+          {{ t('settings.settings') }}
+        </h1>
+      </div>
 
-      <Button
-        variant="primary"
-        size="sm"
-        icon="i-lucide-save"
-        :loading="isConfigSaving"
-        :disabled="!isConfigLoaded || isConfigLoading || isConfigSaving"
-        @click="updateConfig"
-      >
-        {{ t('settings.save') }}
-      </Button>
+      <div class="flex items-center gap-2">
+        <Button icon="i-lucide-save" class="rounded-full" :disabled="!isConfigLoaded || isConfigLoading || isConfigSaving" @click="updateConfig">
+          {{ t('settings.save') }}
+        </Button>
+      </div>
     </header>
 
-    <!-- Flat 2-Column Editorial Settings Layout (zero nested cards) -->
-    <div class="min-h-0 flex flex-1 overflow-hidden">
-      <!-- Left Settings Navigation (Desktop) -->
-      <aside class="w-52 shrink-0 flex-col justify-between border-r border-[var(--border-subtle)] bg-[var(--surface-canvas)]/45 p-3 hidden lg:flex">
-        <nav class="space-y-0.5">
-          <button
-            v-for="item in navSections"
-            :key="item.id"
-            type="button"
-            class="w-full flex cursor-pointer items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] font-medium transition-colors"
-            :class="activeSection === item.id
-              ? 'bg-[var(--surface-active)] text-[var(--fg-primary)]'
-              : 'text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]'"
-            @click="scrollToSection(item.id)"
-          >
-            <span :class="item.icon" class="h-4 w-4 shrink-0 text-[var(--fg-tertiary)]" />
-            <span class="truncate">{{ item.label }}</span>
-          </button>
-        </nav>
+    <div class="flex-1 overflow-y-auto">
+      <div v-if="!isReady" class="mx-auto max-w-4xl p-4 md:p-6">
+        <section class="border rounded-xl bg-card p-6 text-sm text-muted-foreground shadow-sm">
+          <p class="text-foreground font-medium">
+            {{ t('settings.waitingForConnection') }}
+          </p>
+        </section>
+      </div>
 
-        <!-- Discreet Build Metadata -->
-        <div class="border-t border-[var(--border-subtle)] px-2 pt-3 text-[11px] text-[var(--fg-quaternary)] font-mono space-y-0.5">
-          <div class="truncate">
-            {{ buildVersionLabel }}
+      <div v-else-if="!isConfigLoaded" class="mx-auto max-w-4xl p-4 md:p-6">
+        <section class="border rounded-xl bg-card p-6 shadow-sm space-y-4">
+          <div class="space-y-1">
+            <h2 class="text-base font-semibold">
+              {{ t('settings.loadingSettings') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              {{ hasConfigLoadFailed ? t('settings.loadingSettingsFailedDescription') : t('settings.loadingSettingsDescription') }}
+            </p>
           </div>
-          <div v-if="buildTimeLabel" class="truncate">
-            {{ buildTimeLabel }}
+
+          <div class="flex items-center gap-3">
+            <div class="h-4 w-4 animate-spin border-2 border-primary/30 border-t-primary rounded-full" />
+            <Button v-if="hasConfigLoadFailed" :disabled="isConfigLoading" variant="outline" @click="loadAccountSettings">
+              {{ t('settings.retryLoadingSettings') }}
+            </Button>
           </div>
-        </div>
-      </aside>
+        </section>
+      </div>
 
-      <!-- Scrollable Flat Settings Canvas -->
-      <div class="min-w-0 flex-1 overflow-y-auto px-5 py-7 md:px-12">
-        <div class="mx-auto max-w-[680px] pb-16 divide-y divide-[var(--border-subtle)]">
-          <!-- Appearance Section -->
-          <section id="settings-appearance" class="scroll-mt-6 pb-8 space-y-4">
-            <div>
-              <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
-                {{ t('appearance.title') }}
-              </h2>
-              <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                {{ t('appearance.description') }}
-              </p>
-            </div>
+      <div v-else class="mx-auto max-w-4xl p-4 space-y-8 md:p-6">
+        <!-- API settings -->
+        <section class="space-y-6">
+          <div class="px-2 md:px-0">
+            <h2 class="text-xl font-semibold tracking-tight">
+              {{ t('settings.apiSettings') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              Configure your AI models and API endpoints.
+            </p>
+          </div>
 
-            <AppearanceControls />
-          </section>
-
-          <!-- Backend Connection / Loading State -->
-          <section
-            v-if="!isReady"
-            id="settings-models"
-            class="py-8"
-          >
-            <div class="flex items-start gap-3 text-sm text-[var(--fg-secondary)]">
-              <span class="i-lucide-wifi-off mt-0.5 h-4 w-4 shrink-0 text-[var(--fg-tertiary)]" />
-              <span>{{ t('settings.waitingForConnection') }}</span>
-            </div>
-          </section>
-
-          <section
-            v-else-if="!isConfigLoaded"
-            id="settings-models"
-            class="py-8"
-          >
-            <div class="flex items-start gap-3">
-              <span
-                class="mt-0.5 h-4 w-4 shrink-0"
-                :class="hasConfigLoadFailed ? 'i-lucide-alert-circle text-[var(--status-danger-fg)]' : 'i-lucide-loader-2 animate-spin text-[var(--accent-soft-fg)]'"
-              />
-              <div class="min-w-0 flex-1">
-                <h3 class="text-sm text-[var(--fg-primary)] font-semibold">
-                  {{ t('settings.loadingSettings') }}
-                </h3>
-                <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                  {{ hasConfigLoadFailed ? t('settings.loadingSettingsFailedDescription') : t('settings.loadingSettingsDescription') }}
-                </p>
-              </div>
-              <Button
-                v-if="hasConfigLoadFailed"
-                size="sm"
-                variant="outline"
-                :disabled="isConfigLoading"
-                @click="loadAccountSettings"
-              >
-                {{ t('settings.retryLoadingSettings') }}
-              </Button>
-            </div>
-          </section>
-
-          <!-- Server-Synced Account Settings -->
-          <template v-else>
-            <!-- AI & Model Providers -->
-            <section id="settings-models" class="scroll-mt-6 py-8 space-y-8">
-              <div>
-                <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
-                  {{ t('nav.settingsNav.models') }}
-                </h2>
-                <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                  {{ t('settings.apiSettings') }}
-                </p>
-              </div>
-
-              <!-- Embedding Provider -->
-              <div class="space-y-4">
-                <div class="flex items-center gap-2">
-                  <span class="i-lucide-cpu h-4 w-4 text-[var(--fg-tertiary)]" />
-                  <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
+          <div class="grid gap-6">
+            <!-- Embedding API -->
+            <div class="md:border md:rounded-xl md:bg-card md:p-6 md:shadow-sm md:transition-all md:hover:shadow-md">
+              <div class="mb-6 flex items-center gap-3 border-b pb-4">
+                <div class="h-10 w-10 flex items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span class="i-lucide-cpu h-6 w-6" />
+                </div>
+                <div>
+                  <h3 class="font-medium leading-none">
                     {{ t('settings.embedding') }}
                   </h3>
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    Vector embedding model for semantic search
+                  </p>
                 </div>
-
-                <div class="grid gap-3.5 sm:grid-cols-2">
-                  <FormField :label="t('settings.model')">
-                    <Input v-model="accountSettings.embedding.model" class="font-mono" />
-                  </FormField>
-                  <FormField :label="t('settings.dimension')">
-                    <Select v-model="embeddingDimensionValue">
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem v-for="dim in embeddingDimensions" :key="dim" :value="String(dim)">
-                          {{ dim }}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                  <FormField :label="t('settings.batchSize')">
-                    <Input v-model.number="accountSettings.embedding.batchSize" type="number" step="1" />
-                  </FormField>
-                  <FormField :label="t('settings.apiBaseUrl')">
-                    <Input v-model="accountSettings.embedding.apiBase" type="text" class="font-mono" />
-                  </FormField>
-                </div>
-
-                <FormField :label="t('settings.apiKey')">
-                  <Input v-model="accountSettings.embedding.apiKey" type="password" class="font-mono" />
-                </FormField>
               </div>
 
-              <!-- LLM Provider -->
-              <div class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
-                <div class="flex items-center gap-2">
-                  <span class="i-lucide-message-square-code h-4 w-4 text-[var(--fg-tertiary)]" />
-                  <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
+              <div class="grid gap-6">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.model') }}</label>
+                    <input
+                      v-model="accountSettings.embedding.model"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.dimension') }}</label>
+                    <select
+                      v-model="accountSettings.embedding.dimension"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                      <option v-for="dimension in embeddingDimensions" :key="dimension" :value="dimension">
+                        {{ dimension }}
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.batchSize') }}</label>
+                    <input
+                      v-model="accountSettings.embedding.batchSize"
+                      type="number"
+                      step="1"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.apiBaseUrl') }}</label>
+                    <input
+                      v-model="accountSettings.embedding.apiBase"
+                      type="text"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <label class="text-sm font-medium">{{ t('settings.apiKey') }}</label>
+                  <input
+                    v-model="accountSettings.embedding.apiKey"
+                    type="password"
+                    class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                  >
+                </div>
+              </div>
+            </div>
+
+            <!-- LLM API -->
+            <div class="md:border md:rounded-xl md:bg-card md:p-6 md:shadow-sm md:transition-all md:hover:shadow-md">
+              <div class="mb-6 flex items-center gap-3 border-b pb-4">
+                <div class="h-10 w-10 flex items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span class="i-lucide-message-square-code h-6 w-6" />
+                </div>
+                <div>
+                  <h3 class="font-medium leading-none">
                     {{ t('settings.llm') }}
                   </h3>
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    Large Language Model for chat and reasoning
+                  </p>
                 </div>
-
-                <div class="grid gap-3.5 sm:grid-cols-2">
-                  <FormField :label="t('settings.llmModel')">
-                    <Input v-model="accountSettings.llm.model" placeholder="gpt-4o-mini" class="font-mono" />
-                  </FormField>
-                  <FormField :label="t('settings.apiBaseUrl')">
-                    <Input v-model="accountSettings.llm.apiBase" placeholder="https://api.openai.com/v1" class="font-mono" />
-                  </FormField>
-                  <FormField :label="t('settings.temperature')">
-                    <Input v-model.number="accountSettings.llm.temperature" type="number" step="0.1" min="0" max="2" />
-                  </FormField>
-                  <FormField :label="t('settings.maxTokens')">
-                    <Input v-model.number="accountSettings.llm.maxTokens" type="number" step="100" min="100" max="32000" />
-                  </FormField>
-                </div>
-
-                <FormField :label="t('settings.apiKey')">
-                  <Input v-model="accountSettings.llm.apiKey" type="password" class="font-mono" />
-                </FormField>
               </div>
 
-              <!-- Vision LLM Provider -->
-              <div class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="i-lucide-eye h-4 w-4 text-[var(--fg-tertiary)]" />
-                    <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
-                      {{ t('settings.visionLLM') }}
-                    </h3>
+              <div class="grid gap-6">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.llmModel') }}</label>
+                    <input
+                      v-model="accountSettings.llm.model"
+                      type="text"
+                      placeholder="gpt-4o-mini"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
                   </div>
-                  <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.apiBaseUrl') }}</label>
+                    <input
+                      v-model="accountSettings.llm.apiBase"
+                      type="text"
+                      placeholder="https://api.openai.com/v1"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.temperature') }}</label>
+                    <input
+                      v-model.number="accountSettings.llm.temperature"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="2"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.maxTokens') }}</label>
+                    <input
+                      v-model.number="accountSettings.llm.maxTokens"
+                      type="number"
+                      step="100"
+                      min="100"
+                      max="32000"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <label class="text-sm font-medium">{{ t('settings.apiKey') }}</label>
+                  <input
+                    v-model="accountSettings.llm.apiKey"
+                    type="password"
+                    class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                  >
+                </div>
+              </div>
+            </div>
+
+            <!-- Vision LLM Settings -->
+            <div class="md:border md:rounded-xl md:bg-card md:p-6 md:shadow-sm md:transition-all md:hover:shadow-md">
+              <div class="mb-6 flex items-center gap-3 border-b pb-4">
+                <div class="h-10 w-10 flex items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span class="i-lucide-eye h-6 w-6" />
+                </div>
+                <div>
+                  <h3 class="font-medium leading-none">
+                    {{ t('settings.visionLLM') }}
+                  </h3>
+                  <p class="mt-1 text-xs text-muted-foreground">
                     {{ t('settings.visionLLMDescription') }}
                   </p>
                 </div>
-
-                <div class="grid gap-3.5 sm:grid-cols-2">
-                  <FormField :label="t('settings.model')">
-                    <Input v-model="accountSettings.visionLLM.model" placeholder="qwen-vl-max" class="font-mono" />
-                  </FormField>
-                  <FormField :label="t('settings.apiBaseUrl')">
-                    <Input v-model="accountSettings.visionLLM.apiBase" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" class="font-mono" />
-                  </FormField>
-                  <FormField :label="t('settings.temperature')">
-                    <Input v-model.number="accountSettings.visionLLM.temperature" type="number" step="0.1" min="0" max="2" />
-                  </FormField>
-                  <FormField :label="t('settings.maxTokens')">
-                    <Input v-model.number="accountSettings.visionLLM.maxTokens" type="number" step="100" min="100" max="4000" />
-                  </FormField>
-                </div>
-
-                <FormField :label="t('settings.apiKey')">
-                  <Input v-model="accountSettings.visionLLM.apiKey" type="password" class="font-mono" />
-                </FormField>
               </div>
 
-              <!-- Firecrawl Link Indexing -->
-              <div class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="i-lucide-link h-4 w-4 text-[var(--fg-tertiary)]" />
-                    <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
-                      {{ t('settings.firecrawl') }}
-                    </h3>
+              <div class="grid gap-6">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.model') }}</label>
+                    <input
+                      v-model="accountSettings.visionLLM.model"
+                      type="text"
+                      placeholder="qwen-vl-max"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
                   </div>
-                  <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.apiBaseUrl') }}</label>
+                    <input
+                      v-model="accountSettings.visionLLM.apiBase"
+                      type="text"
+                      placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.temperature') }}</label>
+                    <input
+                      v-model.number="accountSettings.visionLLM.temperature"
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="2"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                  <div class="space-y-2">
+                    <label class="text-sm font-medium">{{ t('settings.maxTokens') }}</label>
+                    <input
+                      v-model.number="accountSettings.visionLLM.maxTokens"
+                      type="number"
+                      step="100"
+                      min="100"
+                      max="4000"
+                      class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                    >
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <label class="text-sm font-medium">{{ t('settings.apiKey') }}</label>
+                  <input
+                    v-model="accountSettings.visionLLM.apiKey"
+                    type="password"
+                    class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                  >
+                </div>
+              </div>
+            </div>
+
+            <!-- Firecrawl link indexing settings -->
+            <div class="md:border md:rounded-xl md:bg-card md:p-6 md:shadow-sm md:transition-all md:hover:shadow-md">
+              <div class="mb-6 flex items-center gap-3 border-b pb-4">
+                <div class="h-10 w-10 flex items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span class="i-lucide-link h-6 w-6" />
+                </div>
+                <div>
+                  <h3 class="font-medium leading-none">
+                    {{ t('settings.firecrawl') }}
+                  </h3>
+                  <p class="mt-1 text-xs text-muted-foreground">
                     {{ t('settings.firecrawlDescription') }}
                   </p>
                 </div>
+              </div>
 
-                <div class="grid gap-3.5 sm:grid-cols-2">
-                  <FormField :label="t('settings.apiBaseUrl')">
-                    <Input v-model="accountSettings.firecrawl.apiBase" placeholder="https://api.firecrawl.dev" class="font-mono" />
-                  </FormField>
-                  <FormField :label="t('settings.apiKey')">
-                    <Input v-model="accountSettings.firecrawl.apiKey" type="password" placeholder="fc-..." class="font-mono" />
-                  </FormField>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-2">
+                  <label class="text-sm font-medium">{{ t('settings.apiBaseUrl') }}</label>
+                  <input
+                    v-model="accountSettings.firecrawl.apiBase"
+                    type="text"
+                    placeholder="https://api.firecrawl.dev"
+                    class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                  >
+                </div>
+                <div class="space-y-2">
+                  <label class="text-sm font-medium">{{ t('settings.apiKey') }}</label>
+                  <input
+                    v-model="accountSettings.firecrawl.apiKey"
+                    type="password"
+                    placeholder="fc-..."
+                    class="h-10 w-full flex border border-input rounded-md bg-background px-3 py-2 text-sm ring-offset-background disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-ring"
+                  >
                 </div>
               </div>
-            </section>
+            </div>
+          </div>
+        </section>
 
-            <!-- Message Processing Section (Flat Hairline Rows) -->
-            <section id="settings-processing" class="scroll-mt-6 py-8 space-y-4">
-              <div>
-                <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
-                  {{ t('settings.messageProcessing') }}
-                </h2>
-                <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                  {{ t('settings.receiveMessagesDescription') }}
-                </p>
-              </div>
+        <!-- Message processing settings -->
+        <section class="space-y-6">
+          <div class="px-2 md:px-0">
+            <h2 class="text-xl font-semibold tracking-tight">
+              {{ t('settings.messageProcessing') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              Customize how messages and media are handled.
+            </p>
+          </div>
 
-              <div class="divide-y divide-[var(--border-subtle)]">
-                <div class="flex items-center justify-between gap-4 py-3.5 first:pt-1">
-                  <div class="min-w-0 space-y-0.5">
-                    <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                      {{ t('settings.receiveAll') }}
-                    </p>
-                    <p class="text-xs text-[var(--fg-tertiary)]">
+          <div class="md:border md:rounded-xl md:bg-card md:p-6 md:shadow-sm md:transition-all md:hover:shadow-md">
+            <div class="space-y-6">
+              <div class="grid gap-6 md:grid-cols-2">
+                <div class="flex items-center justify-between gap-4 border rounded-lg bg-background/50 p-4">
+                  <div class="space-y-0.5">
+                    <label class="text-sm font-medium">{{ t('settings.receiveAll') }}</label>
+                    <p class="text-xs text-muted-foreground">
                       {{ t('settings.receiveMessagesDescription') }}
                     </p>
                   </div>
@@ -565,14 +665,11 @@ async function updateConfig() {
                     @update:checked="messageProcessing.receiveMessages.receiveAll = $event"
                   />
                 </div>
-
-                <div class="flex items-center justify-between gap-4 py-3.5">
-                  <div class="min-w-0 space-y-0.5">
-                    <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                      {{ t('settings.receiveMessagesDownloadMedia') }}
-                    </p>
-                    <p class="text-xs text-[var(--fg-tertiary)]">
-                      Automatically download media files for incoming messages
+                <div class="flex items-center justify-between gap-4 border rounded-lg bg-background/50 p-4">
+                  <div class="space-y-0.5">
+                    <label class="text-sm font-medium">{{ t('settings.receiveMessagesDownloadMedia') }}</label>
+                    <p class="text-xs text-muted-foreground">
+                      Automatically download media files
                     </p>
                   </div>
                   <Switch
@@ -580,98 +677,194 @@ async function updateConfig() {
                     @update:checked="messageProcessing.receiveMessages.downloadMedia = $event"
                   />
                 </div>
-
-                <div class="flex items-center justify-between gap-4 py-3.5">
-                  <div class="min-w-0 space-y-0.5">
-                    <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                      {{ t('sync.syncMedia') }}
-                    </p>
-                    <p class="text-xs text-[var(--fg-tertiary)]">
-                      {{ t('sync.syncMediaDescription') }}
-                    </p>
-                  </div>
-                  <Switch v-model:checked="messageProcessing.defaults.syncMedia" />
-                </div>
-
-                <div
-                  v-if="messageProcessing.defaults.syncMedia"
-                  class="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                >
-                  <div class="min-w-0">
-                    <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                      {{ t('sync.maxMediaSize') }}
-                    </p>
-                    <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                      {{ t('sync.maxMediaSizeDescription') }}
-                    </p>
-                  </div>
-                  <div class="flex shrink-0 items-center gap-2">
-                    <Input
-                      v-model.number="messageProcessing.defaults.maxMediaSize"
-                      type="number"
-                      min="0"
-                      step="1"
-                      size="sm"
-                      class="w-22 text-right tabular-nums"
-                      placeholder="0"
-                    />
-                    <span class="text-xs text-[var(--fg-tertiary)] font-mono">MB</span>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-4 py-3.5">
-                  <div class="min-w-0 space-y-0.5">
-                    <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                      {{ t('settings.enablePhotoEmbedding') }}
-                    </p>
-                    <p class="text-xs text-[var(--fg-tertiary)]">
-                      {{ t('settings.enablePhotoEmbeddingDescription') }}
-                    </p>
-                  </div>
-                  <Switch v-model:checked="messageProcessing.enablePhotoEmbedding" />
-                </div>
               </div>
 
-              <!-- Message Resolvers as flat list -->
-              <div class="pt-4 space-y-2">
-                <div>
-                  <h3 class="text-[13.5px] text-[var(--fg-primary)] font-semibold">
-                    {{ t('settings.resolversSettings') }}
-                  </h3>
-                  <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
-                    {{ t('settings.resolversDescription') }}
-                  </p>
-                </div>
-
-                <div class="divide-y divide-[var(--border-subtle)]">
-                  <div
-                    v-for="resolver in messageResolvers"
-                    :key="resolver.key"
-                    class="flex items-center justify-between gap-4 py-3"
-                  >
-                    <div class="min-w-0 space-y-0.5">
-                      <p class="text-[13.5px] text-[var(--fg-primary)] font-medium">
-                        {{ t(`settings.resolvers.${resolver.key}`) }}
-                      </p>
-                      <p class="text-xs text-[var(--fg-tertiary)]">
-                        {{ t(`settings.resolvers.${resolver.key}Description`) }}
+              <div class="border-t pt-6">
+                <div class="flex flex-col gap-4">
+                  <div class="flex items-start justify-between gap-4">
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                      <label class="break-words text-sm font-medium">{{ t('sync.syncMedia') }}</label>
+                      <p class="break-all text-xs text-muted-foreground">
+                        {{ t('sync.syncMediaDescription') }}
                       </p>
                     </div>
                     <Switch
-                      :checked="isResolverEnabled(resolver.key)"
-                      @update:checked="(checked: boolean) => toggleMessageResolver(resolver.key, checked)"
+                      v-model:checked="messageProcessing.defaults.syncMedia"
                     />
+                  </div>
+
+                  <div v-if="messageProcessing.defaults.syncMedia" class="ml-4 flex animate-in items-center gap-4 border rounded-lg bg-muted/30 p-4 fade-in slide-in-from-top-2">
+                    <div class="flex-1 space-y-1">
+                      <label class="text-sm font-medium">{{ t('sync.maxMediaSize') }}</label>
+                      <p class="text-xs text-muted-foreground">
+                        {{ t('sync.maxMediaSizeDescription') }}
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <input
+                        v-model.number="messageProcessing.defaults.maxMediaSize"
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="h-9 w-24 border border-input rounded-md bg-background px-3 py-1 text-sm shadow-sm transition-colors disabled:cursor-not-allowed file:border-0 file:bg-transparent file:text-sm placeholder:text-muted-foreground file:font-medium disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        placeholder="0"
+                      >
+                      <span class="text-sm text-muted-foreground">MB</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </section>
 
-            <!-- Authorized Apps (OAuth Grants) -->
-            <div v-if="serverAuth.status === 'signed-in'" id="settings-apps" class="scroll-mt-6 py-8">
-              <AuthorizedAppsCard />
+              <div class="border-t pt-6">
+                <div class="mb-4 space-y-1">
+                  <h3 class="text-sm font-medium">
+                    {{ t('settings.capabilities.title') }}
+                  </h3>
+                  <p class="text-xs text-muted-foreground">
+                    {{ t('settings.capabilities.description') }}
+                  </p>
+                </div>
+                <div class="space-y-4">
+                  <div
+                    v-for="cap in capabilityDefinitions"
+                    :key="cap.key"
+                    class="border rounded-lg bg-background/50 p-4 space-y-3"
+                  >
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex items-center gap-2">
+                          <span class="break-words text-sm font-medium">{{ t(`settings.resolvers.${cap.key}`) }}</span>
+                          <span
+                            class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase"
+                            :class="cap.cost === 'paid-api'
+                              ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                              : cap.cost === 'network'
+                                ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                                : 'bg-muted text-muted-foreground'"
+                          >
+                            {{ t(`settings.capabilities.cost.${cap.cost}`) }}
+                          </span>
+                        </div>
+                        <p class="break-words text-xs text-muted-foreground">
+                          {{ t(`settings.resolvers.${cap.key}Description`) }}
+                        </p>
+                      </div>
+
+                      <div class="inline-flex shrink-0 items-center border rounded-md bg-muted/40 p-0.5">
+                        <button
+                          v-for="mode in capabilityModes"
+                          :key="mode"
+                          type="button"
+                          class="rounded px-2.5 py-1 text-xs font-medium transition-colors"
+                          :class="getCapabilityPolicy(cap.key).mode === mode
+                            ? 'bg-background text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground'"
+                          @click="setCapabilityMode(cap.key, mode)"
+                        >
+                          {{ t(`settings.capabilities.mode.${mode}`) }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      v-if="getCapabilityPolicy(cap.key).mode === 'allowlist' || getCapabilityPolicy(cap.key).mode === 'denylist'"
+                      class="border-t pt-3 space-y-3"
+                    >
+                      <div class="space-y-1.5">
+                        <span class="text-xs text-muted-foreground font-medium">{{ t('settings.capabilities.chatTypes') }}</span>
+                        <div class="flex flex-wrap gap-1.5">
+                          <button
+                            v-for="chatType in chatTypeOptions"
+                            :key="chatType"
+                            type="button"
+                            class="border rounded-full px-2.5 py-0.5 text-xs transition-colors"
+                            :class="getCapabilityPolicy(cap.key).chatTypes.includes(chatType)
+                              ? 'border-primary bg-primary/10 text-primary font-medium'
+                              : 'border-border bg-background text-muted-foreground hover:text-foreground'"
+                            @click="toggleCapabilityChatType(cap.key, chatType)"
+                          >
+                            {{ chatType }}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div v-if="folders.length > 0" class="space-y-1.5">
+                        <span class="text-xs text-muted-foreground font-medium">{{ t('settings.capabilities.folders') }}</span>
+                        <div class="flex flex-wrap gap-1.5">
+                          <button
+                            v-for="folder in folders"
+                            :key="folder.id"
+                            type="button"
+                            class="border rounded-full px-2.5 py-0.5 text-xs transition-colors"
+                            :class="getCapabilityPolicy(cap.key).folderIds.includes(folder.id)
+                              ? 'border-primary bg-primary/10 text-primary font-medium'
+                              : 'border-border bg-background text-muted-foreground hover:text-foreground'"
+                            @click="toggleCapabilityFolder(cap.key, folder.id)"
+                          >
+                            {{ folder.emoticon ? `${folder.emoticon} ` : '' }}{{ folder.title }}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="space-y-2">
+                        <span class="text-xs text-muted-foreground font-medium">{{ t('settings.capabilities.chats') }}</span>
+                        <div v-if="getCapabilityPolicy(cap.key).chatIds.length > 0" class="flex flex-wrap gap-1.5">
+                          <span
+                            v-for="chatId in getCapabilityPolicy(cap.key).chatIds"
+                            :key="chatId"
+                            class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs text-primary"
+                          >
+                            <span>{{ getChatLabel(chatId) }}</span>
+                            <button
+                              type="button"
+                              class="ml-0.5 hover:text-destructive"
+                              @click="removeCapabilityChatId(cap.key, chatId)"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        </div>
+                        <div class="flex gap-2">
+                          <input
+                            v-model="chatSearchQueries[cap.key]"
+                            type="text"
+                            :placeholder="t('settings.capabilities.chatSearchPlaceholder')"
+                            class="h-8 flex-1 border border-input rounded-md bg-background px-2.5 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            @keydown.enter.prevent="addCapabilityChatId(cap.key, chatSearchQueries[cap.key] ?? '')"
+                          >
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="!(chatSearchQueries[cap.key] ?? '').trim()"
+                            @click="addCapabilityChatId(cap.key, chatSearchQueries[cap.key] ?? '')"
+                          >
+                            {{ t('settings.capabilities.addChatId') }}
+                          </Button>
+                        </div>
+                        <div
+                          v-if="(chatSearchQueries[cap.key] ?? '').trim() && getFilteredChats(cap.key).length > 0"
+                          class="flex flex-wrap gap-1.5"
+                        >
+                          <button
+                            v-for="chat in getFilteredChats(cap.key)"
+                            :key="chat.id"
+                            type="button"
+                            class="border rounded-md bg-muted/40 px-2 py-1 text-xs hover:bg-muted"
+                            @click="addCapabilityChatId(cap.key, String(chat.id))"
+                          >
+                            + {{ chat.name }} ({{ chat.id }})
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </template>
-        </div>
+          </div>
+        </section>
+
+        <AuthorizedAppsCard />
       </div>
     </div>
   </div>

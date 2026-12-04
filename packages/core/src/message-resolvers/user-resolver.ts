@@ -82,6 +82,8 @@ export function createUserResolver(ctx: CoreContext, logger: Logger, userModels:
   }
 
   return {
+    phase: 'pre-persist',
+    cost: 'network',
     run: async (opts: MessageResolverOpts) => {
       logger.verbose('Executing user resolver')
 

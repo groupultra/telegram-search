@@ -52,7 +52,7 @@ export function registerGramEventsEventHandlers(
 
     logger.withFields({ message: message.id, fromId: message.fromId, content: message.message, pts, isChannel }).debug('Message received')
 
-    ctx.emitter.emit(CoreEventType.MessageProcess, { messages: [message], syncOptions })
+    ctx.emitter.emit(CoreEventType.MessageProcess, { messages: [message], syncOptions, source: 'realtime' })
 
     if (!pts)
       return

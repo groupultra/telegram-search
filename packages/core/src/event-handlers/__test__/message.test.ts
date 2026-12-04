@@ -38,10 +38,14 @@ describe('message event handlers', () => {
     const registerHandlers = registerMessageEventHandlers(ctx, logger)
     registerHandlers(mockMessageService as any)
 
-    // Set up listener for message:process to capture forceRefetch flag
+    // Set up listener for message:process to capture forceRefetch, source, and resolvers
     let capturedForceRefetch: boolean | undefined
-    ctx.emitter.on(CoreEventType.MessageProcess, ({ forceRefetch }) => {
+    let capturedSource: string | undefined
+    let capturedResolvers: string[] | undefined
+    ctx.emitter.on(CoreEventType.MessageProcess, ({ forceRefetch, source, resolvers }) => {
       capturedForceRefetch = forceRefetch
+      capturedSource = source
+      capturedResolvers = resolvers
     })
 
     // Emit message:reprocess event
@@ -54,9 +58,11 @@ describe('message event handlers', () => {
     // Wait for async handlers to complete
     await new Promise(resolve => setTimeout(resolve, 100))
 
-    // Verify forceRefetch flag is set to true
+    // Verify forceRefetch, source, and resolvers are forwarded
     expect(mockMessageService.fetchSpecificMessages).toHaveBeenCalledWith('789', [123])
     expect(capturedForceRefetch).toBe(true)
+    expect(capturedSource).toBe('reprocess')
+    expect(capturedResolvers).toEqual(['media'])
   })
 
   it('message:reprocess should handle fetch errors gracefully', async () => {

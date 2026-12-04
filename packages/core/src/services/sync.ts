@@ -80,6 +80,7 @@ export function createSyncService(ctx: CoreContext, logger: Logger) {
       ctx.emitter.emit(CoreEventType.MessageProcess, {
         messages,
         isTakeout: false,
+        source: 'catchup',
         batchId,
         syncOptions: {
           skipMedia: true,

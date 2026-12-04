@@ -250,6 +250,26 @@
     "receiveMessagesSettings": "新消息行为",
     "resolversDescription": "控制哪些消息解析器已启用。禁用的解析器将不会处理消息。",
     "resolversSettings": "消息解析器设置",
+    "capabilities": {
+      "title": "消息处理能力与作用域",
+      "description": "按对话、分组或对话类型精细控制每项能力的启用范围（全部 / 白名单 / 黑名单 / 关闭），避免浪费外部 API 资源。",
+      "mode": {
+        "off": "关闭",
+        "all": "全部",
+        "allowlist": "白名单",
+        "denylist": "黑名单"
+      },
+      "cost": {
+        "local": "本地",
+        "network": "网络",
+        "paid-api": "外部 API"
+      },
+      "chatTypes": "对话类型",
+      "folders": "Telegram 分组",
+      "chats": "指定对话",
+      "chatSearchPlaceholder": "搜索对话名或直接输入 Chat ID...",
+      "addChatId": "添加"
+    },
     "resolvers": {
       "media": "媒体解析器",
       "mediaDescription": "解析消息中的图片、视频、文件等媒体内容。",
@@ -257,8 +277,12 @@
       "userDescription": "解析消息中的用户信息，包括发送者、转发来源等。",
       "link": "链接解析器",
       "linkDescription": "解析消息中的链接。配置 Firecrawl API 密钥后会抓取并索引链接页面。",
-      "embedding": "嵌入向量解析器",
-      "embeddingDescription": "将消息内容转换为向量，用于语义搜索。"
+      "embedding": "文本嵌入向量",
+      "embeddingDescription": "将消息内容转换为向量，用于语义搜索。",
+      "photo-embedding": "图片索引与 Embedding",
+      "photo-embeddingDescription": "使用多模态大模型理解图片并向量化，支持图片语义搜索。",
+      "jieba": "中文分词索引",
+      "jiebaDescription": "对消息文本进行本地分词，用于关键词全文检索。"
     },
     "save": "保存",
     "savingSettings": "保存设置中",
