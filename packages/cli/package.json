@@ -1,7 +1,7 @@
 {
   "name": "@tg-search/cli",
   "type": "module",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "exports": {
     ".": "./src/index.ts"
   },
