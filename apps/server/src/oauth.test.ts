@@ -17,6 +17,7 @@ import { accountJoinedChatsTable } from '../../../packages/core/src/schemas/acco
 import { accountsTable } from '../../../packages/core/src/schemas/accounts'
 import { joinedChatsTable } from '../../../packages/core/src/schemas/joined-chats'
 import { CLI_CLIENT_ID, oauthUrls } from './auth/better-auth'
+import { canonicalizeOAuthQuery, hashOAuthQuery } from './auth/chat-grants'
 import { mountOAuth } from './oauth'
 
 const publicUrl = 'http://localhost:3000'
@@ -698,5 +699,134 @@ describe('oAuth authorization, MCP, and remote API', () => {
       telegram_id: '987654321',
       chat_grant_id: grantId,
     })
+  })
+
+  it('completes consent on the first click when prompt includes consent (e.g. prompt=select_account consent or prompt=consent)', async () => {
+    // Regression test: Better Auth strips `prompt=consent` (and `prompt=login`/`max_age`) inside
+    // `/oauth2/consent` before running its internal `authorize()` pass. Previously `hashOAuthQuery`
+    // hashed the raw query verbatim, so `postLogin.shouldRedirect` missed the pending chat grant and
+    // bounced the user back to `/auth/consent` while leaving an orphaned consent row behind.
+    const f = await fixture()
+    await f.registerPublicClient('lobehub-client', 'LobeHub', ['openid', 'profile', 'offline_access', 'chats:read', 'messages:read', 'media:read'])
+    const { jar } = await f.signIn(987654321)
+    await models.accountModels.recordAccount(f.db, 'telegram', '987654321')
+
+    const verifierA = 'a'.repeat(64)
+    const challengeA = createHash('sha256').update(verifierA).digest('base64url')
+    const combinedAuthorize = new URLSearchParams({
+      response_type: 'code',
+      client_id: 'lobehub-client',
+      redirect_uri: 'https://client.example/callback',
+      scope: 'chats:read messages:read media:read offline_access openid profile',
+      state: 'lobehub-combined',
+      prompt: 'select_account consent',
+      code_challenge: challengeA,
+      code_challenge_method: 'S256',
+      resource,
+    })
+
+    const toSelectAccount = await f.request(`/api/auth/oauth2/authorize?${combinedAuthorize}`, { headers: { cookie: jar.header() } })
+    expect(toSelectAccount.status).toBe(302)
+    const signInUrl = new URL(toSelectAccount.headers.get('location')!, publicUrl)
+    expect(signInUrl.pathname).toBe('/auth/sign-in')
+
+    const continued = await f.request('/api/auth/oauth2/continue', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ selected: true, oauth_query: signInUrl.search.slice(1) }),
+    })
+    expect(continued.status).toBe(200)
+    const consentUrl = new URL((await continued.json() as { url: string }).url, publicUrl)
+    expect(consentUrl.pathname).toBe('/auth/consent')
+    expect(consentUrl.searchParams.get('prompt')).toBe('consent')
+
+    const grantResponse = await f.request('/api/auth/oauth2/chat-grant', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ oauth_query: consentUrl.search.slice(1), allChats: false, chatIds: ['-1001'] }),
+    })
+    expect(grantResponse.status).toBe(200)
+    const { grantId } = await grantResponse.json() as { grantId: string }
+
+    const consent = await f.request('/api/auth/oauth2/consent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ accept: true, oauth_query: consentUrl.search.slice(1) }),
+    })
+    expect(consent.status).toBe(200)
+    const callback = new URL((await consent.json() as { url: string }).url, publicUrl)
+    expect(callback.origin + callback.pathname).toBe('https://client.example/callback')
+    expect(callback.searchParams.get('code')).toBeTruthy()
+    expect(await f.db.select().from(authSchema.oauthConsent)).toHaveLength(1)
+    expect(await f.db.select().from(authOauthChatGrantTable)).toHaveLength(1)
+
+    const tokenResponse = await f.request('/api/auth/oauth2/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code: callback.searchParams.get('code')!,
+        redirect_uri: 'https://client.example/callback',
+        client_id: 'lobehub-client',
+        code_verifier: verifierA,
+        resource,
+      }).toString(),
+    })
+    expect(tokenResponse.status).toBe(200)
+    const { access_token: accessToken } = await tokenResponse.json() as { access_token: string }
+    expect(decodeJwt(accessToken)).toMatchObject({ chat_grant_id: grantId })
+    expect((await f.request('/v1/remote/messages.get', {
+      method: 'POST',
+      headers: { 'authorization': `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ source: 'local', chatId: '-1001', messageIds: ['1'] }),
+    })).status).toBe(200)
+    expect((await f.request('/v1/remote/messages.get', {
+      method: 'POST',
+      headers: { 'authorization': `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ source: 'local', chatId: '-1002', messageIds: ['1'] }),
+    })).status).toBe(403)
+
+    // Direct `prompt=consent` (without `select_account`) also completes in a single click.
+    const verifierB = 'b'.repeat(64)
+    const challengeB = createHash('sha256').update(verifierB).digest('base64url')
+    const directConsentAuthorize = new URLSearchParams({
+      response_type: 'code',
+      client_id: 'lobehub-client',
+      redirect_uri: 'https://client.example/callback',
+      scope: 'chats:read messages:read',
+      state: 'direct-consent',
+      prompt: 'consent',
+      code_challenge: challengeB,
+      code_challenge_method: 'S256',
+      resource,
+    })
+    const directRedirect = await f.request(`/api/auth/oauth2/authorize?${directConsentAuthorize}`, { headers: { cookie: jar.header() } })
+    expect(directRedirect.status).toBe(302)
+    const directConsentUrl = new URL(directRedirect.headers.get('location')!, publicUrl)
+    expect(directConsentUrl.pathname).toBe('/auth/consent')
+
+    expect((await f.request('/api/auth/oauth2/chat-grant', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ oauth_query: directConsentUrl.search.slice(1), allChats: true }),
+    })).status).toBe(200)
+    const directConsent = await f.request('/api/auth/oauth2/consent', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cookie': jar.header(), 'origin': publicUrl },
+      body: JSON.stringify({ accept: true, oauth_query: directConsentUrl.search.slice(1) }),
+    })
+    expect(directConsent.status).toBe(200)
+    const directCallback = new URL((await directConsent.json() as { url: string }).url, publicUrl)
+    expect(directCallback.origin + directCallback.pathname).toBe('https://client.example/callback')
+  })
+
+  it('canonicalizes OAuth queries independently of transient prompt, max_age, signing params, and key order', async () => {
+    const withPromptAndSigning = 'state=abc&client_id=c1&prompt=select_account+consent&max_age=60&scope=chats%3Aread+openid&ba_iat=123&ba_pl=sess1&ba_param=prompt&ba_param=state&exp=999&sig=deadbeef&resource=https%3A%2F%2Ftgs.example%2Fmcp'
+    const strippedReordered = 'resource=https%3A%2F%2Ftgs.example%2Fmcp&scope=chats%3Aread+openid&client_id=c1&state=abc'
+    const differentState = 'resource=https%3A%2F%2Ftgs.example%2Fmcp&scope=chats%3Aread+openid&client_id=c1&state=xyz'
+
+    expect(canonicalizeOAuthQuery(withPromptAndSigning)).toBe(canonicalizeOAuthQuery(strippedReordered))
+    expect(await hashOAuthQuery(withPromptAndSigning)).toBe(await hashOAuthQuery(strippedReordered))
+    expect(await hashOAuthQuery(withPromptAndSigning)).not.toBe(await hashOAuthQuery(differentState))
   })
 })

@@ -69,8 +69,46 @@ export function hasChatScopedAccess(scopes: Iterable<string>): boolean {
 const scryptAsync = promisify(scrypt)
 const PENDING_QUERY_SALT = 'tgs:oauth-pending-query:v1'
 
-export async function hashOAuthQuery(canonicalQuery: string): Promise<string> {
-  const derived = await scryptAsync(canonicalQuery, PENDING_QUERY_SALT, 32) as Buffer
+/**
+ * Interaction prompts, age checks, and Better Auth signed-query metadata that change
+ * between `/oauth2/chat-grant`, `/oauth2/consent`, and Better Auth's internal
+ * post-consent `authorize()` pass (for example `removePromptFromQuery(query, 'consent')`).
+ */
+const TRANSIENT_OAUTH_QUERY_PARAMS = new Set([
+  'prompt',
+  'max_age',
+  'sig',
+  'exp',
+  'ba_iat',
+  'ba_pl',
+  'ba_param',
+])
+
+/**
+ * Produces a deterministic representation of an OAuth authorization query containing
+ * only the request's invariant parameters, so pending chat-grant lookups stay matched
+ * after Better Auth strips satisfied `prompt`/`max_age` values or re-signs the query.
+ */
+export function canonicalizeOAuthQuery(rawQuery: string): string {
+  const params = new URLSearchParams(rawQuery)
+  const entries = [...params.entries()]
+    .filter(([key]) => !TRANSIENT_OAUTH_QUERY_PARAMS.has(key))
+    .sort(([keyA, valueA], [keyB, valueB]) => {
+      if (keyA !== keyB)
+        return keyA < keyB ? -1 : 1
+      if (valueA !== valueB)
+        return valueA < valueB ? -1 : 1
+      return 0
+    })
+
+  const canonical = new URLSearchParams()
+  for (const [key, value] of entries)
+    canonical.append(key, value)
+  return canonical.toString()
+}
+
+export async function hashOAuthQuery(rawQuery: string): Promise<string> {
+  const derived = await scryptAsync(canonicalizeOAuthQuery(rawQuery), PENDING_QUERY_SALT, 32) as Buffer
   return derived.toString('hex')
 }
 
