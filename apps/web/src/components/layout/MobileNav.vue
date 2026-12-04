@@ -1,42 +1,54 @@
 <script setup lang="ts">
+import { useSyncTaskStore } from '@tg-search/client'
+import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 const { t } = useI18n()
-const router = useRouter()
 const route = useRoute()
+const router = useRouter()
+const { currentTask, currentTaskProgress } = storeToRefs(useSyncTaskStore())
+const isTaskInProgress = computed(() =>
+  !!currentTask.value && currentTaskProgress.value >= 0 && currentTaskProgress.value < 100,
+)
 
 const navItems = computed(() => [
   {
+    key: '/',
+    label: t('nav.search'),
+    icon: 'i-lucide-search',
+    active: route.path === '/' || route.path === '/ai-chat',
+    to: '/',
+    pulse: false,
+  },
+  {
     key: '/chats',
-    icon: 'i-lucide-messages-square',
     label: t('nav.chats'),
+    icon: 'i-lucide-message-square',
     active: route.path === '/chats' || route.path.startsWith('/chat/'),
+    to: '/chats',
+    pulse: false,
   },
   {
     key: '/sync',
-    icon: 'i-lucide-refresh-cw',
     label: t('sync.sync'),
-    active: route.path.startsWith('/sync'),
-  },
-  {
-    key: '/ai-chat',
-    icon: 'i-lucide-sparkles',
-    label: t('aiChat.aiChat'),
-    active: route.path.startsWith('/ai-chat'),
+    icon: 'i-lucide-refresh-cw',
+    active: route.path === '/sync',
+    to: '/sync',
+    pulse: isTaskInProgress.value,
   },
   {
     key: '/settings',
-    icon: 'i-lucide-settings',
     label: t('settings.settings'),
-    active: route.path.startsWith('/settings'),
+    icon: 'i-lucide-sliders-horizontal',
+    active: route.path === '/settings',
+    to: '/settings',
+    pulse: false,
   },
 ])
 
-const isChatPage = computed(() => route.path.startsWith('/chat/'))
-
-function handleSelect(path: string) {
+function navigate(path: string) {
   if (route.path !== path) {
     void router.push(path)
   }
@@ -45,30 +57,27 @@ function handleSelect(path: string) {
 
 <template>
   <nav
-    v-if="!isChatPage"
-    aria-label="Mobile navigation"
-    class="fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/94 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+    class="z-30 flex shrink-0 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--surface-panel)]/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+    aria-label="Mobile Navigation"
   >
-    <div class="grid grid-cols-4 h-14">
-      <button
-        v-for="item in navItems"
-        :key="item.key"
-        type="button"
-        :aria-current="item.active ? 'page' : undefined"
-        class="relative flex flex-col cursor-pointer items-center justify-center gap-1 transition-colors duration-150"
-        :class="item.active ? 'text-[var(--fg-primary)]' : 'text-[var(--fg-tertiary)] active:text-[var(--fg-secondary)]'"
-        @click="handleSelect(item.key)"
-      >
+    <button
+      v-for="item in navItems"
+      :key="item.key"
+      type="button"
+      class="relative flex flex-1 flex-col cursor-pointer items-center justify-center gap-1 py-2.5 transition-colors"
+      :class="item.active ? 'text-[var(--fg-primary)]' : 'text-[var(--fg-tertiary)]'"
+      @click="navigate(item.to)"
+    >
+      <span class="relative inline-flex">
+        <span :class="item.icon" class="h-4.5 w-4.5" />
         <span
-          v-if="item.active"
-          aria-hidden="true"
-          class="absolute top-0 h-[2px] w-8 rounded-b-full bg-[var(--accent-solid)]"
+          v-if="item.pulse"
+          class="absolute h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--status-success)] -right-1 -top-0.5"
         />
-        <span :class="item.icon" class="h-[19px] w-[19px]" />
-        <span class="max-w-full truncate px-1 text-[10.5px] font-medium leading-none">
-          {{ item.label }}
-        </span>
-      </button>
-    </div>
+      </span>
+      <span class="text-[10px] font-medium leading-none">
+        {{ item.label }}
+      </span>
+    </button>
   </nav>
 </template>

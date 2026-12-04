@@ -40,7 +40,7 @@ const routes = setupLayouts([
   ...generatedRoutes.filter(_ => true),
   {
     path: '/search/:pathMatch(.*)*',
-    redirect: '/chats',
+    redirect: '/',
   },
 ])
 const router = createRouter({

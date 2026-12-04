@@ -13,14 +13,17 @@ const props = withDefaults(defineProps<{
   photos: CoreRetrievalPhoto[]
   hasMore?: boolean
   isLoadingMore?: boolean
+  inlineSelect?: boolean
 }>(), {
   hasMore: false,
   isLoadingMore: false,
+  inlineSelect: false,
 })
 
 const emit = defineEmits<{
   loadMore: []
   navigate: []
+  select: [photo: CoreRetrievalPhoto]
 }>()
 
 const { t } = useI18n()
@@ -67,6 +70,11 @@ watch(() => props.photos, async (newPhotos) => {
 
 function navigateToPhoto(photo: CoreRetrievalPhoto) {
   if (!photo.chatId || !photo.platformMessageId) {
+    return
+  }
+
+  if (props.inlineSelect) {
+    emit('select', photo)
     return
   }
 

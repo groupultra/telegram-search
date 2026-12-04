@@ -6,7 +6,6 @@ import NProgress from 'nprogress'
 
 import { useAccountStore, useBridge, useChatStore, useSyncTaskStore } from '@tg-search/client'
 import { CoreEventType } from '@tg-search/core'
-import { useMediaQuery } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import {
   DateRangePickerCalendar,
@@ -25,13 +24,13 @@ import {
   DateRangePickerRoot,
   DateRangePickerTrigger,
 } from 'reka-ui'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { VList } from 'virtua/vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 
-import ChatSelector from '../components/ChatSelector.vue'
-import MobileSyncStatsDrawer from '../components/MobileSyncStatsDrawer.vue'
-import SyncStatsCard from '../components/SyncStatsCard.vue'
+import EntityAvatar from '../components/avatar/EntityAvatar.vue'
+import MinimalNav from '../components/layout/MinimalNav.vue'
 
 import { Button } from '../components/ui/Button'
 import {
@@ -42,10 +41,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/Dialog'
+import { Empty } from '../components/ui/Empty'
 import { FormField } from '../components/ui/FormField'
 import { Input } from '../components/ui/Input'
+import { Progress } from '../components/ui/Progress'
 import { Switch } from '../components/ui/Switch'
-import { Tag } from '../components/ui/Tag'
+import { useArchiveStatusStore } from '../stores/archive-status'
 import {
   areAllVisibleChatsSelected,
   toggleVisibleChatSelection,
@@ -59,16 +60,35 @@ import {
 
 const { t } = useI18n()
 
-const selectedChats = ref<number[]>([])
-const visibleChatIds = ref<number[]>([])
+const bridge = useBridge()
 const accountStore = useAccountStore()
+const chatsStore = useChatStore()
+const syncTaskStore = useSyncTaskStore()
+const archiveStatus = useArchiveStatusStore()
+
 const { accountSettings } = storeToRefs(accountStore)
+const { chats, folders } = storeToRefs(chatsStore)
+const {
+  currentTask,
+  currentTaskProgress,
+  increase,
+  chatStatsByChatId,
+  takeoutConfirmNeeded,
+} = storeToRefs(syncTaskStore)
+const {
+  effectiveTotalMessages,
+  indexedChatCount,
+  indexedCountByChatId,
+} = storeToRefs(archiveStatus)
+
+const selectedChats = ref<number[]>([])
+const searchQuery = ref('')
+const selectedFolder = ref<string>('all')
 
 function buildDefaultSyncOptions(): SyncOptions {
   const defaults = accountSettings.value.messageProcessing?.defaults
-  const syncMedia = defaults?.syncMedia ?? true
   return {
-    syncMedia,
+    syncMedia: defaults?.syncMedia ?? true,
     maxMediaSize: defaults?.maxMediaSize ?? 0,
     skipEmbedding: defaults?.skipEmbedding,
     skipJieba: defaults?.skipJieba,
@@ -76,7 +96,6 @@ function buildDefaultSyncOptions(): SyncOptions {
 }
 
 const syncOptions = ref<SyncOptions>(buildDefaultSyncOptions())
-
 const syncMedia = ref(syncOptions.value.syncMedia ?? true)
 const maxMediaSize = ref(syncOptions.value.maxMediaSize ?? 0)
 const minMessageId = ref(syncOptions.value.minMessageId ?? undefined)
@@ -93,30 +112,10 @@ function applySyncOptionsToLocalState(options: SyncOptions) {
   timeRange.value = toDateRange(options.startTime, options.endTime)
 }
 
-const bridge = useBridge()
-
-const chatsStore = useChatStore()
-const { chats, folders } = storeToRefs(chatsStore)
-
-const syncTaskStore = useSyncTaskStore()
-const {
-  currentTask,
-  currentTaskProgress,
-  increase,
-  chatStats,
-  chatStatsByChatId,
-  chatStatsFocusedChatId,
-  chatStatsLoading,
-  takeoutConfirmNeeded,
-} = storeToRefs(syncTaskStore)
-
-const activeChatId = ref<number | null>(null)
 const runChatIds = ref<number[]>([])
 const runCompletedMessages = ref(0)
 const runIsIncremental = ref(true)
-
 const isSyncOptionsDialogOpen = ref(false)
-const isDesktop = useMediaQuery('(min-width: 768px)')
 
 watch(
   () => [syncOptions.value.startTime, syncOptions.value.endTime] as const,
@@ -149,9 +148,8 @@ watch(isSyncOptionsDialogOpen, (open) => {
 watch(
   () => accountSettings.value.messageProcessing?.defaults,
   (nextOptions) => {
-    if (isSyncOptionsDialogOpen.value) {
+    if (isSyncOptionsDialogOpen.value)
       return
-    }
     syncOptions.value = {
       ...syncOptions.value,
       syncMedia: nextOptions?.syncMedia ?? true,
@@ -163,15 +161,21 @@ watch(
   },
 )
 
-const currentSyncingChatId = computed(() => {
-  const rawChatId = currentTask.value?.metadata?.chatIds?.[0]
-  const parsed = Number(rawChatId)
-  return Number.isFinite(parsed) ? parsed : null
-})
-
 if (increase.value === undefined || increase.value === null) {
   increase.value = true
 }
+
+const isTaskInProgress = computed(() =>
+  !!currentTask.value && currentTaskProgress.value >= 0 && currentTaskProgress.value < 100,
+)
+
+const isTaskCancelled = computed(() =>
+  currentTask.value?.lastError === 'Task aborted',
+)
+
+const shouldShowTaskStatus = computed(() =>
+  !!currentTask.value && (isTaskInProgress.value || (!!currentTask.value.lastError && !isTaskCancelled.value)),
+)
 
 watch(currentTask, (task, previousTask) => {
   if (previousTask && task && previousTask.taskId !== task.taskId && !previousTask.lastError) {
@@ -179,277 +183,245 @@ watch(currentTask, (task, previousTask) => {
     const fallbackTotal = chats.value.find(chat => chat.id === completedChatId)?.messageCount ?? 0
     runCompletedMessages.value += previousTask.metadata.totalMessages ?? fallbackTotal
   }
+})
 
-  if (task && task.metadata?.chatIds?.length === 1) {
-    const syncingChatId = Number(task.metadata.chatIds[0])
-    if (activeChatId.value !== syncingChatId) {
-      activeChatId.value = syncingChatId
-    }
+// Folder tabs & filtered chats
+const filterOptions = computed(() => {
+  const options = [{ value: 'all', label: t('home.modeAll') }]
+  for (const folder of folders.value) {
+    options.push({
+      value: `folder:${folder.id}`,
+      label: folder.emoticon ? `${folder.emoticon} ${folder.title}` : folder.title,
+    })
   }
+  return options
 })
 
-const isTaskInProgress = computed(() => {
-  return !!currentTask.value && currentTaskProgress.value >= 0 && currentTaskProgress.value < 100
+const filteredChats = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  const activeFolderId = selectedFolder.value.startsWith('folder:')
+    ? Number(selectedFolder.value.slice('folder:'.length))
+    : null
+
+  return chats.value.filter((chat) => {
+    if (activeFolderId != null && !chat.folderIds?.includes(activeFolderId)) {
+      return false
+    }
+
+    if (!q)
+      return true
+    return chat.name.toLowerCase().includes(q) || String(chat.id).includes(q)
+  })
 })
 
-watch(
-  selectedChats,
-  (chatIds) => {
-    if (isTaskInProgress.value) {
-      return
-    }
+const visibleChatIds = computed(() => filteredChats.value.map(c => c.id))
+const selectedSet = computed(() => new Set(selectedChats.value))
 
-    if (chatIds.length === 0) {
-      activeChatId.value = null
-      return
-    }
-
-    if (activeChatId.value != null && chatIds.includes(activeChatId.value)) {
-      return
-    }
-
-    activeChatId.value = chatIds[chatIds.length - 1] ?? null
-  },
-  { immediate: true },
+const isAllSelected = computed(() =>
+  areAllVisibleChatsSelected(selectedChats.value, visibleChatIds.value),
 )
-
-const visualizationChatId = computed(() => {
-  if (isTaskInProgress.value && currentSyncingChatId.value) {
-    return currentSyncingChatId.value
-  }
-  return activeChatId.value
-})
-
-const visualizationChat = computed(() => {
-  if (!visualizationChatId.value)
-    return undefined
-  return chats.value.find(chat => chat.id === visualizationChatId.value)
-})
-
-const focusedChatStats = computed(() => {
-  const chatId = visualizationChatId.value
-  return chatId ? chatStatsByChatId.value[String(chatId)] : undefined
-})
-
-const isTaskCancelled = computed(() => {
-  return currentTask.value?.lastError === 'Task aborted'
-})
-
-const shouldShowTaskStatus = computed(() => {
-  return !!currentTask.value && (isTaskInProgress.value || (!!currentTask.value.lastError && !isTaskCancelled.value))
-})
-
-const isButtonDisabled = computed(() => {
-  return selectedChats.value.length === 0 || isTaskInProgress.value
-})
-
-const syncScopeChatIds = computed(() => {
-  if (shouldShowTaskStatus.value && runChatIds.value.length > 0) {
-    return runChatIds.value
-  }
-  return selectedChats.value
-})
-
-const selectedTotalMessages = computed(() => {
-  if (syncScopeChatIds.value.length === 0) {
-    return 0
-  }
-
-  const chatMap = new Map(chats.value.map(chat => [chat.id, chat]))
-  return syncScopeChatIds.value.reduce((sum, chatId) => {
-    const chat = chatMap.get(chatId)
-    const fromStats = chatStatsByChatId.value[String(chatId)]?.totalMessages ?? 0
-    if (fromStats > 0) {
-      return sum + fromStats
-    }
-    return sum + (chat?.messageCount ?? 0)
-  }, 0)
-})
-
-const currentTaskScopeTotalMessages = computed(() => {
-  const task = currentTask.value
-  if (!task) {
-    return 0
-  }
-
-  if (typeof task.metadata.totalMessages === 'number' && task.metadata.totalMessages > 0) {
-    return task.metadata.totalMessages
-  }
-
-  const chatId = Number(task.metadata.chatIds[0])
-  const fromStats = chatStatsByChatId.value[String(chatId)]?.totalMessages ?? 0
-  if (fromStats > 0) {
-    return fromStats
-  }
-
-  const chat = chats.value.find(c => c.id === chatId)
-  return chat?.messageCount ?? 0
-})
-
-const aggregateProcessedMessages = computed(() => {
-  const total = selectedTotalMessages.value
-  if (total <= 0) {
-    return 0
-  }
-
-  const currentProcessed = Math.round((Math.max(0, Math.min(100, currentTaskProgress.value)) / 100) * currentTaskScopeTotalMessages.value)
-  return Math.min(total, runCompletedMessages.value + currentProcessed)
-})
-
-const isSelectAllDisabled = computed(() => {
-  return isTaskInProgress.value || visibleChatIds.value.length === 0
-})
-
-const isAllSelected = computed(() => {
-  return areAllVisibleChatsSelected(selectedChats.value, visibleChatIds.value)
-})
 
 const SELECT_ALL_WARNING_THRESHOLD = 50
 const isSelectAllDialogOpen = ref(false)
-const selectAllCount = ref<number>(0)
-const isSelectAllWarning = ref<boolean>(false)
+const selectAllCount = ref(0)
+const isSelectAllWarning = ref(false)
 
 function handleSelectAll() {
   const allSelected = isAllSelected.value
-  const nextSelectedChats = toggleVisibleChatSelection(selectedChats.value, visibleChatIds.value)
+  const next = toggleVisibleChatSelection(selectedChats.value, visibleChatIds.value)
+  selectedChats.value = next
 
-  selectedChats.value = nextSelectedChats
-
-  if (!allSelected) {
-    const count = nextSelectedChats.length
-    selectAllCount.value = count
-    isSelectAllWarning.value = count >= SELECT_ALL_WARNING_THRESHOLD
+  if (!allSelected && next.length >= SELECT_ALL_WARNING_THRESHOLD) {
+    selectAllCount.value = next.length
+    isSelectAllWarning.value = true
     isSelectAllDialogOpen.value = true
   }
 }
 
-const selectedSyncedMessages = computed(() => {
-  if (syncScopeChatIds.value.length === 0) {
-    return 0
+function toggleChatSelection(chatId: number) {
+  if (selectedSet.value.has(chatId)) {
+    selectedChats.value = selectedChats.value.filter(id => id !== chatId)
+  }
+  else {
+    selectedChats.value = [...selectedChats.value, chatId]
+  }
+}
+
+function chatTypeLabel(type?: string) {
+  if (!type)
+    return ''
+  const map: Record<string, string> = {
+    user: 'Private',
+    group: 'Group',
+    supergroup: 'Supergroup',
+    channel: 'Channel',
+    bot: 'Bot',
+  }
+  return map[type] ?? type
+}
+
+interface RowCoverage {
+  synced: number
+  total: number
+  percent: number | null
+}
+
+function getRowCoverage(chatId: number, fallbackTotal?: number): RowCoverage {
+  const key = String(chatId)
+  const live = chatStatsByChatId.value[key]
+  if (live && live.totalMessages > 0) {
+    const synced = Math.min(live.syncedMessages, live.totalMessages)
+    return {
+      synced,
+      total: live.totalMessages,
+      percent: Math.round((synced / live.totalMessages) * 100),
+    }
   }
 
+  const indexed = indexedCountByChatId.value[key] ?? 0
+  const total = fallbackTotal ?? 0
+  if (indexed > 0 && total > 0) {
+    const clamped = Math.min(indexed, total)
+    return {
+      synced: clamped,
+      total,
+      percent: Math.round((clamped / total) * 100),
+    }
+  }
+
+  return {
+    synced: indexed,
+    total,
+    percent: null,
+  }
+}
+
+// Inline progress ledger calculations
+const syncScopeChatIds = computed(() =>
+  shouldShowTaskStatus.value && runChatIds.value.length > 0
+    ? runChatIds.value
+    : selectedChats.value,
+)
+
+const selectedTotalMessages = computed(() => {
+  if (syncScopeChatIds.value.length === 0)
+    return 0
+  const chatMap = new Map(chats.value.map(c => [c.id, c]))
   return syncScopeChatIds.value.reduce((sum, chatId) => {
-    return sum + (chatStatsByChatId.value[String(chatId)]?.syncedMessages ?? 0)
+    const fromStats = chatStatsByChatId.value[String(chatId)]?.totalMessages ?? 0
+    if (fromStats > 0)
+      return sum + fromStats
+    return sum + (chatMap.get(chatId)?.messageCount ?? 0)
   }, 0)
 })
 
-const shouldShowSelectionSummary = computed(() => {
-  return !shouldShowTaskStatus.value && selectedChats.value.length > 1
+const selectedSyncedMessages = computed(() =>
+  syncScopeChatIds.value.reduce((sum, chatId) => {
+    const key = String(chatId)
+    const live = chatStatsByChatId.value[key]?.syncedMessages
+    if (live != null)
+      return sum + live
+    return sum + (indexedCountByChatId.value[key] ?? 0)
+  }, 0),
+)
+
+const currentTaskScopeTotalMessages = computed(() => {
+  const task = currentTask.value
+  if (!task)
+    return 0
+  if (typeof task.metadata.totalMessages === 'number' && task.metadata.totalMessages > 0)
+    return task.metadata.totalMessages
+  const chatId = Number(task.metadata.chatIds[0])
+  return chatStatsByChatId.value[String(chatId)]?.totalMessages
+    ?? chats.value.find(c => c.id === chatId)?.messageCount
+    ?? 0
 })
 
-const summarySelectedCount = computed(() => {
-  if (shouldShowTaskStatus.value && runChatIds.value.length > 0) {
-    return runChatIds.value.length
-  }
-  return selectedChats.value.length
-})
-
-const summarySelectionTitle = computed(() => {
-  return t('sync.selectedChats', { count: summarySelectedCount.value })
+const aggregateProcessedMessages = computed(() => {
+  const total = selectedTotalMessages.value
+  if (total <= 0)
+    return 0
+  const currentProcessed = Math.round((Math.max(0, Math.min(100, currentTaskProgress.value)) / 100) * currentTaskScopeTotalMessages.value)
+  return Math.min(total, runCompletedMessages.value + currentProcessed)
 })
 
 const liveSyncedCount = computed(() => {
-  if (!shouldShowTaskStatus.value) {
+  if (!shouldShowTaskStatus.value)
     return selectedSyncedMessages.value
-  }
-  if (!runIsIncremental.value) {
+  if (!runIsIncremental.value)
     return aggregateProcessedMessages.value
-  }
   return Math.max(selectedSyncedMessages.value, aggregateProcessedMessages.value)
-})
-
-const summaryProgress = computed(() => {
-  const total = selectedTotalMessages.value
-  if (total <= 0) {
-    return shouldShowTaskStatus.value
-      ? Math.max(0, Math.min(100, Math.round(currentTaskProgress.value || 0)))
-      : 0
-  }
-  return Math.max(0, Math.min(100, Math.round((Math.min(total, liveSyncedCount.value) / total) * 100)))
-})
-
-const summaryHasError = computed(() => {
-  return shouldShowTaskStatus.value && !!currentTask.value?.lastError
 })
 
 const summaryTotalCount = computed(() => Math.max(0, selectedTotalMessages.value))
 const summarySyncedCount = computed(() => Math.max(0, Math.min(summaryTotalCount.value, liveSyncedCount.value)))
 const summaryUnsyncedCount = computed(() => Math.max(0, summaryTotalCount.value - summarySyncedCount.value))
 
-const currentChatTotalCount = computed(() => Math.max(0, focusedChatStats.value?.totalMessages ?? 0))
-const currentChatSyncedCount = computed(() => {
-  if (!focusedChatStats.value) {
-    return 0
+const summaryProgress = computed(() => {
+  const total = summaryTotalCount.value
+  if (total <= 0) {
+    return shouldShowTaskStatus.value
+      ? Math.max(0, Math.min(100, Math.round(currentTaskProgress.value || 0)))
+      : 0
   }
-  return Math.max(0, Math.min(focusedChatStats.value.syncedMessages, focusedChatStats.value.totalMessages))
-})
-const currentChatUnsyncedCount = computed(() => Math.max(0, currentChatTotalCount.value - currentChatSyncedCount.value))
-const currentChatProgress = computed(() => {
-  if (currentChatTotalCount.value <= 0) {
-    return 0
-  }
-  return Math.max(0, Math.min(100, Math.round((currentChatSyncedCount.value / currentChatTotalCount.value) * 100)))
+  return Math.max(0, Math.min(100, Math.round((summarySyncedCount.value / total) * 100)))
 })
 
-const hasSelectedStatusPanel = computed(() => shouldShowTaskStatus.value || shouldShowSelectionSummary.value)
-const hasCurrentStatusPanel = computed(() => !!visualizationChat.value)
-const hasMobileStatusContent = computed(() => hasSelectedStatusPanel.value || hasCurrentStatusPanel.value)
+const summaryHasError = computed(() =>
+  shouldShowTaskStatus.value && !!currentTask.value?.lastError,
+)
 
-const mobileStatusTab = ref<'selected' | 'current'>('selected')
-const isMobileStatusOpen = ref(false)
+const showInlineLedger = computed(() =>
+  shouldShowTaskStatus.value || selectedChats.value.length > 0,
+)
 
-watch([hasSelectedStatusPanel, hasCurrentStatusPanel, isTaskInProgress], ([hasSelected, hasCurrent, syncing]) => {
-  if (syncing && hasCurrent) {
-    mobileStatusTab.value = 'current'
-    return
-  }
-
-  if (mobileStatusTab.value === 'selected' && !hasSelected && hasCurrent) {
-    mobileStatusTab.value = 'current'
-  }
-  else if (mobileStatusTab.value === 'current' && !hasCurrent && hasSelected) {
-    mobileStatusTab.value = 'selected'
-  }
+const ledgerTone = computed<'accent' | 'success' | 'danger'>(() => {
+  if (summaryHasError.value)
+    return 'danger'
+  if (summaryProgress.value >= 100 && summaryTotalCount.value > 0)
+    return 'success'
+  return 'accent'
 })
 
-watch([isDesktop, hasMobileStatusContent, isTaskInProgress], ([desktop, hasContent, syncing]) => {
-  if (desktop) {
-    isMobileStatusOpen.value = false
+// Actions
+function runTakeout(chatIds: number[], incremental: boolean) {
+  if (chatIds.length === 0 || isTaskInProgress.value)
     return
-  }
-  if (!hasContent) {
-    isMobileStatusOpen.value = false
-    return
-  }
-  if (syncing) {
-    isMobileStatusOpen.value = true
-  }
-}, { immediate: true })
-
-function handleSync() {
-  increase.value = true
-  runIsIncremental.value = true
-  runChatIds.value = [...selectedChats.value]
+  increase.value = incremental
+  runIsIncremental.value = incremental
+  runChatIds.value = [...chatIds]
   runCompletedMessages.value = 0
   bridge.sendEvent(CoreEventType.TakeoutRun, {
-    chatIds: selectedChats.value.map(id => id.toString()),
-    increase: true,
+    chatIds: chatIds.map(id => id.toString()),
+    increase: incremental,
     syncOptions: syncOptions.value,
   })
   NProgress.start()
 }
 
+function handleSync() {
+  runTakeout(selectedChats.value, true)
+}
+
 function handleResync() {
-  increase.value = false
-  runIsIncremental.value = false
-  runChatIds.value = [...selectedChats.value]
-  runCompletedMessages.value = 0
-  bridge.sendEvent(CoreEventType.TakeoutRun, {
-    chatIds: selectedChats.value.map(id => id.toString()),
-    increase: false,
-    syncOptions: syncOptions.value,
-  })
-  NProgress.start()
+  runTakeout(selectedChats.value, false)
+}
+
+function handleQuickSyncRow(chatId: number) {
+  selectedChats.value = [chatId]
+  runTakeout([chatId], true)
+}
+
+function handleAbort() {
+  if (currentTask.value) {
+    bridge.sendEvent(CoreEventType.TakeoutTaskAbort, {
+      taskId: currentTask.value.taskId,
+    })
+    NProgress.done()
+  }
+  else {
+    toast.error(t('sync.noInProgressTask'))
+  }
 }
 
 function handleTakeoutConfirm(authorized: boolean) {
@@ -465,26 +437,9 @@ function handleTakeoutDialogOpen(open: boolean) {
   takeoutConfirmNeeded.value = open
 }
 
-function handleAbort() {
-  if (currentTask.value) {
-    bridge.sendEvent(CoreEventType.TakeoutTaskAbort, {
-      taskId: currentTask.value.taskId,
-    })
-    NProgress.done()
-  }
-  else {
-    toast.error(t('sync.noInProgressTask'))
-  }
-}
-
-function handleCloseStatusPanel() {
-  isMobileStatusOpen.value = false
-
-  if (!isTaskInProgress.value && currentTask.value?.lastError) {
-    currentTask.value = undefined
-    runChatIds.value = []
-    runCompletedMessages.value = 0
-  }
+function startSyncFromDialog() {
+  isSyncOptionsDialogOpen.value = false
+  handleSync()
 }
 
 watch(currentTaskProgress, (progress) => {
@@ -492,6 +447,7 @@ watch(currentTaskProgress, (progress) => {
     toast.success(t('sync.syncCompleted'))
     NProgress.done()
     increase.value = true
+    void archiveStatus.fetchStats(true)
   }
   else if (progress < 0 && currentTask.value?.lastError) {
     NProgress.done()
@@ -504,262 +460,302 @@ watch(currentTaskProgress, (progress) => {
   }
 })
 
-watch(visualizationChatId, (chatId) => {
-  if (!chatId) {
-    chatStatsFocusedChatId.value = null
-    chatStats.value = undefined
-    chatStatsLoading.value = false
-    return
-  }
-
-  const focusedChatId = String(chatId)
-  chatStatsFocusedChatId.value = focusedChatId
-  chatStats.value = chatStatsByChatId.value[focusedChatId]
-  chatStatsLoading.value = !chatStats.value
-  bridge.sendEvent(CoreEventType.TakeoutStatsFetch, {
-    chatId: focusedChatId,
-  })
-})
-
 watch(
   selectedChats,
   (chatIds) => {
     for (const chatId of chatIds) {
       const key = String(chatId)
-      if (chatStatsByChatId.value[key]?.totalMessages != null) {
+      if (chatStatsByChatId.value[key]?.totalMessages != null)
         continue
-      }
       bridge.sendEvent(CoreEventType.TakeoutStatsFetch, { chatId: key })
     }
   },
   { immediate: true },
 )
 
-function startSync() {
-  isSyncOptionsDialogOpen.value = false
-  handleSync()
-}
+onMounted(() => {
+  void archiveStatus.fetchStats(false)
+})
 </script>
 
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-[var(--surface-panel)]">
-    <!-- Header -->
-    <header class="h-13 flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 md:px-6">
-      <div class="min-w-0 flex items-center gap-2.5">
-        <h1 class="truncate text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
-          {{ t('sync.sync') }}
-        </h1>
-        <Tag v-if="selectedChats.length > 0" tone="accent" size="sm" class="tabular-nums">
-          {{ t('sync.selectedChats', { count: selectedChats.length }) }}
-        </Tag>
-      </div>
+    <!-- Whisper-quiet top navigation (zero header wall) -->
+    <MinimalNav />
 
-      <div class="flex shrink-0 items-center gap-1.5">
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="i-lucide-sliders-horizontal"
-          @click="isSyncOptionsDialogOpen = true"
-        >
-          <span class="hidden sm:inline">{{ t('sync.syncOptions') }}</span>
-        </Button>
+    <!-- Single-column Centered Editorial Archive Ledger -->
+    <div class="min-h-0 flex flex-1 flex-col overflow-hidden">
+      <div class="mx-auto max-w-4xl min-h-0 w-full flex flex-1 flex-col px-5 md:px-8">
+        <!-- Editorial Masthead -->
+        <div class="flex flex-wrap items-end justify-between gap-4 pb-5 pt-3">
+          <div class="min-w-0">
+            <h1 class="text-[26px] text-[var(--fg-primary)] font-medium leading-tight tracking-[-0.025em]">
+              {{ t('sync.sync') }}
+            </h1>
+            <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-[var(--fg-tertiary)] tabular-nums">
+              <span>{{ effectiveTotalMessages.toLocaleString() }} {{ t('home.indexedMessages').toLowerCase() }}</span>
+              <span class="text-[var(--fg-quaternary)]">·</span>
+              <span>{{ indexedChatCount > 0 ? `${indexedChatCount} / ${chats.length}` : chats.length }} {{ t('home.indexedChats').toLowerCase() }}</span>
+              <span class="text-[var(--fg-quaternary)]">·</span>
+              <button
+                type="button"
+                class="cursor-pointer transition-colors hover:text-[var(--fg-primary)]"
+                @click="isSyncOptionsDialogOpen = true"
+              >
+                {{ syncMedia ? `${t('nav.mediaSyncOn')}${maxMediaSize > 0 ? ` ≤ ${maxMediaSize} MB` : ''}` : t('nav.mediaSyncOff') }}
+              </button>
+            </p>
+          </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          icon="i-lucide-rotate-ccw"
-          :disabled="isButtonDisabled"
-          @click="handleResync"
-        >
-          <span class="hidden sm:inline">{{ t('sync.resync') }}</span>
-        </Button>
-
-        <Button
-          variant="primary"
-          size="sm"
-          icon="i-lucide-refresh-cw"
-          :loading="isTaskInProgress"
-          :disabled="isButtonDisabled"
-          @click="handleSync"
-        >
-          <span>{{ t('sync.incrementalSync') }}</span>
-        </Button>
-      </div>
-    </header>
-
-    <!-- Master-Detail Workspace -->
-    <div class="min-h-0 flex flex-1 overflow-hidden">
-      <!-- Left: Edge-to-Edge Chat Selector -->
-      <div class="min-h-0 min-w-0 flex flex-1 flex-col">
-        <ChatSelector
-          v-model:selected-chats="selectedChats"
-          v-model:visible-chat-ids="visibleChatIds"
-          v-model:active-chat-id="activeChatId"
-          :chats="chats"
-          :folders="folders"
-          class="h-full"
-        >
-          <template #actions>
+          <div class="flex shrink-0 items-center gap-1.5">
             <Button
-              v-if="hasMobileStatusContent"
               variant="ghost"
               size="sm"
-              icon="i-lucide-bar-chart-2"
-              class="md:hidden"
-              @click="isMobileStatusOpen = true"
+              icon="i-lucide-sliders-horizontal"
+              @click="isSyncOptionsDialogOpen = true"
             >
-              {{ t('sync.showStats') }}
+              {{ t('sync.syncOptions') }}
             </Button>
 
             <Button
+              v-if="selectedChats.length > 0 && !isTaskInProgress"
               variant="ghost"
               size="sm"
-              icon="i-lucide-check-square"
-              :disabled="isSelectAllDisabled"
+              icon="i-lucide-rotate-ccw"
+              @click="handleResync"
+            >
+              {{ t('sync.resync') }}
+            </Button>
+
+            <Button
+              v-if="isTaskInProgress"
+              variant="danger"
+              size="sm"
+              icon="i-lucide-square"
+              @click="handleAbort"
+            >
+              {{ t('sync.abort') }}
+            </Button>
+
+            <Button
+              v-else
+              variant="primary"
+              size="sm"
+              icon="i-lucide-refresh-cw"
+              :disabled="selectedChats.length === 0"
+              @click="handleSync"
+            >
+              {{ selectedChats.length > 0 ? `${t('sync.incrementalSync')} (${selectedChats.length})` : t('sync.incrementalSync') }}
+            </Button>
+          </div>
+        </div>
+
+        <!-- Contextual Inline Progress Ledger (only visible when syncing or chats selected) -->
+        <div
+          v-if="showInlineLedger"
+          class="mb-4 shrink-0 border-y border-[var(--border-subtle)] py-3.5 space-y-2.5"
+        >
+          <div class="flex items-baseline justify-between gap-3">
+            <div class="min-w-0 flex items-center gap-2 text-[13px]">
+              <span
+                v-if="isTaskInProgress"
+                class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[var(--status-success)]"
+              />
+              <span class="truncate text-[var(--fg-primary)] font-medium">
+                {{ t('sync.selectedChats', { count: syncScopeChatIds.length }) }}
+              </span>
+              <span class="text-xs text-[var(--fg-tertiary)] tabular-nums hidden sm:inline">
+                {{ summarySyncedCount.toLocaleString() }} / {{ summaryTotalCount.toLocaleString() }}
+                <template v-if="summaryUnsyncedCount > 0">
+                  · {{ summaryUnsyncedCount.toLocaleString() }} {{ t('sync.remainingRatio').toLowerCase() }}
+                </template>
+              </span>
+            </div>
+
+            <div class="flex shrink-0 items-center gap-3">
+              <span class="text-sm text-[var(--fg-primary)] font-medium tabular-nums">
+                {{ summaryProgress }}%
+              </span>
+              <button
+                v-if="!isTaskInProgress"
+                type="button"
+                class="cursor-pointer text-xs text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)]"
+                @click="selectedChats = []"
+              >
+                {{ t('home.clearSelection') }}
+              </button>
+            </div>
+          </div>
+
+          <Progress :model-value="summaryProgress" :tone="ledgerTone" size="sm" />
+        </div>
+
+        <!-- Minimal Filter + Folder Bar -->
+        <div class="shrink-0 border-b border-[var(--border-subtle)] pb-3 space-y-2.5">
+          <div class="flex items-center gap-3">
+            <div class="relative min-w-0 flex-1">
+              <span class="i-lucide-search pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 text-[var(--fg-tertiary)] -translate-y-1/2" />
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('chatSelector.searchPlaceholder')"
+                class="h-8 w-full bg-transparent pl-6 pr-6 text-[13.5px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)]"
+              >
+              <button
+                v-if="searchQuery"
+                type="button"
+                class="absolute right-0 top-1/2 h-5 w-5 inline-flex cursor-pointer items-center justify-center rounded-full text-[var(--fg-tertiary)] -translate-y-1/2 hover:text-[var(--fg-primary)]"
+                @click="searchQuery = ''"
+              >
+                <span class="i-lucide-x h-3 w-3" />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              :disabled="isTaskInProgress || visibleChatIds.length === 0"
+              class="shrink-0 cursor-pointer text-xs text-[var(--fg-tertiary)] transition-colors disabled:cursor-not-allowed hover:text-[var(--fg-primary)] disabled:opacity-40"
               @click="handleSelectAll"
             >
               {{ isAllSelected ? t('sync.deselectAll') : t('sync.selectAll') }}
-            </Button>
-          </template>
-        </ChatSelector>
-      </div>
-
-      <!-- Right: Flat Hairline-Divided Inspector Column (Desktop) -->
-      <aside class="w-84 shrink-0 flex-col overflow-y-auto border-l border-[var(--border-subtle)] bg-[var(--surface-canvas)]/50 hidden md:flex divide-y divide-[var(--border-subtle)]">
-        <!-- Active Batch or Multi-Select Telemetry -->
-        <div v-if="hasSelectedStatusPanel" class="p-5">
-          <SyncStatsCard
-            :label="t('sync.selectedChatsLabel')"
-            :title="summarySelectionTitle"
-            :progress="summaryProgress"
-            :total-count="summaryTotalCount"
-            :synced-count="summarySyncedCount"
-            :unsynced-count="summaryUnsyncedCount"
-            :has-error="summaryHasError"
-            :show-abort="isTaskInProgress"
-            @abort="handleAbort"
-          />
-        </div>
-
-        <!-- Focused Chat Telemetry -->
-        <div v-if="visualizationChat" class="p-5">
-          <SyncStatsCard
-            :label="t('sync.currentChatLabel')"
-            :title="visualizationChat.name || t('chatSelector.chat', { id: visualizationChat.id })"
-            :subtitle="`ID ${visualizationChat.id}`"
-            :progress="currentChatProgress"
-            :total-count="currentChatTotalCount"
-            :synced-count="currentChatSyncedCount"
-            :unsynced-count="currentChatUnsyncedCount"
-            :loading="chatStatsLoading && !focusedChatStats"
-            :show-abort="isTaskInProgress && !hasSelectedStatusPanel"
-            @abort="handleAbort"
-          />
-        </div>
-
-        <!-- Ready State Overview when nothing selected (flat, no card box) -->
-        <div
-          v-if="!hasSelectedStatusPanel && !visualizationChat"
-          class="p-5 space-y-5"
-        >
-          <div>
-            <p class="text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.06em] uppercase">
-              {{ t('sync.sync') }}
-            </p>
-            <h3 class="mt-1 text-sm text-[var(--fg-primary)] font-semibold">
-              {{ t('nav.syncOverviewTitle') }}
-            </h3>
-            <p class="mt-1 text-xs text-[var(--fg-tertiary)] leading-relaxed">
-              {{ t('nav.syncOverviewDescription') }}
-            </p>
+            </button>
           </div>
 
-          <dl class="text-xs divide-y divide-[var(--border-subtle)]">
-            <div class="flex items-center justify-between py-2.5">
-              <dt class="text-[var(--fg-tertiary)]">
-                {{ t('nav.availableChats') }}
-              </dt>
-              <dd class="text-[var(--fg-primary)] font-semibold tabular-nums">
-                {{ chats.length }}
-              </dd>
-            </div>
-            <div class="flex items-center justify-between py-2.5">
-              <dt class="text-[var(--fg-tertiary)]">
-                {{ t('sync.syncMedia') }}
-              </dt>
-              <dd
-                class="font-medium"
-                :class="syncMedia ? 'text-[var(--status-success-fg)]' : 'text-[var(--fg-tertiary)]'"
-              >
-                {{ syncMedia ? t('nav.mediaSyncOn') : t('nav.mediaSyncOff') }}
-              </dd>
-            </div>
-            <div v-if="syncMedia" class="flex items-center justify-between py-2.5">
-              <dt class="text-[var(--fg-tertiary)]">
-                {{ t('sync.maxMediaSize') }}
-              </dt>
-              <dd class="text-[var(--fg-secondary)] font-medium tabular-nums">
-                {{ maxMediaSize > 0 ? `${maxMediaSize} MB` : t('sync.noLimit') }}
-              </dd>
-            </div>
-            <div v-if="timeRange?.start" class="flex items-center justify-between gap-2 py-2.5">
-              <dt class="shrink-0 text-[var(--fg-tertiary)]">
-                {{ t('sync.timeRange') }}
-              </dt>
-              <dd class="truncate text-[var(--fg-secondary)] font-medium">
-                {{ formattedRangeLabel }}
-              </dd>
-            </div>
-          </dl>
+          <div v-if="filterOptions.length > 1" class="no-scrollbar flex items-center gap-4 overflow-x-auto">
+            <button
+              v-for="option in filterOptions"
+              :key="option.value"
+              type="button"
+              class="shrink-0 cursor-pointer text-xs transition-colors"
+              :class="selectedFolder === option.value
+                ? 'text-[var(--fg-primary)] font-medium'
+                : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+              @click="selectedFolder = option.value"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="i-lucide-sliders-horizontal"
-            block
-            @click="isSyncOptionsDialogOpen = true"
+        <!-- Virtualized Archive Ledger Rows -->
+        <div class="min-h-0 flex-1 overflow-hidden">
+          <Empty
+            v-if="filteredChats.length === 0"
+            icon="i-lucide-search-x"
+            :title="t('chatSelector.noChatsFound')"
+            compact
+            class="h-full"
+          />
+
+          <VList
+            v-else
+            :data="filteredChats"
+            class="no-scrollbar h-full py-1"
           >
-            {{ t('nav.configureOptions') }}
-          </Button>
+            <template #default="{ item: chat }">
+              <div
+                :key="`${chat.id}-${selectedSet.has(chat.id) ? '1' : '0'}`"
+                class="group flex cursor-pointer select-none items-center gap-3.5 border-b border-[var(--border-subtle)]/60 py-3 transition-colors"
+                :class="selectedSet.has(chat.id) ? 'bg-[var(--surface-subtle)]/65 -mx-3 px-3 rounded-[8px]' : 'hover:bg-[var(--surface-hover)]/60 -mx-3 px-3 rounded-[8px]'"
+                role="button"
+                tabindex="0"
+                @click="toggleChatSelection(chat.id)"
+                @keydown.enter.prevent="toggleChatSelection(chat.id)"
+                @keydown.space.prevent="toggleChatSelection(chat.id)"
+              >
+                <!-- Minimal Checkbox -->
+                <span
+                  class="h-4 w-4 inline-flex shrink-0 items-center justify-center border rounded-[4px] transition-colors"
+                  :class="selectedSet.has(chat.id)
+                    ? 'border-[var(--accent-solid)] bg-[var(--accent-solid)] text-[var(--accent-fg)]'
+                    : 'border-[var(--border-strong)] bg-transparent text-transparent group-hover:border-[var(--fg-tertiary)]'"
+                >
+                  <span class="i-lucide-check h-2.5 w-2.5 stroke-[2.5]" />
+                </span>
+
+                <EntityAvatar
+                  :id="chat.id"
+                  entity="other"
+                  entity-type="chat"
+                  :file-id="chat.avatarFileId"
+                  :name="chat.name"
+                  size="sm"
+                  class="shrink-0"
+                />
+
+                <!-- Chat Name & Type -->
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-[13.5px] text-[var(--fg-primary)] font-medium leading-tight">
+                    {{ chat.name }}
+                  </p>
+                  <p class="mt-0.5 truncate text-[11.5px] text-[var(--fg-tertiary)] leading-none">
+                    <span>{{ chatTypeLabel(chat.type) }}</span>
+                    <span class="mx-1 text-[var(--fg-quaternary)]">·</span>
+                    <span class="font-mono">{{ chat.id }}</span>
+                  </p>
+                </div>
+
+                <!-- Inline Per-Chat Sync Coverage (right on the row!) -->
+                <div class="flex shrink-0 items-center gap-3">
+                  <template v-if="getRowCoverage(chat.id, chat.messageCount).percent !== null">
+                    <div class="items-center gap-2 hidden sm:flex">
+                      <div class="h-1 w-14 overflow-hidden rounded-full bg-[var(--surface-muted)]">
+                        <div
+                          class="h-full rounded-full transition-all"
+                          :class="getRowCoverage(chat.id, chat.messageCount).percent === 100 ? 'bg-[var(--status-success)]' : 'bg-[var(--accent-solid)]'"
+                          :style="{ width: `${getRowCoverage(chat.id, chat.messageCount).percent}%` }"
+                        />
+                      </div>
+                      <span class="text-xs text-[var(--fg-tertiary)] tabular-nums">
+                        {{ getRowCoverage(chat.id, chat.messageCount).synced.toLocaleString() }} / {{ getRowCoverage(chat.id, chat.messageCount).total.toLocaleString() }}
+                      </span>
+                    </div>
+                    <span
+                      class="w-9 text-right text-xs font-medium tabular-nums"
+                      :class="getRowCoverage(chat.id, chat.messageCount).percent === 100 ? 'text-[var(--status-success-fg)]' : 'text-[var(--fg-primary)]'"
+                    >
+                      {{ getRowCoverage(chat.id, chat.messageCount).percent }}%
+                    </span>
+                  </template>
+
+                  <span
+                    v-else-if="getRowCoverage(chat.id, chat.messageCount).synced > 0"
+                    class="text-xs text-[var(--fg-secondary)] tabular-nums"
+                  >
+                    {{ t('home.indexedCount', { count: getRowCoverage(chat.id, chat.messageCount).synced.toLocaleString() }) }}
+                  </span>
+
+                  <span
+                    v-else-if="chat.messageCount && chat.messageCount > 0"
+                    class="text-xs text-[var(--fg-quaternary)] tabular-nums"
+                  >
+                    {{ chat.messageCount.toLocaleString() }}
+                  </span>
+
+                  <span v-else class="text-xs text-[var(--fg-quaternary)]">
+                    {{ t('home.notIndexed') }}
+                  </span>
+
+                  <!-- Quiet hover single-row Sync action -->
+                  <button
+                    v-if="!isTaskInProgress"
+                    type="button"
+                    class="cursor-pointer rounded-[6px] px-2 py-1 text-xs text-[var(--fg-tertiary)] opacity-0 transition-all hover:bg-[var(--surface-muted)] hover:text-[var(--fg-primary)] group-hover:opacity-100"
+                    @click.stop="handleQuickSyncRow(chat.id)"
+                  >
+                    {{ t('home.syncSingle') }}
+                  </button>
+                </div>
+              </div>
+            </template>
+          </VList>
         </div>
 
-        <!-- Subtle Tip Section (flat, no card box) -->
-        <div class="p-5 text-xs text-[var(--fg-tertiary)] leading-relaxed">
-          <div class="mb-1 flex items-center gap-1.5 text-[var(--fg-secondary)] font-medium">
-            <span class="i-lucide-info h-3.5 w-3.5" />
-            <span>{{ t('sync.syncPrompt') }}</span>
-          </div>
-          <p>{{ t('sync.startSyncPrompt') }}</p>
-        </div>
-      </aside>
-
-      <!-- Mobile Stats Drawer -->
-      <MobileSyncStatsDrawer
-        v-if="hasMobileStatusContent"
-        v-model:open="isMobileStatusOpen"
-        v-model:selected-tab="mobileStatusTab"
-        :has-selected-status-panel="hasSelectedStatusPanel"
-        :has-current-status-panel="hasCurrentStatusPanel"
-        :selected-label="t('sync.selectedChatsLabel')"
-        :current-label="t('sync.currentChatLabel')"
-        :selected-title="summarySelectionTitle"
-        :selected-progress="summaryProgress"
-        :selected-total-count="summaryTotalCount"
-        :selected-synced-count="summarySyncedCount"
-        :selected-unsynced-count="summaryUnsyncedCount"
-        :selected-has-error="summaryHasError"
-        :current-title="t('sync.syncVisualization')"
-        :current-subtitle="visualizationChat?.name || ''"
-        :current-progress="currentChatProgress"
-        :current-total-count="currentChatTotalCount"
-        :current-synced-count="currentChatSyncedCount"
-        :current-unsynced-count="currentChatUnsyncedCount"
-        :current-loading="chatStatsLoading && !focusedChatStats"
-        :show-abort="isTaskInProgress"
-        class="md:hidden"
-        @abort="handleAbort"
-        @close="handleCloseStatusPanel"
-      />
+        <!-- Quiet single-line footer note -->
+        <p class="shrink-0 py-3 text-[11.5px] text-[var(--fg-quaternary)]">
+          {{ t('sync.startSyncPrompt') }}
+        </p>
+      </div>
     </div>
 
     <!-- Sync Options Dialog -->
@@ -875,10 +871,10 @@ function startSync() {
         </div>
 
         <DialogFooter>
-          <Button variant="outline" @click="isSyncOptionsDialogOpen = false">
+          <Button variant="ghost" @click="isSyncOptionsDialogOpen = false">
             {{ t('common.cancel') }}
           </Button>
-          <Button variant="primary" :disabled="selectedChats.length === 0" @click="startSync">
+          <Button variant="primary" :disabled="selectedChats.length === 0" @click="startSyncFromDialog">
             {{ t('sync.startSync') }}
           </Button>
         </DialogFooter>
@@ -887,64 +883,40 @@ function startSync() {
 
     <!-- Takeout Authorization Dialog -->
     <Dialog :open="takeoutConfirmNeeded" @update:open="handleTakeoutDialogOpen">
-      <DialogContent class="sm:max-w-[480px]" :show-close-button="false">
+      <DialogContent class="sm:max-w-[460px]" :show-close-button="false">
         <DialogHeader>
-          <div class="flex items-start gap-3.5 text-left">
-            <div class="h-10 w-10 flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]">
-              <span class="i-lucide-shield-check h-5 w-5" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <DialogTitle class="text-[15px] font-semibold">
-                {{ t('sync.takeoutConfirmTitle') }}
-              </DialogTitle>
-              <DialogDescription class="mt-1.5 text-xs text-[var(--fg-secondary)] leading-relaxed">
-                {{ t('sync.takeoutConfirmDescription') }}
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle class="text-[15px] font-semibold">
+            {{ t('sync.takeoutConfirmTitle') }}
+          </DialogTitle>
+          <DialogDescription class="mt-1.5 text-xs text-[var(--fg-secondary)] leading-relaxed">
+            {{ t('sync.takeoutConfirmDescription') }}
+          </DialogDescription>
         </DialogHeader>
-
         <DialogFooter class="pt-2">
-          <Button variant="outline" @click="handleTakeoutConfirm(false)">
+          <Button variant="ghost" @click="handleTakeoutConfirm(false)">
             {{ t('common.cancel') }}
           </Button>
-          <Button variant="primary" icon="i-lucide-shield-check" @click="handleTakeoutConfirm(true)">
+          <Button variant="primary" @click="handleTakeoutConfirm(true)">
             {{ t('sync.takeoutConfirmAuthorize') }}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
 
-    <!-- Select All Reminder Dialog -->
+    <!-- Select All Warning Dialog -->
     <Dialog v-model:open="isSelectAllDialogOpen">
       <DialogContent class="sm:max-w-[420px]" :show-close-button="false">
         <DialogHeader>
-          <div class="flex items-start gap-3.5 text-left">
-            <div
-              class="h-9 w-9 flex shrink-0 items-center justify-center rounded-[10px]"
-              :class="isSelectAllWarning
-                ? 'bg-[var(--status-warning-soft)] text-[var(--status-warning-fg)]'
-                : 'bg-[var(--status-info-soft)] text-[var(--status-info-fg)]'"
-            >
-              <span
-                class="h-4.5 w-4.5"
-                :class="isSelectAllWarning ? 'i-lucide-alert-triangle' : 'i-lucide-info'"
-              />
-            </div>
-            <div class="min-w-0 flex-1">
-              <DialogTitle class="text-[15px] font-semibold">
-                {{ t('sync.selectAll') }}
-              </DialogTitle>
-              <DialogDescription class="mt-1 text-xs text-[var(--fg-secondary)] leading-relaxed">
-                {{ isSelectAllWarning
-                  ? t('sync.selectAllWarning', { count: selectAllCount })
-                  : t('sync.selectAllInfo', { count: selectAllCount })
-                }}
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle class="text-[15px] font-semibold">
+            {{ t('sync.selectAll') }}
+          </DialogTitle>
+          <DialogDescription class="mt-1 text-xs text-[var(--fg-secondary)] leading-relaxed">
+            {{ isSelectAllWarning
+              ? t('sync.selectAllWarning', { count: selectAllCount })
+              : t('sync.selectAllInfo', { count: selectAllCount })
+            }}
+          </DialogDescription>
         </DialogHeader>
-
         <DialogFooter>
           <Button variant="primary" @click="isSelectAllDialogOpen = false">
             {{ t('sync.dismiss') }}

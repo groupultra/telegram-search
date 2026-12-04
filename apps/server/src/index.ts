@@ -67,8 +67,14 @@ async function configureServer(logger: Logger, flags: RuntimeFlags, config: Conf
     },
   })
 
+  const serverStartedAt = new Date().toISOString()
+
   app.get('/health', defineEventHandler(() => {
-    return Response.json({ success: true })
+    return Response.json({
+      success: true,
+      startedAt: serverStartedAt,
+      uptimeSeconds: Math.floor(process.uptime()),
+    })
   }))
 
   const authConfig = authConfigFromEnv(process.env)

@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 
 import AppearanceControls from '../../components/appearance/AppearanceControls.vue'
+import MinimalNav from '../../components/layout/MinimalNav.vue'
 
 import { ActionIcon } from '../../components/ui/ActionIcon'
 import { Badge } from '../../components/ui/Badge'
@@ -30,20 +31,19 @@ const segOptions = [
 
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-[var(--surface-panel)]">
-    <header class="h-13 flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-6">
-      <div class="flex items-center gap-3">
-        <BrandMark size="sm" />
-        <h1 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
-          Design System Primitives
-        </h1>
-        <Tag tone="neutral" size="sm">
-          Obsidian &amp; Alabaster
-        </Tag>
-      </div>
-    </header>
+    <MinimalNav />
 
     <div class="flex-1 overflow-y-auto px-6 py-2">
-      <div class="mx-auto max-w-4xl divide-y divide-[var(--border-subtle)]">
+      <div class="mx-auto max-w-3xl divide-y divide-[var(--border-subtle)]">
+        <div class="flex items-center gap-3 pb-6 pt-3">
+          <BrandMark size="sm" />
+          <h1 class="text-[22px] text-[var(--fg-primary)] font-medium tracking-[-0.02em]">
+            Design System Primitives
+          </h1>
+          <Tag tone="neutral" size="sm">
+            Obsidian &amp; Alabaster
+          </Tag>
+        </div>
         <section class="py-7 space-y-4">
           <div>
             <h2 class="text-sm text-[var(--fg-primary)] font-semibold">

@@ -185,13 +185,36 @@ const allAccounts = computed(() => accountStore.handleAuth().getAllAccounts())
   <!-- Desktop Dropdown -->
   <DropdownMenu v-else>
     <DropdownMenuTrigger as-child>
-      <slot />
+      <slot>
+        <button
+          v-if="activeSession?.me?.id != null"
+          type="button"
+          class="h-7 w-7 cursor-pointer overflow-hidden rounded-full transition-opacity hover:opacity-85"
+          :title="username || 'Account'"
+        >
+          <EntityAvatar
+            :id="activeSession.me.id"
+            entity="self"
+            entity-type="user"
+            :name="username"
+            size="xs"
+          />
+        </button>
+        <button
+          v-else
+          type="button"
+          class="h-7 w-7 inline-flex cursor-pointer items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--fg-tertiary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
+          :title="t('login.login')"
+        >
+          <span class="i-lucide-user h-3.5 w-3.5" />
+        </button>
+      </slot>
     </DropdownMenuTrigger>
     <DropdownMenuContent
       class="w-64 p-1.5"
       align="end"
-      side="right"
-      :side-offset="12"
+      side="bottom"
+      :side-offset="8"
     >
       <div class="mb-1 flex items-center gap-2.5 rounded-[9px] bg-[var(--surface-subtle)] px-2.5 py-2">
         <EntityAvatar
