@@ -252,6 +252,26 @@
     "receiveMessagesSettings": "New Messages Behavior",
     "resolversDescription": "Control which message resolvers are enabled. Disabled resolvers will not process messages.",
     "resolversSettings": "Message Resolvers Settings",
+    "capabilities": {
+      "title": "Processing Capabilities & Scopes",
+      "description": "Control where each capability runs (all chats, allowlist, denylist, or off) to avoid wasting API quota.",
+      "mode": {
+        "off": "Off",
+        "all": "All",
+        "allowlist": "Allowlist",
+        "denylist": "Denylist"
+      },
+      "cost": {
+        "local": "Local",
+        "network": "Network",
+        "paid-api": "API"
+      },
+      "chatTypes": "Chat Types",
+      "folders": "Telegram Folders",
+      "chats": "Specific Chats",
+      "chatSearchPlaceholder": "Search chat name or enter chat ID...",
+      "addChatId": "Add"
+    },
     "resolvers": {
       "media": "Media Resolver",
       "mediaDescription": "Resolves media content like images, videos, and files in messages.",
@@ -260,7 +280,11 @@
       "link": "Link Resolver",
       "linkDescription": "Resolves links in messages. Crawls and indexes linked pages when a Firecrawl API key is set.",
       "embedding": "Embedding Resolver",
-      "embeddingDescription": "Converts message content into vectors for semantic search."
+      "embeddingDescription": "Converts message content into vectors for semantic search.",
+      "photo-embedding": "Photo Embedding",
+      "photo-embeddingDescription": "Uses Vision LLM to describe photos and vectorize them for semantic image search.",
+      "jieba": "Jieba Tokenizer",
+      "jiebaDescription": "Segments message text for full-text keyword search."
     },
     "save": "Save",
     "savingSettings": "Saving settings...",

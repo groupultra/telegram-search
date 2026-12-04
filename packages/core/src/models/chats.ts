@@ -165,6 +165,44 @@ async function fetchAccountChatsPage(
 }
 
 /**
+ * Fetch chat type & folder membership for a batch of chat IDs belonging to an account.
+ * Used by the message resolver policy middleware to evaluate chatType and folderId rules.
+ */
+async function fetchChatScopesByAccountId(
+  db: CoreDB,
+  accountId: string,
+  chatIds: string[],
+): PromiseResult<Array<{ chatId: string, chatType: JoinedChatType, folderIds: number[] }>> {
+  if (chatIds.length === 0) {
+    return withResult(async () => [])
+  }
+
+  return withResult(async () => {
+    const rows = await db
+      .select({
+        chatId: joinedChatsTable.chat_id,
+        chatType: joinedChatsTable.chat_type,
+        folderIds: accountJoinedChatsTable.folder_ids,
+      })
+      .from(joinedChatsTable)
+      .innerJoin(
+        accountJoinedChatsTable,
+        and(
+          eq(joinedChatsTable.id, accountJoinedChatsTable.joined_chat_id),
+          eq(accountJoinedChatsTable.account_id, accountId),
+        ),
+      )
+      .where(inArray(joinedChatsTable.chat_id, chatIds))
+
+    return rows.map(row => ({
+      chatId: row.chatId,
+      chatType: row.chatType,
+      folderIds: row.folderIds ?? [],
+    }))
+  })
+}
+
+/**
  * Check whether a given chat (by Telegram chat_id) is accessible for an account.
  *
  * This is used by higher-level handlers to enforce that message-level access
@@ -222,6 +260,7 @@ export const chatModels = {
   fetchChats,
   fetchChatsByAccountId,
   fetchAccountChatsPage,
+  fetchChatScopesByAccountId,
   isChatAccessibleByAccount,
   updateChatPts,
   findChatAccessHash,
