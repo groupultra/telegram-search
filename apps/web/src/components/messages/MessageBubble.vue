@@ -21,6 +21,8 @@ const props = defineProps<{
   message: CoreMessage
   previousMessage?: CoreMessage
   nextMessage?: CoreMessage
+  citationNumber?: number
+  highlighted?: boolean
 }>()
 
 const { t } = useI18n()
@@ -62,21 +64,7 @@ const isGroupedWithNext = computed(() => isGroupedMessage(props.message, props.n
 const showSenderName = computed(() => !isOwnMessage.value && !isGroupedWithPrevious.value && !!props.message.fromName)
 const showAvatar = computed(() => !isOwnMessage.value && !isGroupedWithNext.value)
 
-const senderToneClass = computed(() => {
-  const accents = [
-    'text-sky-600 dark:text-sky-400',
-    'text-emerald-600 dark:text-emerald-400',
-    'text-violet-600 dark:text-violet-400',
-    'text-amber-600 dark:text-amber-400',
-    'text-rose-600 dark:text-rose-400',
-    'text-indigo-600 dark:text-indigo-400',
-  ]
-
-  const seed = Array.from(props.message.fromName || '')
-    .reduce((sum, char) => sum + char.charCodeAt(0), 0)
-
-  return accents[seed % accents.length]
-})
+const senderToneClass = 'text-[var(--fg-primary)] font-medium'
 
 const primaryMediaType = computed(() => props.message.media?.[0]?.type)
 const isMediaOnlyMessage = computed(() => {
@@ -114,15 +102,15 @@ const messageSpacingClass = computed(() => {
 const bubbleShapeClass = computed(() => {
   if (isOwnMessage.value) {
     return [
-      'rounded-l-[16px]',
-      isGroupedWithPrevious.value ? 'rounded-tr-[6px]' : 'rounded-tr-[16px]',
+      'rounded-l-[14px]',
+      isGroupedWithPrevious.value ? 'rounded-tr-[6px]' : 'rounded-tr-[14px]',
       isGroupedWithNext.value ? 'rounded-br-[6px]' : 'rounded-br-[4px]',
     ]
   }
 
   return [
-    'rounded-r-[16px]',
-    isGroupedWithPrevious.value ? 'rounded-tl-[6px]' : 'rounded-tl-[16px]',
+    'rounded-r-[14px]',
+    isGroupedWithPrevious.value ? 'rounded-tl-[6px]' : 'rounded-tl-[14px]',
     isGroupedWithNext.value ? 'rounded-bl-[6px]' : 'rounded-bl-[4px]',
   ]
 })
@@ -229,17 +217,31 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
   <ContextMenu :press-open-delay="500">
     <ContextMenuTrigger as-child>
       <div
-        class="group mx-auto max-w-[820px] flex items-end gap-2.5 px-4 md:px-7"
+        class="group relative mx-auto max-w-[640px] flex items-end gap-2.5"
         :class="[
           isOwnMessage ? 'justify-end' : 'justify-start',
           messageSpacingClass,
           isDeletingMessage ? 'pointer-events-none opacity-0 scale-[0.97] transition-all duration-200 ease-out' : '',
         ]"
       >
+        <!-- Hanging citation marker in gutter (for Search / AI context) -->
+        <div
+          v-if="props.citationNumber != null || props.highlighted"
+          class="pointer-events-none absolute bottom-0 top-0 flex items-start gap-1.5 pt-2 -left-6"
+        >
+          <span
+            v-if="props.citationNumber != null"
+            class="text-[11px] text-[var(--accent-soft-fg)] font-medium leading-none tabular-nums"
+          >
+            {{ props.citationNumber }}
+          </span>
+          <span class="h-full min-h-6 w-[2px] rounded-full bg-[var(--accent-solid)]" />
+        </div>
+
         <!-- Incoming Sender Avatar (only shown on last message of a group) -->
         <div
           v-if="!isOwnMessage"
-          class="h-7.5 w-7.5 shrink-0"
+          class="h-7 w-7 shrink-0"
         >
           <a
             v-if="showAvatar"
@@ -255,14 +257,14 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
               entity="other"
               entity-type="user"
               :name="message.fromName"
-              size="sm"
-              class="h-7.5 w-7.5 text-[11px]"
+              size="xs"
+              class="h-7 w-7 text-[11px]"
             />
           </a>
         </div>
 
         <div
-          class="relative max-w-[min(80%,36rem)] min-w-0 flex flex-col"
+          class="relative max-w-[480px] min-w-0 flex flex-col"
           :class="isOwnMessage ? 'items-end' : 'items-start'"
         >
           <div
@@ -279,20 +281,20 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
                 : 'p-0',
             ]"
           >
-            <!-- Sender Name (first message in group) -->
+            <!-- Sender Name (monochrome, first message in group) -->
             <div
               v-if="showSenderName && usesBubbleShell"
-              class="mb-0.5 text-[12.5px] font-semibold leading-tight"
+              class="mb-0.5 text-[12px] leading-tight"
             >
               <span class="truncate" :class="senderToneClass">{{ message.fromName }}</span>
             </div>
 
             <!-- Message Body + Inline Compact Meta -->
-            <div class="max-w-full min-w-0 text-[14px] leading-[1.45]">
+            <div class="max-w-full min-w-0 text-[15px] leading-[24px]">
               <template v-if="usesBubbleShell && !hasMedia">
                 <span class="whitespace-pre-wrap break-words text-current">{{ displayedContent }}</span>
                 <span
-                  class="float-right ml-3 mt-1.5 inline-flex select-none items-center gap-1 text-[10.5px] leading-none tabular-nums"
+                  class="float-right ml-3 mt-1.5 inline-flex select-none items-center gap-1 text-[11px] leading-none tabular-nums"
                   :class="isOwnMessage ? 'text-[var(--bubble-own-meta)]' : 'text-[var(--bubble-incoming-meta)]'"
                 >
                   <span v-if="isUpdatedMessage">{{ t('messages.updated') }}</span>
@@ -303,7 +305,7 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
                 <MediaRenderer :message="animatedMessage" />
                 <span
                   v-if="usesBubbleShell"
-                  class="float-right ml-3 mt-1 inline-flex select-none items-center gap-1 text-[10.5px] leading-none tabular-nums"
+                  class="float-right ml-3 mt-1 inline-flex select-none items-center gap-1 text-[11px] leading-none tabular-nums"
                   :class="isOwnMessage ? 'text-[var(--bubble-own-meta)]' : 'text-[var(--bubble-incoming-meta)]'"
                 >
                   <span v-if="isUpdatedMessage">{{ t('messages.updated') }}</span>
@@ -315,19 +317,9 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
 
           <div
             v-if="!usesBubbleShell"
-            class="mt-1 px-1 text-[10.5px] text-[var(--fg-quaternary)] leading-none tabular-nums"
+            class="mt-1 px-1 text-[11px] text-[var(--fg-quaternary)] leading-none tabular-nums"
           >
             {{ bubbleTime }}
-          </div>
-
-          <!-- Hover Message ID Tag -->
-          <div
-            class="pointer-events-none absolute top-1/2 z-10 items-center opacity-0 transition-opacity duration-150 hidden md:flex -translate-y-1/2 group-hover:opacity-100"
-            :class="isOwnMessage ? 'right-full mr-2' : 'left-full ml-2'"
-          >
-            <span class="inline-flex items-center border border-[var(--border-subtle)] rounded-[6px] bg-[var(--surface-panel)] px-1.5 py-0.5 text-[10.5px] text-[var(--fg-quaternary)] font-mono shadow-[var(--shadow-xs)]">
-              #{{ message.platformMessageId }}
-            </span>
           </div>
         </div>
       </div>

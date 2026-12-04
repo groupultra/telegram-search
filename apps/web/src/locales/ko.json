@@ -4,6 +4,9 @@
     "cancel": "취소",
     "confirm": "확인",
     "clear": "지우기",
+    "loading": "불러오는 중...",
+    "loadMore": "더 보기",
+    "retry": "다시 시도",
     "unknown": "알 수 없음",
     "unknownChat": "알 수 없는 채팅"
   },

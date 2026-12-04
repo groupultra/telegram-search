@@ -4,6 +4,9 @@
     "cancel": "取消",
     "confirm": "确认",
     "clear": "清除",
+    "loading": "加载中...",
+    "loadMore": "加载更多",
+    "retry": "重试",
     "unknown": "未知",
     "unknownChat": "未知会话"
   },

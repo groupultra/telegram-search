@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { ContextTarget } from '../components/home/ContextReaderPane.vue'
+import type { CoreRetrievalMessages } from '@tg-search/core/types'
+
+import type { SearchSelectionTarget } from '../components/home/SearchResultsStream.vue'
 import type { HomeMode } from '../components/home/UnifiedOmnibox.vue'
 import type { SearchMode } from '../utils/search-dialog'
 
@@ -10,17 +12,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import ConversationReader from '../components/ConversationReader.vue'
 import ArchiveStatusStrip from '../components/home/ArchiveStatusStrip.vue'
 import AskAiStream from '../components/home/AskAiStream.vue'
-import ContextReaderPane from '../components/home/ContextReaderPane.vue'
 import SearchResultsStream from '../components/home/SearchResultsStream.vue'
 import UnifiedOmnibox from '../components/home/UnifiedOmnibox.vue'
-import MinimalNav from '../components/layout/MinimalNav.vue'
+import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
 import { useSearchDialogResults } from '../composables/use-search-dialog-results'
 import { useArchiveStatusStore } from '../stores/archive-status'
+import { formatShortTime } from '../utils/format-short-time'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
@@ -37,8 +40,10 @@ const askStreamRef = ref<InstanceType<typeof AskAiStream> | null>(null)
 const query = ref('')
 const mode = ref<HomeMode>('all')
 const selectedChatIds = ref<number[]>([])
-const activeContext = ref<ContextTarget | null>(null)
+const activeTarget = ref<SearchSelectionTarget | null>(null)
+const activeAiSources = ref<CoreRetrievalMessages[]>([])
 const hasStartedAsk = ref(false)
+const mobileContextOpen = ref(false)
 
 const searchMode = computed<SearchMode>(() => {
   if (mode.value === 'messages' || mode.value === 'photos')
@@ -95,6 +100,75 @@ const isOmniboxLoading = computed(() =>
   mode.value === 'ask' ? isAiLoading.value : isSearchLoading.value,
 )
 
+// In Ask mode, show the first question inside the top search input so it isn't duplicated
+const displayedQuery = computed({
+  get: () => {
+    if (mode.value === 'ask' && !query.value && aiMessages.value.length > 0) {
+      const firstUser = aiMessages.value.find(m => m.role === 'user')
+      if (firstUser)
+        return firstUser.content
+    }
+    return query.value
+  },
+  set: (v: string) => {
+    query.value = v
+  },
+})
+
+// Citation number map (platformMessageId -> 1-based index) for hanging gutter markers in Right Folio
+const activeCitationMap = computed<Record<string, number>>(() => {
+  if (mode.value !== 'ask' || !activeTarget.value)
+    return {}
+  const map: Record<string, number> = {}
+  activeAiSources.value.forEach((src, idx) => {
+    if (String(src.chatId) === activeTarget.value?.chatId) {
+      map[String(src.platformMessageId)] = idx + 1
+    }
+  })
+  return map
+})
+
+const recentChats = computed(() => chats.value.slice(0, 5))
+
+// Zero-click context: auto-select first search result immediately when results arrive
+watch(filteredMessages, (list) => {
+  if (mode.value === 'ask')
+    return
+  if (list.length > 0) {
+    const stillValid = activeTarget.value && list.some(
+      m => String(m.chatId) === activeTarget.value?.chatId && String(m.platformMessageId) === activeTarget.value?.messageId,
+    )
+    if (!stillValid) {
+      const first = list[0]
+      activeTarget.value = {
+        chatId: String(first.chatId),
+        messageId: String(first.platformMessageId),
+        messageUuid: first.uuid,
+        chatName: first.chatName ?? undefined,
+      }
+    }
+  }
+}, { immediate: true })
+
+// Zero-click context for Ask AI: auto-select first source citation when sources arrive
+function handleSourcesUpdated(sources: CoreRetrievalMessages[]) {
+  activeAiSources.value = sources
+  if (mode.value !== 'ask' || sources.length === 0)
+    return
+  const stillValid = activeTarget.value && sources.some(
+    s => String(s.chatId) === activeTarget.value?.chatId && String(s.platformMessageId) === activeTarget.value?.messageId,
+  )
+  if (!stillValid) {
+    const first = sources[0]
+    activeTarget.value = {
+      chatId: String(first.chatId),
+      messageId: String(first.platformMessageId),
+      messageUuid: first.uuid,
+      chatName: first.chatName ?? undefined,
+    }
+  }
+}
+
 function parseChatIdsParam(raw: unknown): number[] {
   const str = Array.isArray(raw) ? raw.join(',') : (typeof raw === 'string' ? raw : '')
   if (!str)
@@ -109,19 +183,16 @@ function parseChatIdsParam(raw: unknown): number[] {
 
 function syncFromRouteQuery() {
   const qMode = route.query.mode
-  if (qMode === 'all' || qMode === 'messages' || qMode === 'photos' || qMode === 'ask') {
+  if (qMode === 'all' || qMode === 'messages' || qMode === 'photos' || qMode === 'ask')
     mode.value = qMode
-  }
 
   const qText = typeof route.query.q === 'string' ? route.query.q : ''
-  if (qText) {
+  if (qText)
     query.value = qText
-  }
 
   const qChats = parseChatIdsParam(route.query.chatIds)
-  if (qChats.length > 0) {
+  if (qChats.length > 0)
     selectedChatIds.value = qChats
-  }
 }
 
 watch(() => route.query, syncFromRouteQuery, { immediate: true })
@@ -132,7 +203,7 @@ async function handleSubmit() {
     return
 
   if (mode.value === 'ask') {
-    query.value = ''
+    aiChatStore.clearChat()
     hasStartedAsk.value = true
     await nextTick()
     await askStreamRef.value?.ask(trimmed)
@@ -144,7 +215,7 @@ async function handleEscalateToAi() {
   mode.value = 'ask'
   if (!currentQuery)
     return
-  query.value = ''
+  aiChatStore.clearChat()
   hasStartedAsk.value = true
   await nextTick()
   await askStreamRef.value?.ask(currentQuery)
@@ -152,7 +223,9 @@ async function handleEscalateToAi() {
 
 function handleClear() {
   query.value = ''
-  activeContext.value = null
+  activeTarget.value = null
+  activeAiSources.value = []
+  mobileContextOpen.value = false
   hasStartedAsk.value = false
   if (mode.value === 'ask') {
     aiChatStore.clearChat()
@@ -161,23 +234,38 @@ function handleClear() {
   void nextTick(() => omniboxRef.value?.focus())
 }
 
-function handleScopeChat(chatId: number) {
-  selectedChatIds.value = [chatId]
-  void nextTick(() => omniboxRef.value?.focus())
+function handleSelectTarget(target: SearchSelectionTarget) {
+  activeTarget.value = target
+  mobileContextOpen.value = true
 }
 
-function handleOpenChat(chatId: number) {
+function openChat(chatId: number) {
   void router.push(`/chat/${chatId}`)
 }
 
-function handleSelectContext(target: ContextTarget) {
-  activeContext.value = target
+function formatRecentDate(date?: Date | string | number) {
+  return formatShortTime(date, { locale: locale.value, yesterdayLabel: t('nav.yesterday') })
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && activeContext.value) {
+  const tag = (event.target as HTMLElement | null)?.tagName
+  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA'
+
+  if (event.key === '/' && !isTyping) {
     event.preventDefault()
-    activeContext.value = null
+    omniboxRef.value?.focus()
+    return
+  }
+
+  if (event.key === 'Escape') {
+    if (mobileContextOpen.value) {
+      mobileContextOpen.value = false
+      return
+    }
+    if (isActiveView.value) {
+      event.preventDefault()
+      handleClear()
+    }
   }
 }
 
@@ -193,106 +281,127 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="h-full flex flex-col overflow-hidden bg-[var(--surface-panel)]">
-    <!-- Whisper-quiet borderless top navigation -->
-    <MinimalNav>
-      <template v-if="isActiveView" #right>
-        <button
-          type="button"
-          class="cursor-pointer rounded-[7px] px-2 py-1 text-xs text-[var(--fg-tertiary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
-          @click="handleClear"
-        >
-          {{ t('home.clearSession') }}
-        </button>
-      </template>
-    </MinimalNav>
-
-    <!-- IDLE STATE: Serene centered Memory & Search Canvas -->
+  <!-- FOLIO GEOMETRY (50/50 split: 720 | 720 at 1440px, seam stays at 50% on ultrawide) -->
+  <div class="grid grid-cols-1 h-full overflow-hidden bg-[var(--surface-panel)] md:grid-cols-2">
+    <!-- LEFT FOLIO (720px, hugs seam on >1440px) -->
     <div
-      v-if="!isActiveView"
-      class="flex flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-16 pt-4 md:px-8"
+      class="min-h-0 flex flex-col overflow-hidden"
+      :class="isActiveView ? 'md:border-r md:border-[var(--border-subtle)]' : ''"
     >
-      <div class="max-w-[660px] w-full space-y-8">
-        <div>
-          <h1 class="text-[28px] text-[var(--fg-primary)] font-medium leading-tight tracking-[-0.03em] sm:text-[32px]">
-            {{ t('home.headline') }}
-          </h1>
+      <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
+        <!-- Fixed left-column navigation (x=32 logo, x=96 text) -->
+        <LeftNavLine />
+
+        <!-- Omnibox shifts smoothly from y≈280 (idle) to y=72 (active) -->
+        <div :class="isActiveView ? 'pt-2' : 'pt-16 md:pt-[216px]'">
+          <UnifiedOmnibox
+            ref="omniboxRef"
+            v-model="displayedQuery"
+            v-model:mode="mode"
+            v-model:selected-chat-ids="selectedChatIds"
+            :chats="chats"
+            :active="isActiveView"
+            :loading="isOmniboxLoading"
+            @submit="handleSubmit"
+            @clear="handleClear"
+          />
         </div>
 
-        <UnifiedOmnibox
-          ref="omniboxRef"
-          v-model="query"
-          v-model:mode="mode"
-          v-model:selected-chat-ids="selectedChatIds"
-          :chats="chats"
-          :loading="isOmniboxLoading"
-          @submit="handleSubmit"
-          @clear="handleClear"
-        />
+        <!-- IDLE LEFT: Up to 5 recent chats (pure text) + mobile inline status -->
+        <div
+          v-if="!isActiveView"
+          class="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-10 md:pl-[96px] md:pr-[64px]"
+        >
+          <div v-if="recentChats.length > 0" class="space-y-1">
+            <button
+              v-for="chat in recentChats"
+              :key="chat.id"
+              type="button"
+              class="w-full flex cursor-pointer items-baseline justify-between gap-4 py-2 text-left transition-colors hover:text-[var(--fg-primary)]"
+              @click="openChat(chat.id)"
+            >
+              <span class="truncate text-[15px] text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)]">
+                {{ chat.name }}
+              </span>
+              <span class="shrink-0 text-[12px] text-[var(--fg-quaternary)] tabular-nums">
+                {{ formatRecentDate(chat.lastMessageDate) }}
+              </span>
+            </button>
+          </div>
 
-        <ArchiveStatusStrip
-          @scope-chat="handleScopeChat"
-          @open-chat="handleOpenChat"
-        />
-      </div>
-    </div>
+          <!-- Mobile-only archive status underneath recent chats -->
+          <div class="mt-10 border-t border-[var(--border-subtle)] pt-8 md:hidden">
+            <ArchiveStatusStrip />
+          </div>
+        </div>
 
-    <!-- ACTIVE STATE: Docked Omnibox + Unified Stream + Inline Slide-In Context Reader -->
-    <template v-else>
-      <UnifiedOmnibox
-        ref="omniboxRef"
-        v-model="query"
-        v-model:mode="mode"
-        v-model:selected-chat-ids="selectedChatIds"
-        :chats="chats"
-        :loading="isOmniboxLoading"
-        docked
-        @submit="handleSubmit"
-        @clear="handleClear"
-      />
-
-      <div class="relative min-h-0 flex flex-1 overflow-hidden">
-        <!-- Primary Search / Ask Stream -->
-        <div class="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <!-- ACTIVE LEFT: Search Results or Ask AI Stream -->
+        <template v-else>
           <AskAiStream
             v-if="mode === 'ask'"
             ref="askStreamRef"
             :selected-chat-ids="selectedChatIds"
-            :active-context="activeContext"
-            @select-context="handleSelectContext"
+            :active-target="activeTarget"
+            @select-target="handleSelectTarget"
+            @sources-updated="handleSourcesUpdated"
           />
 
-          <SearchResultsStream
-            v-else
-            :keyword="query"
-            :mode="mode"
-            :messages="filteredMessages"
-            :photos="filteredPhotos"
-            :is-loading="isSearchLoading"
-            :is-loading-more-messages="isLoadingMoreMessages"
-            :is-loading-more-photos="isLoadingMorePhotos"
-            :messages-has-more="messagesHasMore"
-            :photos-has-more="photosHasMore"
-            :active-context="activeContext"
-            @select-context="handleSelectContext"
-            @escalate-to-ai="handleEscalateToAi"
-            @load-more-messages="loadMoreMessages"
-            @load-more-photos="loadMorePhotos"
-          />
+          <div v-else class="min-h-0 flex-1 overflow-y-auto">
+            <SearchResultsStream
+              :keyword="query"
+              :mode="mode"
+              :messages="filteredMessages"
+              :photos="filteredPhotos"
+              :is-loading="isSearchLoading"
+              :is-loading-more-messages="isLoadingMoreMessages"
+              :is-loading-more-photos="isLoadingMorePhotos"
+              :messages-has-more="messagesHasMore"
+              :photos-has-more="photosHasMore"
+              :active-target="activeTarget"
+              @select-target="handleSelectTarget"
+              @escalate-to-ai="handleEscalateToAi"
+              @load-more-messages="loadMoreMessages"
+              @load-more-photos="loadMorePhotos"
+            />
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- RIGHT FOLIO (720px, starts at y=0 full height, hugs seam on >1440px) -->
+    <div
+      class="min-h-0 flex-col overflow-hidden"
+      :class="mobileContextOpen && activeTarget ? 'fixed inset-0 z-30 flex bg-[var(--surface-panel)] md:static' : 'hidden md:flex'"
+    >
+      <div class="mr-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
+        <!-- IDLE RIGHT: 2×2 40px Archive Telemetry on same seamless paper (x=840 & x=1120) -->
+        <div
+          v-if="!isActiveView"
+          class="flex-1 overflow-y-auto pl-[120px] pr-[64px] pt-[280px]"
+        >
+          <ArchiveStatusStrip />
         </div>
 
-        <!-- Inline Slide-In Context Reader (anchored right beside results or AI citations) -->
+        <!-- ACTIVE RIGHT: Unified Conversation Reader (zero-click context!) -->
+        <ConversationReader
+          v-else-if="activeTarget"
+          :chat-id="activeTarget.chatId"
+          :target-message-id="activeTarget.messageId"
+          :target-message-uuid="activeTarget.messageUuid"
+          :chat-name-fallback="activeTarget.chatName"
+          :citation-map="activeCitationMap"
+          show-chat-link-header
+          class="min-h-0 flex-1"
+          @close-mobile="mobileContextOpen = false"
+        />
+
         <div
-          v-if="activeContext"
-          class="absolute inset-0 z-20 h-full flex flex-col bg-[var(--surface-panel)] md:static lg:w-[480px] md:w-[440px] md:shrink-0"
+          v-else
+          class="flex flex-1 items-center justify-center px-[40px] text-[13px] text-[var(--fg-quaternary)]"
         >
-          <ContextReaderPane
-            :target="activeContext"
-            class="min-h-0 flex-1"
-            @close="activeContext = null"
-          />
+          {{ isOmniboxLoading ? t('common.loading') : '' }}
         </div>
       </div>
-    </template>
+    </div>
   </div>
 </template>

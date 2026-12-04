@@ -93,3 +93,14 @@ html.dark {
     display: none;
   }
 }
+
+/* Keep AI answers in the exact same sans-serif family as the rest of the app */
+.assistant-message,
+.assistant-message * {
+  font-family: var(--font-sans) !important;
+}
+
+.assistant-message code,
+.assistant-message pre {
+  font-family: var(--font-mono) !important;
+}

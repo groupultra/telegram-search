@@ -14,10 +14,14 @@ interface Props {
   onScrollToBottom?: () => LoadStatus | Promise<LoadStatus>
   autoScrollToBottom?: boolean
   debug?: boolean
+  citationMap?: Record<string, number>
+  highlightedMessageId?: string
+  contentPaddingClass?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   autoScrollToBottom: true,
+  contentPaddingClass: 'px-5 pb-20 pt-4 md:px-[40px]',
 })
 
 const emit = defineEmits<{
@@ -378,7 +382,8 @@ defineExpose({
   <div class="relative h-full overflow-hidden">
     <div
       ref="scrollContainerRef"
-      class="h-full overflow-y-auto pb-24 pt-3"
+      class="h-full overflow-y-auto"
+      :class="props.contentPaddingClass"
       style="overflow-anchor: auto;"
     >
       <div ref="topSentinelRef" class="h-px w-full shrink-0" style="overflow-anchor: none;" />
@@ -391,9 +396,9 @@ defineExpose({
       >
         <div
           v-if="shouldShowDateDivider(index)"
-          class="mx-auto my-4 max-w-[820px] flex items-center justify-center px-4"
+          class="mx-auto my-5 max-w-[640px] flex items-center justify-center"
         >
-          <span class="border border-[var(--border-subtle)] rounded-full bg-[var(--surface-subtle)] px-3 py-0.5 text-[11px] text-[var(--fg-tertiary)] font-medium">
+          <span class="text-[12px] text-[var(--fg-quaternary)]">
             {{ formatDateDivider(message.platformTimestamp) }}
           </span>
         </div>
@@ -402,6 +407,8 @@ defineExpose({
           :message="message"
           :previous-message="messages[index - 1]"
           :next-message="messages[index + 1]"
+          :citation-number="props.citationMap?.[message.platformMessageId]"
+          :highlighted="props.highlightedMessageId === message.platformMessageId"
         />
       </div>
       <div ref="bottomSentinelRef" class="h-px w-full shrink-0" style="overflow-anchor: none;" />

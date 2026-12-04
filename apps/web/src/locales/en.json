@@ -4,6 +4,9 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "clear": "Clear",
+    "loading": "Loading...",
+    "loadMore": "Load more",
+    "retry": "Retry",
     "unknown": "Unknown",
     "unknownChat": "Unknown Chat"
   },

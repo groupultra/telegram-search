@@ -10,34 +10,34 @@
   --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: "Geist Mono", "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* 4-Layer Neutral Surfaces (Light: Alabaster & Graphite) */
-  --surface-canvas: #f8f8f9;
+  /* 2-Layer Neutral Surfaces (Light: Paper & Band) */
+  --surface-canvas: #ffffff;
   --surface-panel: #ffffff;
-  --surface-subtle: #f3f3f5;
-  --surface-muted: #e8e8ec;
+  --surface-subtle: #f6f6f7;
+  --surface-muted: #ededf0;
   --surface-elevated: #ffffff;
-  --surface-hover: rgba(15, 15, 20, 0.04);
-  --surface-active: rgba(15, 15, 20, 0.075);
+  --surface-hover: #f6f6f7;
+  --surface-active: #ededf0;
 
   /* Hairline Borders */
-  --border-subtle: rgba(15, 15, 20, 0.075);
-  --border-default: rgba(15, 15, 20, 0.12);
-  --border-strong: rgba(15, 15, 20, 0.22);
+  --border-subtle: #e8e8eb;
+  --border-default: #dcdce0;
+  --border-strong: #c8c8ce;
 
-  /* 4-Step Text Ladder */
-  --fg-primary: #111115;
-  --fg-secondary: #50505b;
-  --fg-tertiary: #767684;
-  --fg-quaternary: #a0a0ad;
+  /* Text Ladder */
+  --fg-primary: #111113;
+  --fg-secondary: #6b6b72;
+  --fg-tertiary: #8c8c94;
+  --fg-quaternary: #a1a1a8;
 
   /* Accent: Default Monochrome (Ink) */
-  --accent-solid: #141418;
-  --accent-solid-hover: #27272e;
-  --accent-fg: #fafafa;
-  --accent-soft: rgba(20, 20, 24, 0.075);
-  --accent-soft-hover: rgba(20, 20, 24, 0.12);
-  --accent-soft-fg: #141418;
-  --accent-ring: rgba(20, 20, 24, 0.22);
+  --accent-solid: #111113;
+  --accent-solid-hover: #27272c;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(17, 17, 19, 0.06);
+  --accent-soft-hover: rgba(17, 17, 19, 0.1);
+  --accent-soft-fg: #111113;
+  --accent-ring: rgba(17, 17, 19, 0.18);
 
   /* Semantic Statuses */
   --status-success: #059669;
@@ -90,34 +90,34 @@
   --ring: 240 9% 15%;
 
   /* Chat Bubble Tokens (Light) */
-  --bubble-incoming-bg: #f3f3f6;
-  --bubble-incoming-fg: #111115;
-  --bubble-incoming-border: rgba(15, 15, 20, 0.06);
-  --bubble-incoming-meta: rgba(17, 17, 21, 0.45);
-  --bubble-own-bg: var(--accent-solid);
-  --bubble-own-fg: var(--accent-fg);
-  --bubble-own-meta: rgba(255, 255, 255, 0.65);
+  --bubble-incoming-bg: #f6f6f7;
+  --bubble-incoming-fg: #111113;
+  --bubble-incoming-border: transparent;
+  --bubble-incoming-meta: #a1a1a8;
+  --bubble-own-bg: #111113;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.58);
 
   text-autospace: normal;
 }
 
 .dark {
-  /* 4-Layer Neutral Surfaces (Dark: Obsidian & Zinc) */
-  --surface-canvas: #0c0c0e;
-  --surface-panel: #111114;
-  --surface-subtle: #18181d;
-  --surface-muted: #222229;
-  --surface-elevated: #19191f;
-  --surface-hover: rgba(255, 255, 255, 0.05);
-  --surface-active: rgba(255, 255, 255, 0.09);
+  /* 2-Layer Neutral Surfaces (Dark: Obsidian & Band) */
+  --surface-canvas: #0e0e10;
+  --surface-panel: #0e0e10;
+  --surface-subtle: #17171a;
+  --surface-muted: #202025;
+  --surface-elevated: #17171a;
+  --surface-hover: #17171a;
+  --surface-active: #202025;
 
   /* Hairline Borders */
-  --border-subtle: rgba(255, 255, 255, 0.075);
-  --border-default: rgba(255, 255, 255, 0.12);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-subtle: #26262b;
+  --border-default: #323238;
+  --border-strong: #46464f;
 
-  /* 4-Step Text Ladder */
-  --fg-primary: #f4f4f6;
+  /* Text Ladder */
+  --fg-primary: #ededef;
   --fg-secondary: #a1a1ae;
   --fg-tertiary: #71717e;
   --fg-quaternary: #4e4e5a;
