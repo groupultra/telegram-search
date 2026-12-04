@@ -237,7 +237,18 @@ export function createMessageResolverService(
     await runPhase('pre-persist')
 
     // Persist messages and hydrate DB-assigned UUIDs & timestamps before enrich/index phases.
-    const recordedMessages = await chatMessageModels.recordMessages(ctx.getDB(), accountId, coreMessages)
+    // During targeted reprocessing (options.resolvers), preserve existing media/links belonging
+    // to resolvers that are intentionally skipped so we never overwrite resolved metadata with
+    // fresh Telegram placeholders.
+    const isTargetedReprocess = Boolean(options.resolvers && options.resolvers.length > 0)
+    const preserveMedia = isTargetedReprocess && !options.resolvers!.includes('media')
+    const preserveLinks = isTargetedReprocess && !options.resolvers!.includes('link')
+    const recordedMessages = await chatMessageModels.recordMessages(
+      ctx.getDB(),
+      accountId,
+      coreMessages,
+      preserveMedia || preserveLinks ? { preserveMedia, preserveLinks } : undefined,
+    )
 
     const messageRecordMap = new Map<string, typeof recordedMessages[number]>()
     for (const msg of recordedMessages) {
@@ -251,6 +262,12 @@ export function createMessageResolverService(
         msg.createdAt = record.created_at ?? msg.createdAt
         msg.updatedAt = record.updated_at ?? msg.updatedAt
         msg.deletedAt = record.deleted_at ?? msg.deletedAt
+        if (preserveMedia && Array.isArray(record.media) && record.media.length > 0) {
+          msg.media = record.media
+        }
+        if (preserveLinks && Array.isArray(record.links) && record.links.length > 0) {
+          msg.links = record.links
+        }
       }
     }
 

@@ -288,6 +288,53 @@ describe('message-resolver pipeline & middlewares', () => {
     expect(ran).toEqual(['link'])
   })
 
+  it('preserves existing media and links during targeted reprocessing of another resolver', async () => {
+    // Regression: targeted reprocessing previously upserted fresh Telegram placeholders
+    // and wiped persisted media (queryId) and resolved links belonging to skipped resolvers.
+    const { registry, service } = setupService((settings) => {
+      settings.messageProcessing.capabilities['photo-embedding'] = { mode: 'off', chatIds: [], folderIds: [], chatTypes: [] }
+    })
+
+    const persistedMedia = [{ messageUUID: 'db-uuid-101-1', type: 'photo' as const, platformId: 'p1', queryId: 'stored-photo-id' }]
+    const persistedLinks = [{ url: 'https://example.com', title: 'Example' }]
+
+    const recordSpy = vi.spyOn(chatMessageModels, 'recordMessages').mockImplementationOnce(async (_db, _accountId, msgs) => {
+      return msgs.map(m => ({
+        id: `db-uuid-${m.chatId}-${m.platformMessageId}`,
+        in_chat_id: m.chatId,
+        platform_message_id: m.platformMessageId,
+        media: persistedMedia,
+        links: persistedLinks,
+        created_at: 1000,
+        updated_at: 1000,
+        deleted_at: null,
+      })) as any
+    })
+
+    let receivedMedia: unknown
+    registry.register('photo-embedding', {
+      phase: 'index',
+      dependsOn: ['media'],
+      run: async (opts) => {
+        receivedMedia = opts.messages[0]?.media
+        return Ok([])
+      },
+    })
+
+    await service.processMessages(
+      [makeTelegramMessage(1, 101, 'photo caption')],
+      { source: 'reprocess', resolvers: ['photo-embedding'], forceRefetch: true },
+    )
+
+    expect(recordSpy).toHaveBeenCalledWith(
+      expect.anything(),
+      'account-1',
+      expect.any(Array),
+      { preserveMedia: true, preserveLinks: true },
+    )
+    expect(receivedMedia).toEqual(persistedMedia)
+  })
+
   it('supports custom resolver middlewares in the pipeline', async () => {
     const events: string[] = []
     const customMiddleware: ResolverMiddleware = async (execCtx, next) => {

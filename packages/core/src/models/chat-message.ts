@@ -45,6 +45,7 @@ async function recordMessages(
   tx: CoreTransaction | CoreDB,
   accountId: string,
   messages: CoreMessage[],
+  options: { preserveMedia?: boolean, preserveLinks?: boolean } = {},
 ): Promise<DBInsertMessage[]> {
   if (messages.length === 0) {
     return []
@@ -102,8 +103,17 @@ async function recordMessages(
         is_reply: sql`excluded.is_reply`,
         reply_to_id: sql`excluded.reply_to_id`,
         reply_to_name: sql`excluded.reply_to_name`,
-        media: sql`excluded.media`,
-        links: sql`excluded.links`,
+        media: options.preserveMedia ? chatMessagesTable.media : sql`excluded.media`,
+        // Links: preserve existing resolved links when the incoming payload has none
+        // (e.g. targeted media reprocessing or other resolvers emitting StorageRecordMessages).
+        links: options.preserveLinks
+          ? chatMessagesTable.links
+          : sql`CASE
+          WHEN excluded.links IS NOT NULL
+               AND jsonb_array_length(excluded.links) > 0
+          THEN excluded.links
+          ELSE ${chatMessagesTable.links}
+        END`,
 
         // User UUID: update if not null
         from_user_uuid: sql`COALESCE(excluded.from_user_uuid, ${chatMessagesTable.from_user_uuid})`,
