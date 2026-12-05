@@ -22,10 +22,12 @@ const props = defineProps({
     default: undefined,
   },
 })
+
 const emits = defineEmits<{
   'update:modelValue': [payload: boolean]
   'update:checked': [payload: boolean]
 }>()
+
 const uncontrolledValue = ref(props.defaultValue ?? false)
 
 const checkedValue = computed({
@@ -57,7 +59,8 @@ function handleUpdate(value: boolean) {
     role="switch"
     type="button"
     :class="cn(
-      'peer inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-[background-color,box-shadow] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input',
+      'peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45',
+      checkedValue ? 'bg-[var(--accent-solid)]' : 'bg-[var(--surface-muted)] border border-[var(--border-default)]',
       props.class,
     )"
     @click="handleUpdate(!checkedValue)"
@@ -65,7 +68,12 @@ function handleUpdate(value: boolean) {
     <span
       aria-hidden="true"
       :data-state="checkedValue ? 'checked' : 'unchecked'"
-      :class="cn('pointer-events-none block h-5 w-5 rounded-full bg-background shadow-lg ring-0 transition-transform duration-200 ease-out will-change-transform data-[state=checked]:translate-x-5 data-[state=unchecked]:translate-x-0')"
+      :class="cn(
+        'pointer-events-none block h-3.75 w-3.75 rounded-full shadow-[var(--shadow-xs)] transition-transform duration-200 ease-out will-change-transform',
+        checkedValue
+          ? 'translate-x-4 bg-[var(--accent-fg)]'
+          : 'translate-x-0 bg-[var(--surface-panel)]',
+      )"
     />
   </button>
 </template>

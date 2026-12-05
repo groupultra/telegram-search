@@ -9,7 +9,7 @@ import { readOperationFields } from './operation'
 
 export const statsInputSchema = object({
   ...readOperationFields,
-  groupBy: optional(picklist(['month', 'chat', 'sender']), 'month'),
+  groupBy: optional(picklist(['day', 'month', 'chat', 'sender']), 'month'),
   timeZone: optional(string(), 'UTC'),
   chatIds: optional(array(string())),
   from: optional(number()),

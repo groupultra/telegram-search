@@ -20,7 +20,6 @@ import {
   SIGN_IN_PATH,
   submitConsent,
 } from '../../lib/server-auth'
-import { LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS } from '../login/styles'
 
 defineOptions({ layout: false })
 
@@ -73,8 +72,6 @@ onMounted(async () => {
       client.value = loadedClient
       accountConnected.value = loadedChats.accountConnected
       chats.value = loadedChats.chats
-      // Default to specific-chat selection when chats exist to minimize data exposure;
-      // fall back to all chats when the account has no synced or live chats yet.
       chatMode.value = loadedChats.chats.length > 0 ? 'selected' : 'all'
     }
     else {
@@ -82,7 +79,6 @@ onMounted(async () => {
     }
   }
   catch (cause) {
-    // The session expired between sign-in and consent; sign in again and return here.
     if (cause instanceof ServerAuthError && cause.status === 401)
       await router.replace({ path: SIGN_IN_PATH, query: { redirect: route.fullPath } })
     else
@@ -94,6 +90,8 @@ onMounted(async () => {
 })
 
 async function decide(accept: boolean) {
+  if (submitting.value !== undefined)
+    return
   submitting.value = accept ? 'accept' : 'deny'
   error.value = ''
   try {
@@ -120,17 +118,22 @@ async function decide(accept: boolean) {
 
 <template>
   <AuthCard
-    icon="i-lucide-shield-check"
     :title="t('serverAuth.consent.title', { client: client?.name ?? clientId })"
     :description="clientHost ? t('serverAuth.consent.from', { host: clientHost }) : t('serverAuth.consent.description')"
     :wide="needsChatScope"
   >
     <div class="space-y-6">
-      <p v-if="error" role="alert" class="border border-destructive/30 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+      <p
+        v-if="error"
+        role="alert"
+        class="border-l-2 border-[var(--status-danger)] pl-3 text-[13px] text-[var(--status-danger-fg)]"
+      >
         {{ error }}
       </p>
+
       <template v-if="client">
         <ScopeList :scopes="scopes" />
+
         <ChatGrantPicker
           v-if="needsChatScope"
           v-model:mode="chatMode"
@@ -140,27 +143,27 @@ async function decide(accept: boolean) {
           :account-connected="accountConnected"
           :disabled="submitting !== undefined"
         />
-        <p class="text-xs text-muted-foreground">
+
+        <p class="text-[12px] text-[var(--fg-tertiary)] leading-[18px]">
           {{ t('serverAuth.consent.notice') }}
         </p>
-        <div class="flex flex-col gap-3">
+
+        <div class="flex items-center gap-3">
           <Button
-            as="button"
             type="button"
+            variant="primary"
             size="lg"
-            :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS"
+            :loading="submitting === 'accept'"
             :disabled="!canAllow"
             @click="decide(true)"
           >
-            <span v-if="submitting === 'accept'" class="i-lucide-loader-2 mr-2 animate-spin" />
-            {{ t('serverAuth.consent.allow') }}
+            {{ submitting === 'accept' ? t('login.processing') : t('serverAuth.consent.allow') }}
           </Button>
+
           <Button
-            as="button"
             type="button"
-            variant="ghost"
+            variant="outline"
             size="lg"
-            class="w-full rounded-xl"
             :disabled="submitting !== undefined"
             @click="decide(false)"
           >

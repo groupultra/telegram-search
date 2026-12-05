@@ -11,7 +11,7 @@ interface Props {
   entityType?: 'chat' | 'user'
   fileId?: string | number
   name?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   ensureOnMount?: boolean
   forceRefresh?: boolean
 }

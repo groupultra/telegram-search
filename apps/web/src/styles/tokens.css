@@ -1,0 +1,430 @@
+/*
+ * Telegram Sky Design System Tokens (Option B · 晴空档案)
+ *
+ * Crisp pure-white reading surfaces paired with airy sky-mist secondary panes (light)
+ * and deep midnight ocean surfaces (dark), Telegram Sky Blue default accent,
+ * emerald-mint contribution heatmap, fresh 8-tone avatars, and curated accent overrides.
+ */
+
+:root {
+  /* Typography */
+  --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Crisp White & Sky-Mist Surfaces (Light) */
+  --surface-canvas: #f4f8fc;
+  --surface-panel: #ffffff;
+  --surface-subtle: #edf3f9;
+  --surface-muted: #dfe9f4;
+  --surface-elevated: #ffffff;
+  --surface-hover: #edf3f9;
+  --surface-active: #e2ecf6;
+  --ambient-glow: radial-gradient(560px 260px at 22% -4%, rgba(36, 129, 204, 0.08), transparent 72%);
+
+  /* Cool Sky-Slate Hairline Borders */
+  --border-subtle: #e2eaf3;
+  --border-default: #cfdce9;
+  --border-strong: #b6c8dc;
+
+  /* Ink-Navy Text Ladder */
+  --fg-primary: #0f1c2e;
+  --fg-secondary: #475a72;
+  --fg-tertiary: #73869e;
+  --fg-quaternary: #9aaab9;
+
+  /* Accent: Default Telegram Sky Blue */
+  --accent-solid: #2481cc;
+  --accent-solid-hover: #1c6eb3;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(36, 129, 204, 0.11);
+  --accent-soft-hover: rgba(36, 129, 204, 0.17);
+  --accent-soft-fg: #1b6db0;
+  --accent-ring: rgba(36, 129, 204, 0.28);
+
+  /* Semantic Statuses */
+  --status-success: #169873;
+  --status-success-soft: rgba(22, 152, 115, 0.11);
+  --status-success-fg: #127d5e;
+  --status-warning: #d97706;
+  --status-warning-soft: rgba(217, 119, 6, 0.12);
+  --status-warning-fg: #b45309;
+  --status-danger: #dc2626;
+  --status-danger-hover: #b91c1c;
+  --status-danger-soft: rgba(220, 38, 38, 0.09);
+  --status-danger-fg: #b91c1c;
+  --status-info: #2481cc;
+  --status-info-soft: rgba(36, 129, 204, 0.11);
+  --status-info-fg: #1b6db0;
+
+  /* Contribution Heatmap (Light: Crisp emerald-mint ramp harmonized with sky-mist) */
+  --heatmap-0: #e4edf6;
+  --heatmap-1: #b3e5d8;
+  --heatmap-2: #5cc9b0;
+  --heatmap-3: #229e87;
+  --heatmap-4: #116c5c;
+  --heatmap-border: rgba(15, 28, 46, 0.05);
+
+  /* 8-Tone Fresh Editorial Avatars (Light) */
+  --avatar-0-bg: #fde8e1;
+  --avatar-0-fg: #b84b2c;
+  --avatar-1-bg: #dcf4ea;
+  --avatar-1-fg: #147555;
+  --avatar-2-bg: #dceeff;
+  --avatar-2-fg: #1b65a6;
+  --avatar-3-bg: #fef0d3;
+  --avatar-3-fg: #9c610d;
+  --avatar-4-bg: #ebe4fb;
+  --avatar-4-fg: #5e3ca6;
+  --avatar-5-bg: #d9f3f5;
+  --avatar-5-fg: #126d78;
+  --avatar-6-bg: #fce2ea;
+  --avatar-6-fg: #ab3157;
+  --avatar-7-bg: #e5ecfa;
+  --avatar-7-fg: #3a569c;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius: 0.5rem;
+
+  /* Crisp Subtle Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 28, 46, 0.045);
+  --shadow-sm: 0 1px 3px rgba(15, 28, 46, 0.06), 0 1px 2px rgba(15, 28, 46, 0.04);
+  --shadow-md: 0 6px 20px -4px rgba(15, 28, 46, 0.1), 0 2px 6px -2px rgba(15, 28, 46, 0.05);
+  --shadow-overlay: 0 20px 50px -12px rgba(15, 28, 46, 0.16), 0 4px 16px -4px rgba(15, 28, 46, 0.08);
+  --shadow-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+
+  /* Compatibility mappings for shadcn / UnoCSS utilities */
+  --background: 0 0% 100%;
+  --foreground: 215 51% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 215 51% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 215 51% 12%;
+  --primary: 207 70% 47%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 46% 95%;
+  --secondary-foreground: 215 51% 14%;
+  --muted: 211 45% 92%;
+  --muted-foreground: 213 18% 53%;
+  --accent: 210 46% 95%;
+  --accent-foreground: 215 51% 14%;
+  --destructive: 0 74% 50%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 212 39% 92%;
+  --input: 210 35% 86%;
+  --ring: 207 70% 47%;
+
+  /* Chat Bubble Tokens (Light) */
+  --bubble-incoming-bg: #eef3f9;
+  --bubble-incoming-fg: #0f1c2e;
+  --bubble-incoming-border: transparent;
+  --bubble-incoming-meta: #7d90a8;
+  --bubble-own-bg: #2481cc;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.74);
+
+  text-autospace: normal;
+}
+
+.dark {
+  /* Deep Midnight Ocean Surfaces (Dark) */
+  --surface-canvas: #131a24;
+  --surface-panel: #0e131b;
+  --surface-subtle: #192230;
+  --surface-muted: #212d3f;
+  --surface-elevated: #17202d;
+  --surface-hover: #1b2534;
+  --surface-active: #233043;
+  --ambient-glow: radial-gradient(560px 260px at 22% -4%, rgba(77, 163, 232, 0.14), transparent 72%);
+
+  /* Midnight Slate Hairline Borders */
+  --border-subtle: #202b3b;
+  --border-default: #2c3b50;
+  --border-strong: #3e526d;
+
+  /* Crisp Cool-White Text Ladder */
+  --fg-primary: #edf4fc;
+  --fg-secondary: #9eb2c9;
+  --fg-tertiary: #6f849c;
+  --fg-quaternary: #4b5f75;
+
+  /* Accent: Default Telegram Sky Blue (Dark) */
+  --accent-solid: #4da3e8;
+  --accent-solid-hover: #67b3ef;
+  --accent-fg: #071524;
+  --accent-soft: rgba(77, 163, 232, 0.16);
+  --accent-soft-hover: rgba(77, 163, 232, 0.24);
+  --accent-soft-fg: #7bc0f5;
+  --accent-ring: rgba(77, 163, 232, 0.34);
+
+  /* Semantic Statuses (Dark) */
+  --status-success: #2cc498;
+  --status-success-soft: rgba(44, 196, 152, 0.15);
+  --status-success-fg: #5ae0b9;
+  --status-warning: #f59e0b;
+  --status-warning-soft: rgba(245, 158, 11, 0.15);
+  --status-warning-fg: #fbbf24;
+  --status-danger: #ef4444;
+  --status-danger-hover: #f87171;
+  --status-danger-soft: rgba(239, 68, 68, 0.15);
+  --status-danger-fg: #f87171;
+  --status-info: #4da3e8;
+  --status-info-soft: rgba(77, 163, 232, 0.16);
+  --status-info-fg: #7bc0f5;
+
+  /* Contribution Heatmap (Dark: Crisp emerald-mint ramp) */
+  --heatmap-0: #1b2432;
+  --heatmap-1: #153d38;
+  --heatmap-2: #1c6359;
+  --heatmap-3: #279484;
+  --heatmap-4: #4ad1bc;
+  --heatmap-border: rgba(237, 244, 252, 0.04);
+
+  /* 8-Tone Fresh Editorial Avatars (Dark) */
+  --avatar-0-bg: #3b231c;
+  --avatar-0-fg: #f5a084;
+  --avatar-1-bg: #15362c;
+  --avatar-1-fg: #6cdbb6;
+  --avatar-2-bg: #182f47;
+  --avatar-2-fg: #7ac0fa;
+  --avatar-3-bg: #3a2d15;
+  --avatar-3-fg: #f2c36b;
+  --avatar-4-bg: #2d2244;
+  --avatar-4-fg: #bfa0f5;
+  --avatar-5-bg: #14343b;
+  --avatar-5-fg: #6cd4de;
+  --avatar-6-bg: #3d1f2d;
+  --avatar-6-fg: #f594b4;
+  --avatar-7-bg: #1f2b45;
+  --avatar-7-fg: #9bb5f5;
+
+  /* Elevation Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.46);
+  --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.62);
+  --shadow-overlay: 0 24px 64px -12px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(237, 244, 252, 0.08);
+  --shadow-inset-top: inset 0 1px 0 rgba(237, 244, 252, 0.06);
+
+  /* Compatibility mappings for shadcn / UnoCSS utilities */
+  --background: 217 32% 8%;
+  --foreground: 212 68% 96%;
+  --card: 215 32% 13%;
+  --card-foreground: 212 68% 96%;
+  --popover: 215 32% 13%;
+  --popover-foreground: 212 68% 96%;
+  --primary: 207 77% 61%;
+  --primary-foreground: 211 67% 8%;
+  --secondary: 217 31% 14%;
+  --secondary-foreground: 212 68% 96%;
+  --muted: 216 31% 19%;
+  --muted-foreground: 212 20% 52%;
+  --accent: 217 31% 16%;
+  --accent-foreground: 212 68% 96%;
+  --destructive: 0 72% 55%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 216 29% 18%;
+  --input: 215 29% 24%;
+  --ring: 207 77% 61%;
+
+  /* Chat Bubble Tokens (Dark) */
+  --bubble-incoming-bg: #192230;
+  --bubble-incoming-fg: #edf4fc;
+  --bubble-incoming-border: rgba(237, 244, 252, 0.07);
+  --bubble-incoming-meta: rgba(237, 244, 252, 0.46);
+  --bubble-own-bg: #2481cc;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.74);
+}
+
+/* ============================================================================
+ * Curated Accent Theme Overrides
+ * ============================================================================ */
+
+:root[data-accent="terracotta"] {
+  --accent-solid: #b85836;
+  --accent-solid-hover: #a24a2b;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(184, 88, 54, 0.11);
+  --accent-soft-hover: rgba(184, 88, 54, 0.17);
+  --accent-soft-fg: #a24a2b;
+  --accent-ring: rgba(184, 88, 54, 0.28);
+  --primary: 15 55% 47%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 15 55% 47%;
+  --bubble-own-bg: #b85836;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="terracotta"] {
+  --accent-solid: #d97757;
+  --accent-solid-hover: #e38a6c;
+  --accent-fg: #1a1310;
+  --accent-soft: rgba(217, 119, 87, 0.16);
+  --accent-soft-hover: rgba(217, 119, 87, 0.24);
+  --accent-soft-fg: #e69578;
+  --accent-ring: rgba(217, 119, 87, 0.34);
+  --primary: 15 63% 60%;
+  --primary-foreground: 20 24% 8%;
+  --ring: 15 63% 60%;
+  --bubble-own-bg: #b85836;
+  --bubble-own-fg: #faf8f5;
+  --bubble-own-meta: rgba(250, 248, 245, 0.72);
+}
+
+:root[data-accent="mono"] {
+  --accent-solid: #0f1c2e;
+  --accent-solid-hover: #213247;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(15, 28, 46, 0.07);
+  --accent-soft-hover: rgba(15, 28, 46, 0.12);
+  --accent-soft-fg: #0f1c2e;
+  --accent-ring: rgba(15, 28, 46, 0.2);
+  --primary: 215 51% 12%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 215 51% 18%;
+  --bubble-own-bg: #1b2838;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.62);
+}
+.dark[data-accent="mono"] {
+  --accent-solid: #edf4fc;
+  --accent-solid-hover: #ffffff;
+  --accent-fg: #0e131b;
+  --accent-soft: rgba(237, 244, 252, 0.11);
+  --accent-soft-hover: rgba(237, 244, 252, 0.17);
+  --accent-soft-fg: #edf4fc;
+  --accent-ring: rgba(237, 244, 252, 0.25);
+  --primary: 212 68% 96%;
+  --primary-foreground: 217 32% 8%;
+  --ring: 212 36% 78%;
+  --bubble-own-bg: #263447;
+  --bubble-own-fg: #edf4fc;
+  --bubble-own-meta: rgba(237, 244, 252, 0.56);
+}
+
+:root[data-accent="violet"] {
+  --accent-solid: #5b5bd6;
+  --accent-solid-hover: #4a4ac4;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(91, 91, 214, 0.11);
+  --accent-soft-hover: rgba(91, 91, 214, 0.17);
+  --accent-soft-fg: #4a4ac4;
+  --accent-ring: rgba(91, 91, 214, 0.3);
+  --primary: 240 60% 60%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 240 60% 60%;
+  --bubble-own-bg: #5b5bd6;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="violet"] {
+  --accent-solid: #8486ff;
+  --accent-solid-hover: #9f9fff;
+  --accent-fg: #0e0f24;
+  --accent-soft: rgba(132, 134, 255, 0.17);
+  --accent-soft-hover: rgba(132, 134, 255, 0.25);
+  --accent-soft-fg: #a9abff;
+  --accent-ring: rgba(132, 134, 255, 0.35);
+  --primary: 239 100% 76%;
+  --primary-foreground: 237 44% 10%;
+  --ring: 239 100% 76%;
+  --bubble-own-bg: #5b5bd6;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="emerald"] {
+  --accent-solid: #169873;
+  --accent-solid-hover: #127d5e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(22, 152, 115, 0.11);
+  --accent-soft-hover: rgba(22, 152, 115, 0.17);
+  --accent-soft-fg: #127d5e;
+  --accent-ring: rgba(22, 152, 115, 0.3);
+  --primary: 163 75% 34%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 163 75% 34%;
+  --bubble-own-bg: #169873;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="emerald"] {
+  --accent-solid: #2cc498;
+  --accent-solid-hover: #4ed6ae;
+  --accent-fg: #062119;
+  --accent-soft: rgba(44, 196, 152, 0.16);
+  --accent-soft-hover: rgba(44, 196, 152, 0.24);
+  --accent-soft-fg: #5ae0b9;
+  --accent-ring: rgba(44, 196, 152, 0.35);
+  --primary: 163 63% 47%;
+  --primary-foreground: 162 69% 8%;
+  --ring: 163 63% 47%;
+  --bubble-own-bg: #169873;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="amber"] {
+  --accent-solid: #c97a16;
+  --accent-solid-hover: #a8640e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(201, 122, 22, 0.11);
+  --accent-soft-hover: rgba(201, 122, 22, 0.18);
+  --accent-soft-fg: #a8640e;
+  --accent-ring: rgba(201, 122, 22, 0.3);
+  --primary: 34 80% 44%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 34 80% 44%;
+  --bubble-own-bg: #c97a16;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.75);
+}
+.dark[data-accent="amber"] {
+  --accent-solid: #f0ab42;
+  --accent-solid-hover: #f7be65;
+  --accent-fg: #211404;
+  --accent-soft: rgba(240, 171, 66, 0.16);
+  --accent-soft-hover: rgba(240, 171, 66, 0.24);
+  --accent-soft-fg: #f7c779;
+  --accent-ring: rgba(240, 171, 66, 0.35);
+  --primary: 36 85% 60%;
+  --primary-foreground: 33 78% 7%;
+  --ring: 36 85% 60%;
+  --bubble-own-bg: #a8640e;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.75);
+}
+
+:root[data-accent="rose"] {
+  --accent-solid: #de4c64;
+  --accent-solid-hover: #c23850;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(222, 76, 100, 0.1);
+  --accent-soft-hover: rgba(222, 76, 100, 0.16);
+  --accent-soft-fg: #c23850;
+  --accent-ring: rgba(222, 76, 100, 0.3);
+  --primary: 350 69% 58%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 350 69% 58%;
+  --bubble-own-bg: #de4c64;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="rose"] {
+  --accent-solid: #f06c84;
+  --accent-solid-hover: #f78da0;
+  --accent-fg: #240b10;
+  --accent-soft: rgba(240, 108, 132, 0.16);
+  --accent-soft-hover: rgba(240, 108, 132, 0.24);
+  --accent-soft-fg: #f794a6;
+  --accent-ring: rgba(240, 108, 132, 0.35);
+  --primary: 349 81% 68%;
+  --primary-foreground: 348 53% 9%;
+  --ring: 349 81% 68%;
+  --bubble-own-bg: #c23850;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}

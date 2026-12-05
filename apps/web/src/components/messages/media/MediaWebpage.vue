@@ -14,11 +14,10 @@ function openLink(url: string) {
 
 <template>
   <div
-    class="max-w-md cursor-pointer overflow-hidden border border-gray-200 rounded-lg bg-white shadow-sm transition-shadow dark:border-gray-700 dark:bg-gray-800 hover:shadow-md"
+    class="mt-1.5 max-w-md cursor-pointer overflow-hidden border border-[var(--border-default)] rounded-[10px] bg-[var(--surface-panel)] text-[var(--fg-primary)] transition-colors hover:border-[var(--border-strong)]"
     @click="processedMedia.webpageData?.url && openLink(processedMedia.webpageData.url)"
   >
-    <!-- Preview image -->
-    <div v-if="processedMedia.webpageData?.previewImage && !runtimeError" class="aspect-video bg-gray-100 dark:bg-gray-800">
+    <div v-if="processedMedia.webpageData?.previewImage && !runtimeError" class="aspect-video bg-[var(--surface-subtle)]">
       <img
         :src="processedMedia.webpageData.previewImage"
         class="h-full w-full object-cover"
@@ -27,30 +26,23 @@ function openLink(url: string) {
       >
     </div>
 
-    <!-- Webpage information -->
     <div class="p-3">
-      <!-- Website name and domain -->
-      <div class="mb-2 flex items-center gap-2">
-        <div class="h-4 w-4 flex items-center justify-center rounded-sm bg-gray-300 dark:bg-gray-600">
-          <div class="i-lucide-globe h-3 w-3 text-gray-600 dark:text-gray-400" />
-        </div>
-        <span class="text-xs text-gray-500 dark:text-gray-400">
+      <div class="mb-1.5 flex items-center gap-1.5 text-[11px] text-[var(--fg-tertiary)]">
+        <span class="i-lucide-globe h-3 w-3 shrink-0" />
+        <span class="truncate">
           {{ processedMedia.webpageData?.siteName || processedMedia.webpageData?.displayUrl }}
         </span>
       </div>
 
-      <!-- Title -->
-      <h3 class="line-clamp-2 mb-1 text-sm text-gray-900 font-medium dark:text-gray-100">
+      <h3 class="line-clamp-2 text-[13px] text-[var(--fg-primary)] font-semibold leading-snug">
         {{ processedMedia.webpageData?.title }}
       </h3>
 
-      <!-- Description -->
-      <p v-if="processedMedia.webpageData?.description" class="line-clamp-2 text-xs text-gray-600 dark:text-gray-400">
+      <p v-if="processedMedia.webpageData?.description" class="line-clamp-2 mt-1 text-xs text-[var(--fg-secondary)] leading-relaxed">
         {{ processedMedia.webpageData.description }}
       </p>
 
-      <!-- URL -->
-      <div class="mt-2 truncate text-xs text-blue-600 dark:text-blue-400">
+      <div class="mt-2 truncate text-[11px] text-[var(--accent-soft-fg)] font-mono">
         {{ processedMedia.webpageData?.displayUrl }}
       </div>
     </div>

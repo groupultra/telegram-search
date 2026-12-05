@@ -1,32 +1,92 @@
 <script setup lang="ts">
-import { LOGIN_GRADIENT_TITLE_CLASS } from '../../pages/login/styles'
+import { useSettingsStore } from '@tg-search/client'
+import { storeToRefs } from 'pinia'
+import { useI18n } from 'vue-i18n'
+
+import { useTheme } from '../../composables/use-theme'
+import { BrandMark } from '../ui/BrandMark'
+import { Button } from '../ui/Button'
 
 defineProps<{
-  icon: string
+  icon?: string
   title: string
   description?: string
   wide?: boolean
+  brand?: boolean
 }>()
+
+const { t, locale } = useI18n()
+const settingsStore = useSettingsStore()
+const { language } = storeToRefs(settingsStore)
+const { isDark, setColorMode } = useTheme()
+
+const languages = [
+  { value: 'zh-CN', label: '中文' },
+  { value: 'en', label: 'EN' },
+  { value: 'ko', label: '한국어' },
+]
+
+function toggleTheme() {
+  setColorMode(isDark.value ? 'light' : 'dark')
+}
+
+function setLanguage(lang: string) {
+  language.value = lang
+  locale.value = lang
+}
 </script>
 
 <template>
-  <div class="relative isolate h-[100dvh] flex items-start justify-center overflow-y-auto px-4 pb-24 pt-6 font-sans md:py-10">
-    <div
-      :class="wide ? 'max-w-lg py-7 md:px-9 md:py-8' : 'max-w-md py-10 md:px-12 md:py-12'"
-      class="[animation-duration:800ms] [animation-timing-function:cubic-bezier(0.16,1,0.3,1)] relative z-10 my-auto w-full animate-in overflow-hidden border border-border/60 rounded-3xl bg-card/95 px-6 shadow-2xl backdrop-blur-xl fade-in zoom-in-95 slide-in-from-bottom-4"
-    >
-      <div :class="wide ? 'mb-6' : 'mb-8'" class="text-center">
-        <div :class="wide ? 'mb-4 h-12 w-12' : 'mb-6 h-16 w-16'" class="mx-auto flex items-center justify-center rounded-2xl from-primary/20 to-primary/5 bg-gradient-to-br text-primary shadow-inner ring-1 ring-border/50">
-          <span :class="[icon, wide ? 'h-6 w-6' : 'h-8 w-8']" />
-        </div>
-        <h1 :class="`text-2xl md:text-3xl ${LOGIN_GRADIENT_TITLE_CLASS}`">
-          {{ title }}
-        </h1>
-        <p v-if="description" class="mt-3 text-base text-muted-foreground/80">
-          {{ description }}
-        </p>
+  <div class="relative flex flex-col bg-[var(--surface-panel)] min-h-dvh">
+    <!-- Minimal hanging brand mark (x=32, y=32) + shadcn ghost utility controls -->
+    <header class="h-16 flex shrink-0 items-center justify-between px-5 md:px-[32px]">
+      <BrandMark size="sm" />
+
+      <div class="flex items-center gap-1">
+        <Button
+          v-for="lang in languages"
+          :key="lang.value"
+          type="button"
+          :variant="language === lang.value ? 'secondary' : 'ghost'"
+          size="sm"
+          class="h-7 px-2 text-[12px]"
+          @click="setLanguage(lang.value)"
+        >
+          {{ lang.label }}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
+          class="ml-1 h-7 w-7 text-[var(--fg-secondary)]"
+          :title="isDark ? t('appearance.light') : t('appearance.dark')"
+          @click="toggleTheme"
+        />
       </div>
-      <slot />
-    </div>
+    </header>
+
+    <!-- Card-free centered shadcn editorial column on pure paper -->
+    <main
+      :class="wide ? 'pt-6 md:pt-8' : 'pt-12 md:pt-24'"
+      class="flex flex-1 items-start justify-center px-5 pb-12"
+    >
+      <div
+        :class="wide ? 'max-w-[520px]' : 'max-w-[380px]'"
+        class="w-full"
+      >
+        <div :class="wide ? 'mb-5' : 'mb-7'">
+          <h1 class="text-[22px] text-[var(--fg-primary)] font-semibold leading-[30px] tracking-[-0.02em]">
+            {{ title }}
+          </h1>
+          <p v-if="description" class="mt-1.5 text-[13px] text-[var(--fg-tertiary)] leading-[20px]">
+            {{ description }}
+          </p>
+        </div>
+
+        <slot />
+      </div>
+    </main>
   </div>
 </template>

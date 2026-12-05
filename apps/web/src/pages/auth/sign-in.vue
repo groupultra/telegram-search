@@ -19,7 +19,6 @@ import {
   safeRedirectPath,
 } from '../../lib/server-auth'
 import { useServerAuthStore } from '../../stores/server-auth'
-import { LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS } from '../login/styles'
 
 defineOptions({ layout: false })
 
@@ -29,7 +28,6 @@ const router = useRouter()
 const accountStore = useAccountStore()
 const serverAuth = useServerAuthStore()
 
-// The authorization server redirects a client's request here with its signed query (`sig`).
 const isAuthorizationRequest = computed(() => typeof route.query.sig === 'string' && typeof route.query.client_id === 'string')
 const isSelectAccountPrompt = computed(() => isAuthorizationRequest.value && hasPromptValue(route.query.prompt, 'select_account'))
 const signedInUser = ref<ServerSessionUser>()
@@ -40,6 +38,8 @@ const error = ref('')
 const canConfirmCurrentAccount = computed(() => isSelectAccountPrompt.value && signedInUser.value !== undefined)
 
 async function continueSignIn() {
+  if (isLoading.value)
+    return
   isLoading.value = true
   error.value = ''
   try {
@@ -59,11 +59,6 @@ async function continueSignIn() {
   }
 }
 
-/**
- * Logging in to Telegram is the sign-in. `/login` returns here once the
- * account is ready (see App.vue), and this page finishes the sign-in with the
- * signed request still in its own URL.
- */
 async function logInToTelegram() {
   await router.push({ path: '/login', query: { redirect: route.fullPath } })
 }
@@ -76,8 +71,6 @@ onMounted(async () => {
       ? await getPublicClient(clientId).catch(() => undefined)
       : await getPublicClientBeforeSignIn(clientId, currentOAuthQuery()).catch(() => undefined)
   }
-  // When the client explicitly asked for `prompt=select_account` and a session already exists,
-  // let the user confirm or switch accounts instead of auto-advancing silently.
   if (canConfirmCurrentAccount.value)
     return
   if (accountStore.isReady)
@@ -87,25 +80,28 @@ onMounted(async () => {
 
 <template>
   <AuthCard
-    icon="i-lucide-search"
+    brand
     :title="t('serverAuth.signIn.title')"
     :description="client ? t('serverAuth.signIn.continueTo', { client: client.name ?? client.clientId }) : t('serverAuth.signIn.description')"
   >
-    <div class="space-y-6">
-      <p v-if="error" role="alert" class="border border-destructive/30 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+    <div class="space-y-5">
+      <p
+        v-if="error"
+        role="alert"
+        class="border-l-2 border-[var(--status-danger)] pl-3 text-[13px] text-[var(--status-danger-fg)]"
+      >
         {{ error }}
       </p>
-      <div class="flex flex-col gap-3">
+
+      <div class="space-y-2.5">
         <Button
-          as="button"
           type="button"
+          variant="primary"
           size="lg"
-          :class="LOGIN_DESKTOP_PRIMARY_BUTTON_CLASS"
-          :disabled="isLoading"
+          block
+          :loading="isLoading"
           @click="canConfirmCurrentAccount || accountStore.isReady ? continueSignIn() : logInToTelegram()"
         >
-          <span v-if="isLoading" class="i-lucide-loader-2 mr-2 animate-spin" />
-          <span v-else class="i-lucide-send mr-2 h-5 w-5" />
           {{
             isLoading
               ? t('login.processing')
@@ -116,20 +112,21 @@ onMounted(async () => {
                   : t('serverAuth.signIn.withTelegram')
           }}
         </Button>
+
         <Button
           v-if="canConfirmCurrentAccount"
-          as="button"
           type="button"
-          variant="ghost"
+          variant="outline"
           size="lg"
-          class="w-full rounded-xl"
+          block
           :disabled="isLoading"
           @click="logInToTelegram()"
         >
           {{ t('serverAuth.signIn.switchAccount') }}
         </Button>
       </div>
-      <p class="text-center text-xs text-muted-foreground">
+
+      <p class="text-[12px] text-[var(--fg-tertiary)] leading-[18px]">
         {{ t('serverAuth.signIn.notice') }}
       </p>
     </div>

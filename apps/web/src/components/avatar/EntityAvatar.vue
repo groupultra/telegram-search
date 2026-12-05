@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import { cn } from '@/lib/utils'
+import { getAvatarToneStyle } from '@/utils/avatar-tone'
 
 import { useEntityAvatar } from '../../composables/useEntityAvatar'
 import {
@@ -16,7 +17,7 @@ interface Props {
   entityType?: 'chat' | 'user'
   fileId?: string | number
   name?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   ensureOnMount?: boolean
   forceRefresh?: boolean
   class?: string
@@ -56,32 +57,17 @@ const initials = computed(() => {
   return props.name.trim().charAt(0).toUpperCase()
 })
 
-const backgroundColor = computed(() => {
-  if (!props.name)
-    return 'bg-muted'
-
-  const colors = [
-    'bg-red-500',
-    'bg-pink-500',
-    'bg-purple-500',
-    'bg-indigo-500',
-    'bg-blue-500',
-    'bg-cyan-500',
-    'bg-teal-500',
-    'bg-green-500',
-    'bg-lime-500',
-    'bg-yellow-500',
-    'bg-orange-500',
-  ]
-  const index = props.name.trim().split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
-  return colors[index % colors.length]
-})
+// Deterministic warm editorial pastel fallback when an entity has no photo.
+const fallbackToneStyle = computed(() =>
+  getAvatarToneStyle(props.name || props.id),
+)
 
 const sizeClass = computed(() => {
   switch (props.size) {
+    case 'xs': return 'h-6 w-6 text-[11px]'
     case 'sm': return 'h-8 w-8 text-xs'
-    case 'lg': return 'h-12 w-12 text-lg'
-    default: return 'h-10 w-10 text-sm'
+    case 'lg': return 'h-11 w-11 text-base'
+    default: return 'h-10 w-10 text-[13px]'
   }
 })
 </script>
@@ -93,11 +79,14 @@ const sizeClass = computed(() => {
       :src="src"
       :alt="name"
       :class="cn(
-        'object-cover transition-all duration-300',
-        animated ? 'animate-in fade-in zoom-in-95 duration-300' : '',
+        'object-cover transition-opacity duration-200',
+        animated ? 'animate-in fade-in duration-200' : '',
       )"
     />
-    <AvatarFallback :class="cn('text-white font-medium', backgroundColor)">
+    <AvatarFallback
+      class="select-none font-medium"
+      :style="fallbackToneStyle"
+    >
       {{ initials }}
     </AvatarFallback>
   </Avatar>

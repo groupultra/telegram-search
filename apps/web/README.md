@@ -35,3 +35,9 @@ Pages under `src/pages/auth/` serve the authorization server's flow:
 | `/auth/device` | Approves a `tgs remote login` device code. |
 
 The client for these endpoints is `src/lib/server-auth.ts`; the sign-in state and the ticket exchange live in `src/stores/server-auth.ts`, and the return from `/login` is in `src/App.vue`.
+
+## UI & Design System
+
+- **Tokens & themes**: `src/styles/tokens.css` defines the 4-layer neutral surface tokens (`--surface-canvas`, `--surface-panel`, `--surface-subtle`, `--surface-muted`, `--surface-elevated`), hairline borders, 4-step text ladder, and semantic statuses. `src/composables/use-theme.ts` manages light/dark/system mode and six curated accent themes (`mono` default, `blue`, `violet`, `emerald`, `amber`, `rose`), applied before first paint in `index.html`.
+- **Context-aware shell**: `src/layouts/default.vue` pairs a 60px desktop `NavRail` with a framed workspace panel. The collapsible chat list pane renders only on `/chats` and `/chat/:id`, giving `/sync`, `/ai-chat`, and `/settings` the full workspace width.
+- **Unified primitives**: shared controls live in `src/components/ui/` (`Button`, `ActionIcon`, `Input`, `Textarea`, `Segmented`, `Switch`, `Checkbox`, `Select`, `Tag`, `Badge`, `Progress`, `Empty`, `FormField`, `MessageComposer`, `BrandMark`, `Dialog`, `Popover`, `Tooltip`, `DropdownMenu`, `ContextMenu`). Preview all primitives at `/debug/ui`.

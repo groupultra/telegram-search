@@ -7,7 +7,9 @@ import { toast } from 'vue-sonner'
 
 import { listChatGrants, revokeChatGrant } from '../../lib/server-auth'
 import { useServerAuthStore } from '../../stores/server-auth'
+import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
+import { Separator } from '../ui/Separator'
 
 const { t } = useI18n()
 const serverAuth = useServerAuthStore()
@@ -18,6 +20,8 @@ const loadError = ref(false)
 const revokingId = ref<string>()
 
 async function refresh() {
+  if (loading.value)
+    return
   loading.value = true
   loadError.value = false
   try {
@@ -32,6 +36,8 @@ async function refresh() {
 }
 
 async function revoke(grant: ActiveChatGrant) {
+  if (revokingId.value === grant.id)
+    return
   revokingId.value = grant.id
   try {
     await revokeChatGrant(grant.id)
@@ -64,12 +70,12 @@ onMounted(async () => {
 
 <template>
   <section v-if="serverAuth.status === 'signed-in'" class="space-y-4">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex items-center justify-between gap-4">
       <div>
-        <h2 class="text-lg font-semibold tracking-tight">
+        <p class="text-[15px] text-[var(--fg-primary)] font-medium">
           {{ t('serverAuth.grants.title') }}
-        </h2>
-        <p class="text-sm text-muted-foreground">
+        </p>
+        <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
           {{ t('serverAuth.grants.description') }}
         </p>
       </div>
@@ -77,75 +83,63 @@ onMounted(async () => {
         type="button"
         variant="outline"
         size="sm"
-        :disabled="loading"
+        icon="i-lucide-refresh-cw"
+        :loading="loading"
         @click="refresh"
       >
-        <span class="i-lucide-refresh-cw mr-1.5 h-3.5 w-3.5" :class="loading ? 'animate-spin' : ''" />
         {{ t('serverAuth.grants.refresh') }}
       </Button>
     </div>
 
-    <div class="border rounded-xl bg-card p-6 text-card-foreground shadow-sm">
-      <div v-if="loading && grants.length === 0" class="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-        <span class="i-lucide-loader-2 h-4 w-4 animate-spin" />
-        <span>{{ t('serverAuth.grants.loading') }}</span>
-      </div>
+    <Separator />
 
-      <p v-else-if="loadError" class="text-sm text-destructive">
-        {{ t('serverAuth.grants.loadFailed') }}
-      </p>
+    <p v-if="loading && grants.length === 0" class="py-4 text-[13px] text-[var(--fg-tertiary)]">
+      {{ t('serverAuth.grants.loading') }}
+    </p>
 
-      <p v-else-if="grants.length === 0" class="py-4 text-center text-sm text-muted-foreground">
-        {{ t('serverAuth.grants.empty') }}
-      </p>
+    <p v-else-if="loadError" class="py-2 text-[13px] text-[var(--status-danger-fg)]">
+      {{ t('serverAuth.grants.loadFailed') }}
+    </p>
 
-      <ul v-else class="divide-y divide-border">
-        <li v-for="grant in grants" :key="grant.id" class="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between first:pt-0 last:pb-0">
-          <div class="min-w-0 flex-1 space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-medium">{{ grant.clientName }}</span>
-              <span class="text-xs text-muted-foreground">{{ formatDate(grant.createdAt) }}</span>
-            </div>
+    <p v-else-if="grants.length === 0" class="py-4 text-[13px] text-[var(--fg-tertiary)]">
+      {{ t('serverAuth.grants.empty') }}
+    </p>
 
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span
-                v-if="grant.allChats"
-                class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-xs text-amber-700 font-medium dark:text-amber-300"
-              >
-                <span class="i-lucide-globe h-3 w-3" />
-                {{ t('serverAuth.grants.allChatsBadge') }}
-              </span>
-              <template v-else>
-                <span
-                  v-for="chat in grant.chats.slice(0, 6)"
-                  :key="chat.id"
-                  class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs text-foreground"
-                >
-                  {{ chat.name ?? chat.id }}
-                </span>
-                <span
-                  v-if="grant.chats.length > 6"
-                  class="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-                >
-                  +{{ grant.chats.length - 6 }}
-                </span>
-              </template>
-            </div>
+    <ul v-else class="divide-y divide-[var(--border-subtle)]">
+      <li
+        v-for="grant in grants"
+        :key="grant.id"
+        class="min-h-16 flex items-center justify-between gap-4 py-3.5"
+      >
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[14.5px] text-[var(--fg-primary)] font-medium">{{ grant.clientName }}</span>
+            <span class="text-[12px] text-[var(--fg-quaternary)] tabular-nums">{{ formatDate(grant.createdAt) }}</span>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            class="shrink-0 text-destructive hover:text-destructive"
-            :disabled="revokingId === grant.id"
-            @click="revoke(grant)"
-          >
-            <span v-if="revokingId === grant.id" class="i-lucide-loader-2 mr-1.5 h-3.5 w-3.5 animate-spin" />
-            {{ t('serverAuth.grants.revoke') }}
-          </Button>
-        </li>
-      </ul>
-    </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--fg-tertiary)]">
+            <Badge v-if="grant.allChats" tone="warning">
+              {{ t('serverAuth.grants.allChatsBadge') }}
+            </Badge>
+            <span v-else class="truncate">
+              {{ grant.chats.slice(0, 6).map(chat => chat.name ?? chat.id).join(', ') }}
+              <template v-if="grant.chats.length > 6">
+                +{{ grant.chats.length - 6 }}
+              </template>
+            </span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          variant="danger"
+          size="sm"
+          :loading="revokingId === grant.id"
+          @click="revoke(grant)"
+        >
+          {{ t('serverAuth.grants.revoke') }}
+        </Button>
+      </li>
+    </ul>
   </section>
 </template>
