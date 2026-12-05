@@ -605,7 +605,7 @@ onMounted(() => {
             <button
               type="button"
               :disabled="summarySession?.isLoading"
-              class="h-9 w-full inline-flex cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[var(--accent-soft)] px-3 text-[12.5px] text-[var(--accent-soft-fg)] font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--accent-soft-hover)]"
+              class="h-9 w-full inline-flex cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[var(--accent-soft)] px-3 text-[12.5px] text-[var(--accent-soft-fg)] font-medium transition-colors disabled:pointer-events-none hover:bg-[var(--accent-soft-hover)] disabled:opacity-50"
               @click="runMarginSummary(activeSummaryMode, activeSummaryMode === 'unread')"
             >
               <span
