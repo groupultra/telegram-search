@@ -199,7 +199,10 @@
     "verificationCode": "验证码",
     "enterCodePlaceholder": "输入验证码",
     "passwordPlaceholder": "密码",
-    "verify": "验证"
+    "verify": "验证",
+    "restoringServerSession": "正在复用服务端 Telegram 登录态...",
+    "restoringServerSessionDescription": "服务端已存在您的 Telegram 登录态，正在自动连接。",
+    "useAnotherAccount": "使用其他 Telegram 账号登录"
   },
   "loginPromptBanner": {
     "login": "去登录",

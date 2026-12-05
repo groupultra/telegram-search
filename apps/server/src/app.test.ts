@@ -1,17 +1,19 @@
 import { CoreEventType, uiNotificationContracts } from '@tg-search/core'
 import { describe, expect, it, vi } from 'vitest'
 
-import { isEventaFrameText, issueSignInTicketFor, limitNotificationSize, respondToReadyLogin } from './app'
+import { isEventaFrameText, issueSignInTicketFor, limitNotificationSize, respondToReadyLogin, shouldSkipRestoringSessionLogin } from './app'
 
 describe('respondToReadyLogin', () => {
-  it('replays account readiness without emitting a new auth login', () => {
+  it('replays user profile and account readiness without emitting a new auth login', () => {
     const eventa = { emit: vi.fn(async () => {}) }
+    const me = { id: '42', name: 'Alice', username: 'alice' }
     const account = {
       accountReady: true,
-      ctx: { getCurrentAccountId: () => 'telegram-account-id' },
+      ctx: { getCurrentAccountId: () => 'telegram-account-id', getMyUser: () => me },
     } as never
 
     expect(respondToReadyLogin(eventa as never, account)).toBe(true)
+    expect(eventa.emit).toHaveBeenCalledWith(uiNotificationContracts[CoreEventType.EntityMeData], me)
     expect(eventa.emit).toHaveBeenCalledWith(uiNotificationContracts[CoreEventType.AccountReady], { accountId: 'telegram-account-id' })
   })
 
@@ -20,6 +22,14 @@ describe('respondToReadyLogin', () => {
 
     expect(respondToReadyLogin(eventa as never, { accountReady: false } as never)).toBe(false)
     expect(eventa.emit).not.toHaveBeenCalled()
+  })
+})
+
+describe('shouldSkipRestoringSessionLogin', () => {
+  it('skips saved-session login commands while the server is restoring, but allows interactive phone login', () => {
+    expect(shouldSkipRestoringSessionLogin({ restoring: true } as never, { session: 'saved' })).toBe(true)
+    expect(shouldSkipRestoringSessionLogin({ restoring: true } as never, { phoneNumber: '+15550001111' })).toBe(false)
+    expect(shouldSkipRestoringSessionLogin({ restoring: false } as never, { session: 'saved' })).toBe(false)
   })
 })
 

@@ -36,6 +36,7 @@ export const useAccountStore = defineStore('account', () => {
   const hasFetchedSettings = ref(false)
 
   const isReady = ref(false)
+  const serverRestoring = ref(false)
 
   const syncStatus = ref<'idle' | 'syncing' | 'error'>('idle')
 
@@ -45,7 +46,7 @@ export const useAccountStore = defineStore('account', () => {
    * Best-effort auto-login using stored Telegram session string.
    */
   const attemptLogin = async () => {
-    if (!recoveryAllowed || authStatus.value.isLoading)
+    if (!recoveryAllowed || authStatus.value.isLoading || serverRestoring.value)
       return
 
     if (!sessionStore.activeSession?.session) {
@@ -73,6 +74,7 @@ export const useAccountStore = defineStore('account', () => {
       cancelRetry()
       recoveryAllowed = true
       restoringSession = false
+      serverRestoring.value = false
       // NOTICE: session cloud be undefined, we determine it login with phone number as new login
       const session = sessionStore.activeSession?.session
       authStatus.value.isLoading = true
@@ -126,6 +128,7 @@ export const useAccountStore = defineStore('account', () => {
     cancelRetry()
     attemptCounter = 0
     restoringSession = false
+    serverRestoring.value = false
     if (isReady.value)
       return
 
@@ -144,9 +147,22 @@ export const useAccountStore = defineStore('account', () => {
     useChatStore().init()
   }
 
+  function markServerRestoring() {
+    cancelRetry()
+    restoringSession = false
+    window.clearTimeout(configTimer)
+    configTimer = undefined
+    isReady.value = false
+    serverRestoring.value = true
+    authStatus.value.isLoading = true
+    syncStatus.value = 'idle'
+    hasFetchedSettings.value = false
+  }
+
   function resetReady() {
     cancelRetry()
     restoringSession = false
+    serverRestoring.value = false
     window.clearTimeout(configTimer)
     configTimer = undefined
     isReady.value = false
@@ -157,6 +173,7 @@ export const useAccountStore = defineStore('account', () => {
 
   function retryLogin() {
     authStatus.value.isLoading = false
+    serverRestoring.value = false
     if (!restoringSession || !recoveryAllowed || isReady.value || !sessionStore.activeSession?.session || reconnectTimer !== undefined)
       return
 
@@ -195,12 +212,14 @@ export const useAccountStore = defineStore('account', () => {
     accountSettings,
     hasFetchedSettings,
     isReady,
+    serverRestoring,
     syncStatus,
 
     // Actions
     init,
     handleAuth,
     markReady,
+    markServerRestoring,
     resetReady,
     retryLogin,
     stopRecovery,
