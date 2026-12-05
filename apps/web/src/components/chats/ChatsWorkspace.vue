@@ -5,7 +5,7 @@ import type { LLMMessage } from '../../composables/useAIChat'
 
 import MarkdownRender from 'markstream-vue'
 
-import { useAccountStore, useBridge, useChatStore } from '@tg-search/client'
+import { useAccountStore, useBridge, useChatStore, useMessageStore } from '@tg-search/client'
 import { CoreEventType } from '@tg-search/core'
 import { breakpointsTailwind, useBreakpoints, useDark, useStorage } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
@@ -26,6 +26,7 @@ import { formatShortTime } from '../../utils/format-short-time'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
+import { Progress } from '../ui/Progress'
 import { Segmented } from '../ui/Segmented'
 import { Separator } from '../ui/Separator'
 
@@ -50,12 +51,14 @@ const breakpoints = useBreakpoints(breakpointsTailwind)
 const isMobile = breakpoints.smaller('md')
 
 const chatStore = useChatStore()
+const messageStore = useMessageStore()
 const accountStore = useAccountStore()
 const archiveStatus = useArchiveStatusStore()
 const summarizeStore = useSummarizeStore()
 const aiChatLogic = useAIChatLogic()
 
 const { chats, folders } = storeToRefs(chatStore)
+const { sortedMessageArray } = storeToRefs(messageStore)
 const { indexedCountByChatId } = storeToRefs(archiveStatus)
 
 const lastChatId = useStorage('tg-search:last-chat-id', '')
@@ -135,7 +138,7 @@ function chatTypeLabel(type?: string) {
   return map[type] ?? type
 }
 
-const activeChatIndexedLine = computed(() => {
+const activeChatSubtitle = computed(() => {
   const chat = activeChat.value
   if (!chat)
     return ''
@@ -143,21 +146,69 @@ const activeChatIndexedLine = computed(() => {
   const typeText = chatTypeLabel(chat.type)
   if (typeText)
     parts.push(typeText)
-
-  const indexed = indexedCountByChatId.value[String(chat.id)] ?? 0
-  const total = chat.messageCount ?? 0
-  if (indexed > 0 && total > 0) {
-    parts.push(`${t('home.indexedMessages')} ${Math.min(indexed, total).toLocaleString()} / ${total.toLocaleString()}`)
-  }
-  else if (indexed > 0) {
-    parts.push(`${t('home.indexedMessages')} ${indexed.toLocaleString()}`)
-  }
-  else if (total > 0) {
-    parts.push(`${total.toLocaleString()}`)
-  }
-
+  if (chat.unreadCount && chat.unreadCount > 0)
+    parts.push(t('chat.unreadCountLabel', { count: chat.unreadCount }))
   return parts.join(' · ')
 })
+
+const activeChatCoverage = computed(() => {
+  const chat = activeChat.value
+  if (!chat)
+    return null
+  const indexed = indexedCountByChatId.value[String(chat.id)] ?? 0
+  const total = chat.messageCount ?? 0
+  if (indexed <= 0 && total <= 0)
+    return null
+  const clampedIndexed = total > 0 ? Math.min(indexed, total) : indexed
+  const percent = total > 0 ? Math.max(0, Math.min(100, Math.round((clampedIndexed / total) * 100))) : null
+  return {
+    indexed: clampedIndexed,
+    total,
+    percent,
+    isIncomplete: percent !== null && percent < 100,
+  }
+})
+
+const recentChatPhotos = computed(() => {
+  if (!activeChatId.value)
+    return []
+  const items: Array<{ key: string, url: string, messageUuid?: string, platformMessageId?: string }> = []
+  const msgs = sortedMessageArray.value
+  for (let i = msgs.length - 1; i >= 0 && items.length < 6; i--) {
+    const msg = msgs[i]
+    if (String(msg.chatId) !== activeChatId.value || !msg.media?.length)
+      continue
+    for (let j = 0; j < msg.media.length && items.length < 6; j++) {
+      const m = msg.media[j]
+      if (m.type === 'photo' && 'blobUrl' in m && typeof m.blobUrl === 'string' && m.blobUrl) {
+        items.push({
+          key: `${msg.uuid || msg.platformMessageId}-${j}`,
+          url: m.blobUrl,
+          messageUuid: msg.uuid,
+          platformMessageId: msg.platformMessageId ? String(msg.platformMessageId) : undefined,
+        })
+      }
+    }
+  }
+  return items
+})
+
+const summaryButtonLabel = computed(() => {
+  const chat = activeChat.value
+  if (activeSummaryMode.value === 'unread' && chat?.unreadCount && chat.unreadCount > 0)
+    return t('chat.summarizeUnread', { count: chat.unreadCount })
+  if (activeSummaryMode.value === 'today')
+    return `${t('chat.summarize')} · ${t('summaryDialog.tabToday')}`
+  if (activeSummaryMode.value === 'last24h')
+    return `${t('chat.summarize')} · ${t('summaryDialog.tabLast24h')}`
+  return t('chat.summarize')
+})
+
+watch(activeChat, (chat) => {
+  if (!chat)
+    return
+  activeSummaryMode.value = chat.unreadCount && chat.unreadCount > 0 ? 'unread' : 'last24h'
+}, { immediate: true })
 
 const summarySession = computed(() =>
   activeChatId.value ? summarizeStore.getSession(activeChatId.value) : null,
@@ -268,6 +319,24 @@ function findInChat() {
   if (!activeChatId.value)
     return
   void router.push({ path: '/', query: { chatIds: activeChatId.value } })
+}
+
+function browsePhotosInChat() {
+  if (!activeChatId.value)
+    return
+  void router.push({ path: '/', query: { mode: 'photos', chatIds: activeChatId.value } })
+}
+
+function jumpToChatMessage(item: { messageUuid?: string, platformMessageId?: string }) {
+  if (!activeChatId.value)
+    return
+  void router.push({
+    path: `/chat/${activeChatId.value}`,
+    query: {
+      ...(item.platformMessageId ? { messageId: item.platformMessageId } : {}),
+      ...(item.messageUuid ? { messageUuid: item.messageUuid } : {}),
+    },
+  })
 }
 
 onMounted(() => {
@@ -420,7 +489,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- RIGHT 360: Warm linen Margin Notes / 旁注栏 (mobile/tablet overlay drawer) -->
+      <!-- RIGHT 360: Enriched Permanent Chat Inspector (Option 2: Coverage + AI Summary + Actions + Recent Photos) -->
       <aside
         v-if="activeChat"
         class="min-h-0 flex-col overflow-y-auto bg-[var(--surface-canvas)] xl:border-l xl:border-[var(--border-subtle)]"
@@ -428,20 +497,27 @@ onMounted(() => {
           ? 'fixed inset-y-0 right-0 z-40 w-[340px] max-w-[90vw] flex border-l border-[var(--border-subtle)] xl:static xl:w-auto'
           : 'hidden xl:flex'"
       >
-        <div class="px-8 pb-10 pt-[22px] xl:pl-[40px] xl:pr-8">
-          <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <h2 class="truncate text-[15px] text-[var(--fg-primary)] font-medium leading-[20px]">
-                {{ activeChat.name }}
-              </h2>
-              <button
-                v-if="activeChatIndexedLine"
-                type="button"
-                class="mt-1.5 block cursor-pointer text-left text-[12px] text-[var(--fg-tertiary)] tabular-nums transition-colors hover:text-[var(--fg-primary)]"
-                @click="jumpToSync"
-              >
-                {{ activeChatIndexedLine }}
-              </button>
+        <div class="px-6 pb-10 pt-5 space-y-5 xl:px-7">
+          <!-- Chat Identity Header -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0 flex items-center gap-3">
+              <EntityAvatar
+                :id="activeChat.id"
+                entity="other"
+                entity-type="chat"
+                :file-id="activeChat.avatarFileId"
+                :name="activeChat.name"
+                size="md"
+                class="shrink-0"
+              />
+              <div class="min-w-0">
+                <h2 class="truncate text-[15px] text-[var(--fg-primary)] font-semibold leading-[20px]">
+                  {{ activeChat.name }}
+                </h2>
+                <p v-if="activeChatSubtitle" class="mt-0.5 truncate text-[12px] text-[var(--fg-tertiary)] tabular-nums">
+                  {{ activeChatSubtitle }}
+                </p>
+              </div>
             </div>
             <Button
               v-if="mobileMetaOpen"
@@ -449,57 +525,71 @@ onMounted(() => {
               variant="ghost"
               size="icon"
               icon="i-lucide-x"
-              class="xl:hidden"
+              class="shrink-0 xl:hidden"
               @click="mobileMetaOpen = false"
             />
           </div>
 
-          <Separator class="my-5" />
-
-          <!-- Standard shadcn ghost actions -->
-          <div class="flex flex-col gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-sparkles"
-              class="w-full justify-start"
-              @click="runMarginSummary(activeChat.unreadCount && activeChat.unreadCount > 0 ? 'unread' : 'last24h', true)"
-            >
-              {{ activeChat.unreadCount && activeChat.unreadCount > 0
-                ? `${t('chat.summarize')} (${activeChat.unreadCount})`
-                : t('chat.summarize') }}
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-message-square-text"
-              class="w-full justify-start"
-              @click="askAiAboutChat"
-            >
-              {{ t('home.askAction') }}
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-search"
-              class="w-full justify-start"
-              @click="findInChat"
-            >
-              {{ t('chat.search') }}
-            </Button>
-          </div>
-
-          <!-- Inline Margin Summary Output -->
-          <div
-            v-if="summarySession && (summarySession.isLoading || summarySession.content)"
-            class="mt-5 space-y-3"
-          >
+          <!-- Band 1: Archive Coverage & Direct Sync -->
+          <template v-if="activeChatCoverage">
             <Separator />
+
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[12px] text-[var(--fg-tertiary)] font-medium">
+                  {{ t('home.archiveCoverage') }}
+                </span>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[var(--accent-soft-fg)] font-medium transition-opacity hover:opacity-80"
+                  @click="jumpToSync"
+                >
+                  <span>{{ activeChatCoverage.isIncomplete ? t('chat.syncRemaining') : t('home.manageSync') }}</span>
+                  <span class="i-lucide-arrow-right h-3 w-3" />
+                </button>
+              </div>
+
+              <Progress
+                v-if="activeChatCoverage.percent !== null"
+                :model-value="activeChatCoverage.percent"
+                size="xs"
+              />
+
+              <div class="flex items-center justify-between gap-2 text-[12px] text-[var(--fg-tertiary)] tabular-nums">
+                <span>
+                  <template v-if="activeChatCoverage.total > 0">
+                    {{ activeChatCoverage.indexed.toLocaleString() }} / {{ activeChatCoverage.total.toLocaleString() }}
+                  </template>
+                  <template v-else>
+                    {{ activeChatCoverage.indexed.toLocaleString() }}
+                  </template>
+                </span>
+                <span
+                  v-if="activeChatCoverage.percent !== null"
+                  class="text-[var(--fg-primary)] font-medium"
+                >
+                  {{ activeChatCoverage.percent }}%
+                </span>
+              </div>
+            </div>
+          </template>
+
+          <Separator />
+
+          <!-- Band 2: Ready-to-run AI Summary Workspace -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[12px] text-[var(--fg-tertiary)] font-medium">
+                {{ t('chat.aiSummary') }}
+              </span>
+              <span
+                v-if="activeChat.unreadCount && activeChat.unreadCount > 0"
+                class="text-[11.5px] text-[var(--fg-quaternary)] tabular-nums"
+              >
+                {{ t('chat.unreadCountLabel', { count: activeChat.unreadCount }) }}
+              </span>
+            </div>
+
             <Segmented
               :model-value="activeSummaryMode"
               :options="[
@@ -509,36 +599,137 @@ onMounted(() => {
               ]"
               size="sm"
               block
-              @update:model-value="v => runMarginSummary(v as SummaryMode, false)"
+              @update:model-value="v => activeSummaryMode = v as SummaryMode"
             />
 
-            <p v-if="summarySession.isLoading && !summarySession.content" class="text-[13px] text-[var(--fg-tertiary)]">
-              {{ t('aiChat.aiThinking') }}
-            </p>
-
-            <div
-              v-else
-              class="assistant-message max-w-none text-[13px] text-[var(--fg-secondary)] leading-[21px]"
-            >
-              <MarkdownRender
-                :custom-id="`margin-summary-${activeChatId}`"
-                :content="summarySession.content"
-                :final="!summarySession.isLoading"
-                :is-dark="isDark"
-              />
-            </div>
-
-            <Button
-              v-if="activeChat.unreadCount && activeChat.unreadCount > 0 && !summarySession.isLoading"
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              icon="i-lucide-check-check"
-              @click="markChatRead"
+              :disabled="summarySession?.isLoading"
+              class="h-9 w-full inline-flex cursor-pointer items-center justify-center gap-2 rounded-[8px] bg-[var(--accent-soft)] px-3 text-[12.5px] text-[var(--accent-soft-fg)] font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--accent-soft-hover)]"
+              @click="runMarginSummary(activeSummaryMode, activeSummaryMode === 'unread')"
             >
-              {{ t('summaryDialog.markAsRead', { count: activeChat.unreadCount }) }}
-            </Button>
+              <span
+                class="h-3.5 w-3.5 shrink-0"
+                :class="summarySession?.isLoading ? 'i-lucide-loader-2 animate-spin' : 'i-lucide-sparkles'"
+              />
+              <span class="truncate">{{ summaryButtonLabel }}</span>
+            </button>
+
+            <!-- Inline Margin Summary Output -->
+            <div
+              v-if="summarySession && (summarySession.isLoading || summarySession.content)"
+              class="pt-1 space-y-3"
+            >
+              <p v-if="summarySession.isLoading && !summarySession.content" class="text-[13px] text-[var(--fg-tertiary)]">
+                {{ t('aiChat.aiThinking') }}
+              </p>
+
+              <div
+                v-else
+                class="assistant-message max-w-none text-[13px] text-[var(--fg-secondary)] leading-[21px]"
+              >
+                <MarkdownRender
+                  :custom-id="`margin-summary-${activeChatId}`"
+                  :content="summarySession.content"
+                  :final="!summarySession.isLoading"
+                  :is-dark="isDark"
+                />
+              </div>
+
+              <Button
+                v-if="activeChat.unreadCount && activeChat.unreadCount > 0 && !summarySession.isLoading"
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-check-check"
+                block
+                @click="markChatRead"
+              >
+                {{ t('summaryDialog.markAsRead', { count: activeChat.unreadCount }) }}
+              </Button>
+            </div>
           </div>
+
+          <Separator />
+
+          <!-- Band 3: Scoped Chat Actions -->
+          <div class="space-y-1.5">
+            <p class="pb-1 text-[12px] text-[var(--fg-tertiary)] font-medium">
+              {{ t('chat.chatActions') }}
+            </p>
+            <div class="flex flex-col gap-0.5 -mx-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="w-full justify-start gap-2.5 px-2.5 text-[13px]"
+                @click="askAiAboutChat"
+              >
+                <span class="i-lucide-message-square-text h-4 w-4 shrink-0 text-[var(--accent-soft-fg)]" />
+                <span class="truncate">{{ t('chat.askInChat') }}</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="w-full justify-start gap-2.5 px-2.5 text-[13px]"
+                @click="findInChat"
+              >
+                <span class="i-lucide-search h-4 w-4 shrink-0 text-[var(--fg-tertiary)]" />
+                <span class="truncate">{{ t('chat.searchInChat') }}</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="w-full justify-start gap-2.5 px-2.5 text-[13px]"
+                @click="browsePhotosInChat"
+              >
+                <span class="i-lucide-image h-4 w-4 shrink-0 text-[var(--status-success-fg)]" />
+                <span class="truncate">{{ t('chat.browsePhotosInChat') }}</span>
+              </Button>
+            </div>
+          </div>
+
+          <!-- Band 4: Recent Hydrated Photos (shown when photos exist in current message window) -->
+          <template v-if="recentChatPhotos.length > 0">
+            <Separator />
+
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[12px] text-[var(--fg-tertiary)] font-medium">
+                  {{ t('chat.recentPhotos') }}
+                </span>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1 text-[12px] text-[var(--accent-soft-fg)] font-medium transition-opacity hover:opacity-80"
+                  @click="browsePhotosInChat"
+                >
+                  <span>{{ t('home.modePhotos') }}</span>
+                  <span class="i-lucide-arrow-right h-3 w-3" />
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5">
+                <button
+                  v-for="photo in recentChatPhotos"
+                  :key="photo.key"
+                  type="button"
+                  class="aspect-[4/3] cursor-pointer overflow-hidden border border-[var(--border-subtle)] rounded-[7px] bg-[var(--surface-subtle)] transition-opacity hover:opacity-85"
+                  @click="jumpToChatMessage(photo)"
+                >
+                  <img
+                    :src="photo.url"
+                    alt=""
+                    class="h-full w-full object-cover"
+                    loading="lazy"
+                  >
+                </button>
+              </div>
+            </div>
+          </template>
         </div>
       </aside>
     </div>

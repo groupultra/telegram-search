@@ -70,7 +70,16 @@
     "search": "Search",
     "searchContent": "Search content",
     "send": "Send",
-    "typeAMessage": "Type a message..."
+    "typeAMessage": "Type a message...",
+    "syncRemaining": "Sync remaining",
+    "aiSummary": "AI Summary",
+    "summarizeUnread": "Summarize {count} unread",
+    "chatActions": "Chat Actions",
+    "askInChat": "Ask AI about this chat",
+    "searchInChat": "Search messages in chat",
+    "browsePhotosInChat": "Browse photos in chat",
+    "recentPhotos": "Recent Photos",
+    "unreadCountLabel": "{count} unread"
   },
   "chatGroups": {
     "all": "All",

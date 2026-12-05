@@ -70,7 +70,16 @@
     "search": "搜索",
     "searchContent": "搜索内容",
     "send": "发送",
-    "typeAMessage": "输入消息..."
+    "typeAMessage": "输入消息...",
+    "syncRemaining": "补齐同步",
+    "aiSummary": "AI 摘要",
+    "summarizeUnread": "总结 {count} 条未读",
+    "chatActions": "会话操作",
+    "askInChat": "向 AI 提问此会话",
+    "searchInChat": "在此会话中搜索消息",
+    "browsePhotosInChat": "浏览此会话中的图片",
+    "recentPhotos": "近期图片",
+    "unreadCountLabel": "{count} 条未读"
   },
   "chatGroups": {
     "all": "全部",

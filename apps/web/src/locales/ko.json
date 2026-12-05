@@ -70,7 +70,16 @@
     "search": "검색",
     "searchContent": "내용 검색",
     "send": "전송",
-    "typeAMessage": "메시지를 입력하세요..."
+    "typeAMessage": "메시지를 입력하세요...",
+    "syncRemaining": "나머지 동기화",
+    "aiSummary": "AI 요약",
+    "summarizeUnread": "읽지 않은 {count}개 요약",
+    "chatActions": "채팅 작업",
+    "askInChat": "이 채팅에 대해 AI에게 묻기",
+    "searchInChat": "채팅에서 메시지 검색",
+    "browsePhotosInChat": "이 채팅의 사진 보기",
+    "recentPhotos": "최근 사진",
+    "unreadCountLabel": "읽지 않음 {count}"
   },
   "chatGroups": {
     "all": "전체",
