@@ -84,7 +84,7 @@ const sizeClass = computed(() => {
       )"
     />
     <AvatarFallback
-      class="font-medium select-none"
+      class="select-none font-medium"
       :style="fallbackToneStyle"
     >
       {{ initials }}
