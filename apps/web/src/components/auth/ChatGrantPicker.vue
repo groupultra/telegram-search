@@ -5,6 +5,11 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { filterConsentChats } from '../../lib/server-auth'
+import { Badge } from '../ui/Badge'
+import { Button } from '../ui/Button'
+import { Checkbox } from '../ui/Checkbox'
+import { Input } from '../ui/Input'
+import { Segmented } from '../ui/Segmented'
 
 const props = defineProps<{
   mode: 'selected' | 'all'
@@ -24,6 +29,11 @@ const { t } = useI18n()
 
 const searchQuery = ref('')
 const activeCategory = ref<ChatFilterCategory>('all')
+
+const modeOptions = computed(() => [
+  { value: 'selected' as const, label: t('serverAuth.consent.chatScope.selectedChats') },
+  { value: 'all' as const, label: t('serverAuth.consent.chatScope.allChats') },
+])
 
 const categories: Array<{ id: ChatFilterCategory, labelKey: string }> = [
   { id: 'all', labelKey: 'serverAuth.consent.chatScope.filterAll' },
@@ -72,8 +82,8 @@ function clearSelection() {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="space-y-1">
+  <div class="space-y-3.5">
+    <div class="space-y-0.5">
       <p class="text-[14px] text-[var(--fg-primary)] font-medium">
         {{ t('serverAuth.consent.chatScope.title') }}
       </p>
@@ -82,31 +92,14 @@ function clearSelection() {
       </p>
     </div>
 
-    <!-- Plain-text scope mode switch -->
-    <div class="flex items-center gap-5 text-[13px]">
-      <button
-        type="button"
-        :disabled="disabled"
-        class="cursor-pointer transition-colors disabled:opacity-45"
-        :class="mode === 'selected'
-          ? 'text-[var(--fg-primary)] font-medium'
-          : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-        @click="emit('update:mode', 'selected')"
-      >
-        {{ t('serverAuth.consent.chatScope.selectedChats') }}
-      </button>
-      <button
-        type="button"
-        :disabled="disabled"
-        class="cursor-pointer transition-colors disabled:opacity-45"
-        :class="mode === 'all'
-          ? 'text-[var(--fg-primary)] font-medium'
-          : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-        @click="emit('update:mode', 'all')"
-      >
-        {{ t('serverAuth.consent.chatScope.allChats') }}
-      </button>
-    </div>
+    <Segmented
+      :model-value="mode"
+      :options="modeOptions"
+      :disabled="disabled"
+      size="sm"
+      block
+      @update:model-value="v => emit('update:mode', v)"
+    />
 
     <p
       v-if="mode === 'all'"
@@ -115,83 +108,86 @@ function clearSelection() {
       {{ t('serverAuth.consent.chatScope.allChatsWarning') }}
     </p>
 
-    <div v-else class="space-y-3">
-      <!-- Borderless underline search -->
-      <div class="border-b border-[var(--border-subtle)] pb-1.5 transition-colors focus-within:border-[var(--fg-primary)]">
-        <input
+    <div v-else class="space-y-2.5">
+      <div class="relative flex items-center">
+        <span class="i-lucide-search pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--fg-tertiary)]" />
+        <Input
           v-model="searchQuery"
           type="search"
+          size="sm"
+          variant="filled"
           :disabled="disabled || loading"
           :placeholder="t('serverAuth.consent.chatScope.searchPlaceholder')"
-          class="w-full bg-transparent text-[13px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)] disabled:opacity-45"
-        >
+          class="pl-8.5"
+        />
       </div>
 
-      <!-- Plain-text category filter & count -->
-      <div class="flex flex-wrap items-center justify-between gap-2 text-[12px]">
-        <div class="flex flex-wrap items-center gap-4">
-          <button
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1">
+          <Button
             v-for="cat in categories"
             :key="cat.id"
             type="button"
+            :variant="activeCategory === cat.id ? 'secondary' : 'ghost'"
+            size="sm"
             :disabled="disabled || loading"
-            class="cursor-pointer transition-colors disabled:opacity-45"
-            :class="activeCategory === cat.id
-              ? 'text-[var(--fg-primary)] font-medium'
-              : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+            class="h-7 px-2.5 text-[12px]"
             @click="activeCategory = cat.id"
           >
             {{ t(cat.labelKey) }}
-          </button>
+          </Button>
         </div>
 
-        <div class="flex items-center gap-3 text-[var(--fg-tertiary)] tabular-nums">
+        <div class="flex items-center gap-2 text-[12px] text-[var(--fg-tertiary)] tabular-nums">
           <span>{{ t('serverAuth.consent.chatScope.selectedCount', { count: selectedIds.length }) }}</span>
-          <button
+          <Button
             v-if="selectedIds.length > 0"
             type="button"
-            class="cursor-pointer text-[var(--fg-primary)] hover:opacity-75"
+            variant="ghost"
+            size="sm"
+            class="h-6 px-2 text-[12px]"
             :disabled="disabled"
             @click="clearSelection"
           >
             {{ t('serverAuth.consent.chatScope.clear') }}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <p v-if="loading" class="py-6 text-[13px] text-[var(--fg-tertiary)]">
+      <p v-if="loading" class="py-5 text-[13px] text-[var(--fg-tertiary)]">
         {{ t('serverAuth.consent.chatScope.loading') }}
       </p>
 
-      <p v-else-if="chats.length === 0" class="py-6 text-[13px] text-[var(--fg-tertiary)]">
+      <p v-else-if="chats.length === 0" class="py-5 text-[13px] text-[var(--fg-tertiary)]">
         {{ accountConnected ? t('serverAuth.consent.chatScope.noChats') : t('serverAuth.consent.chatScope.notConnected') }}
       </p>
 
-      <p v-else-if="filteredChats.length === 0" class="py-6 text-[13px] text-[var(--fg-tertiary)]">
+      <p v-else-if="filteredChats.length === 0" class="py-5 text-[13px] text-[var(--fg-tertiary)]">
         {{ t('serverAuth.consent.chatScope.noMatches') }}
       </p>
 
-      <ul v-else class="max-h-44 overflow-y-auto border-y border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+      <ul v-else class="max-h-40 overflow-y-auto border-y border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
         <li v-for="chat in filteredChats" :key="chat.id">
-          <button
-            type="button"
-            role="checkbox"
-            :aria-checked="selectedSet.has(chat.id)"
-            :disabled="disabled"
-            class="h-12 w-full flex cursor-pointer items-center gap-3 px-2 text-left transition-colors disabled:opacity-45"
-            :class="selectedSet.has(chat.id) ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/60'"
-            @click="toggleChat(chat.id)"
+          <label
+            class="h-11 w-full flex cursor-pointer items-center gap-3 px-2 text-left transition-colors"
+            :class="[
+              selectedSet.has(chat.id) ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/60',
+              disabled ? 'pointer-events-none opacity-45' : '',
+            ]"
           >
-            <span class="w-4 flex shrink-0 items-center justify-center text-[var(--fg-primary)]">
-              <span v-if="selectedSet.has(chat.id)" class="i-lucide-check h-3.5 w-3.5" />
-            </span>
-            <span class="min-w-0 flex-1 truncate text-[14px] text-[var(--fg-primary)]">
+            <Checkbox
+              :model-value="selectedSet.has(chat.id)"
+              :disabled="disabled"
+              class="shrink-0"
+              @update:model-value="() => toggleChat(chat.id)"
+            />
+            <span class="min-w-0 flex-1 truncate text-[13.5px] text-[var(--fg-primary)]">
               {{ chat.name }}
             </span>
-            <span class="shrink-0 text-[12px] text-[var(--fg-quaternary)]">
+            <Badge variant="outline">
               {{ chatTypeLabel(chat.type) }}
-            </span>
-          </button>
+            </Badge>
+          </label>
         </li>
       </ul>
 

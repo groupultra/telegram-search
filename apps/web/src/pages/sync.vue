@@ -32,6 +32,8 @@ import { toast } from 'vue-sonner'
 
 import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
+import { Button } from '../components/ui/Button'
+import { Checkbox } from '../components/ui/Checkbox'
 import {
   Dialog,
   DialogContent,
@@ -40,6 +42,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/Dialog'
+import { Input } from '../components/ui/Input'
+import { Progress } from '../components/ui/Progress'
+import { Separator } from '../components/ui/Separator'
 import { Switch } from '../components/ui/Switch'
 import { useArchiveStatusStore } from '../stores/archive-status'
 import {
@@ -378,55 +383,59 @@ onMounted(() => {
       <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
         <LeftNavLine />
 
-        <!-- Filter input + Folder words + Select all -->
-        <div class="relative shrink-0 px-5 pt-4 md:pl-[96px] md:pr-[64px]">
-          <span class="i-lucide-search pointer-events-none absolute top-[23px] h-3.5 w-3.5 text-[var(--fg-tertiary)] hidden md:left-[60px] md:inline-block" />
-          <div class="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-2 transition-colors focus-within:border-[var(--fg-primary)]">
-            <input
+        <!-- Filter shadcn Input + Folder buttons + Select all -->
+        <div class="shrink-0 px-5 pt-4 md:pl-[96px] md:pr-[64px]">
+          <div class="relative flex items-center">
+            <span class="i-lucide-search pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--fg-tertiary)]" />
+            <Input
               v-model="searchQuery"
               type="text"
+              size="sm"
+              variant="filled"
               :placeholder="t('chatSelector.searchPlaceholder')"
-              class="min-w-0 flex-1 bg-transparent text-[15px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)]"
-            >
-            <button
+              class="pl-8.5 pr-8"
+            />
+            <Button
               v-if="searchQuery"
               type="button"
-              class="cursor-pointer text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]"
+              variant="ghost"
+              size="icon"
+              icon="i-lucide-x"
+              class="absolute right-0.5 h-7 w-7 text-[var(--fg-tertiary)]"
               @click="searchQuery = ''"
-            >
-              <span class="i-lucide-x h-3.5 w-3.5" />
-            </button>
+            />
           </div>
 
-          <div class="flex items-center justify-between gap-4 pb-3 pt-3">
-            <div class="no-scrollbar flex items-center gap-4 overflow-x-auto">
-              <button
+          <div class="flex items-center justify-between gap-3 pb-3 pt-2.5">
+            <div class="no-scrollbar flex items-center gap-1 overflow-x-auto">
+              <Button
                 v-for="option in filterOptions"
                 :key="option.value"
                 type="button"
-                class="shrink-0 cursor-pointer text-[13px] transition-colors"
-                :class="selectedFolder === option.value
-                  ? 'text-[var(--fg-primary)] font-medium'
-                  : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+                :variant="selectedFolder === option.value ? 'secondary' : 'ghost'"
+                size="sm"
+                class="h-7 shrink-0 px-2.5 text-[12px]"
                 @click="selectedFolder = option.value"
               >
                 {{ option.label }}
-              </button>
+              </Button>
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               :disabled="isTaskInProgress || visibleChatIds.length === 0"
-              class="shrink-0 cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
+              class="h-7 shrink-0 text-[12px]"
               @click="handleSelectAll"
             >
               {{ isAllSelected ? t('sync.deselectAll') : t('sync.selectAll') }}
-            </button>
+            </Button>
           </div>
         </div>
 
-        <!-- 48px Archive Ledger rows: strictly 3 elements (Name | 200px 2px bar if incomplete | %) -->
-        <div class="min-h-0 flex-1 overflow-hidden">
+        <!-- 48px Archive Ledger rows: shadcn Checkbox + Name + shadcn Progress (when incomplete) + % -->
+        <div class="min-h-0 flex-1 overflow-hidden border-t border-[var(--border-subtle)]">
           <p
             v-if="filteredChats.length === 0"
             class="px-5 py-10 text-[13px] text-[var(--fg-tertiary)] md:pl-[96px]"
@@ -448,37 +457,31 @@ onMounted(() => {
                 @keydown.enter.prevent="toggleChatSelection(chat.id)"
                 @keydown.space.prevent="toggleChatSelection(chat.id)"
               >
-                <!-- Hanging checkmark at x=60 when selected -->
-                <span
-                  v-if="selectedSet.has(chat.id)"
-                  class="i-lucide-check pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 text-[var(--fg-primary)] md:left-[60px] -translate-y-1/2"
-                />
+                <div class="min-w-0 w-full flex items-center gap-4 px-5 md:pl-[60px] md:pr-[64px]">
+                  <Checkbox
+                    :model-value="selectedSet.has(chat.id)"
+                    class="pointer-events-none shrink-0"
+                  />
 
-                <!-- Row content: Name (x=96) | 200px bar (x=400..600) | % (right x=656) -->
-                <div class="min-w-0 w-full flex items-center gap-6 px-5 md:pl-[96px] md:pr-[64px]">
                   <span
-                    class="min-w-0 flex-1 truncate text-[15px]"
+                    class="min-w-0 flex-1 truncate pl-1 text-[14.5px]"
                     :class="selectedSet.has(chat.id) ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-primary)]'"
                   >
                     {{ chat.name }}
                   </span>
 
-                  <!-- 200px × 2px bar ONLY for incomplete chats -->
-                  <div class="w-[200px] shrink-0 items-center hidden sm:flex">
-                    <div
+                  <!-- shadcn Progress bar ONLY for incomplete chats -->
+                  <div class="w-[180px] shrink-0 items-center hidden sm:flex">
+                    <Progress
                       v-if="getRowPercent(chat.id, chat.messageCount) !== null && getRowPercent(chat.id, chat.messageCount)! < 100"
-                      class="h-[2px] w-full overflow-hidden bg-[var(--border-subtle)]"
-                    >
-                      <div
-                        class="h-full bg-[var(--fg-primary)]"
-                        :style="{ width: `${getRowPercent(chat.id, chat.messageCount)}%` }"
-                      />
-                    </div>
+                      :model-value="getRowPercent(chat.id, chat.messageCount) ?? 0"
+                      size="xs"
+                    />
                   </div>
 
                   <!-- Percentage / complete / never synced -->
                   <span
-                    class="w-12 shrink-0 text-right text-[13px] tabular-nums"
+                    class="w-11 shrink-0 text-right text-[13px] tabular-nums"
                     :class="getRowPercent(chat.id, chat.messageCount) === null
                       ? 'text-[var(--fg-quaternary)]'
                       : getRowPercent(chat.id, chat.messageCount) === 100
@@ -509,13 +512,12 @@ onMounted(() => {
             <p class="text-[56px] text-[var(--fg-primary)] font-normal leading-none tracking-[-0.03em] tabular-nums">
               {{ activeProgressPercent }}%
             </p>
-            <div class="mt-6 h-[2px] w-full overflow-hidden bg-[var(--border-subtle)]">
-              <div
-                class="h-full bg-[var(--accent-solid)] transition-[width] duration-200 ease-linear"
-                :style="{ width: `${activeProgressPercent}%` }"
-              />
-            </div>
-            <p class="mt-4 text-[15px] text-[var(--fg-primary)]">
+            <Progress
+              :model-value="activeProgressPercent"
+              size="sm"
+              class="mt-6"
+            />
+            <p class="mt-4 text-[15px] text-[var(--fg-primary)] font-medium">
               {{ currentSyncingChatName || t('sync.syncing') }}
             </p>
             <p class="mt-1 text-[13px] text-[var(--fg-tertiary)] tabular-nums">
@@ -523,31 +525,34 @@ onMounted(() => {
             </p>
           </div>
 
-          <button
+          <Button
             type="button"
-            class="cursor-pointer text-[13px] text-[var(--status-danger-fg)] transition-opacity hover:opacity-75"
+            variant="danger"
+            size="sm"
+            icon="i-lucide-square"
             @click="handleAbort"
           >
             {{ t('sync.cancel') }}
-          </button>
+          </Button>
         </div>
 
         <!-- STATE B / C: Idle (0 selected) or Selected (N selected) -->
-        <div v-else class="space-y-10">
+        <div v-else class="space-y-8">
           <!-- Headline Summary -->
           <div>
             <template v-if="selectedChats.length > 0">
-              <div class="flex items-baseline justify-between gap-4">
+              <div class="flex items-center justify-between gap-4">
                 <p class="text-[22px] text-[var(--fg-primary)] font-normal tracking-[-0.015em] tabular-nums">
                   {{ t('sync.selectedChats', { count: selectedChats.length }) }}
                 </p>
-                <button
+                <Button
                   type="button"
-                  class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)]"
+                  variant="ghost"
+                  size="sm"
                   @click="selectedChats = []"
                 >
                   {{ t('home.clearSelection') }}
-                </button>
+                </Button>
               </div>
               <p class="mt-1.5 text-[13px] text-[var(--fg-tertiary)] tabular-nums">
                 {{ selectedRemainingMessages.toLocaleString() }} {{ t('sync.remainingRatio').toLowerCase() }}
@@ -565,10 +570,10 @@ onMounted(() => {
             </template>
           </div>
 
-          <!-- 3 Direct Inline Options (no hidden Sync Options modal) -->
+          <!-- 3 Direct Inline shadcn Options -->
           <div class="border-t border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
             <div class="h-16 flex items-center justify-between gap-4">
-              <span class="text-[15px] text-[var(--fg-primary)]">
+              <span class="text-[14.5px] text-[var(--fg-primary)]">
                 {{ t('sync.syncMedia') }}
               </span>
               <Switch
@@ -578,34 +583,36 @@ onMounted(() => {
             </div>
 
             <div class="h-16 flex items-center justify-between gap-4">
-              <span class="text-[15px] text-[var(--fg-primary)]">
+              <span class="text-[14.5px] text-[var(--fg-primary)]">
                 {{ t('sync.maxMediaSize') }}
               </span>
               <div class="flex items-center gap-2">
-                <input
+                <Input
                   v-model.number="maxMediaSize"
                   type="number"
+                  size="sm"
                   min="0"
-                  class="w-20 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[15px] text-[var(--fg-primary)] tabular-nums outline-none focus:border-[var(--fg-primary)]"
-                >
+                  class="w-24 text-right tabular-nums"
+                />
                 <span class="text-[13px] text-[var(--fg-tertiary)]">MB</span>
               </div>
             </div>
 
             <div class="h-16 flex items-center justify-between gap-4">
-              <span class="text-[15px] text-[var(--fg-primary)]">
+              <span class="text-[14.5px] text-[var(--fg-primary)]">
                 {{ t('sync.timeRange') }}
               </span>
 
               <DateRangePickerRoot v-model="timeRange">
                 <DateRangePickerTrigger as-child>
-                  <button
+                  <Button
                     type="button"
-                    class="cursor-pointer text-[13px] transition-colors"
-                    :class="timeRange?.start ? 'text-[var(--fg-primary)]' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+                    variant="outline"
+                    size="sm"
+                    icon="i-lucide-calendar"
                   >
                     {{ timeRange?.start ? formattedRangeLabel : t('sync.selectDateRange') }}
-                  </button>
+                  </Button>
                 </DateRangePickerTrigger>
                 <DateRangePickerContent class="z-50 w-auto border border-[var(--border-default)] rounded-[8px] bg-[var(--surface-elevated)] p-0" align="end">
                   <DateRangePickerCalendar v-slot="{ weekDays, grid }" class="p-3">
@@ -660,59 +667,65 @@ onMounted(() => {
             </div>
           </div>
 
-          <!-- Single Solid Primary Button + Quiet Text Re-sync Link -->
-          <div class="flex flex-wrap items-center gap-6">
-            <button
+          <!-- Standard shadcn Primary + Outline Actions -->
+          <div class="flex flex-wrap items-center gap-3">
+            <Button
               type="button"
+              variant="primary"
+              size="lg"
+              icon="i-lucide-refresh-cw"
               :disabled="selectedChats.length === 0"
-              class="h-10 cursor-pointer rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:cursor-not-allowed disabled:opacity-30 hover:opacity-90"
               @click="handleSync"
             >
               {{ selectedChats.length > 0
                 ? `${t('sync.incrementalSync')} (${selectedChats.length})`
                 : t('sync.incrementalSync') }}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="lg"
               :disabled="selectedChats.length === 0"
-              class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors disabled:cursor-not-allowed hover:text-[var(--fg-primary)] disabled:opacity-35"
               @click="handleResync"
             >
               {{ t('sync.resync') }}
-            </button>
+            </Button>
           </div>
 
-          <!-- Contextual Takeout Authorization / Error Notice (only rendered when actually needed!) -->
+          <!-- Contextual Takeout Authorization / Error Notice -->
           <div
             v-if="takeoutConfirmNeeded || hasTaskError"
-            class="border-t border-[var(--border-subtle)] pt-6 space-y-3"
+            class="space-y-3"
           >
-            <p class="text-[13px] text-[var(--fg-secondary)] leading-[20px]">
+            <Separator />
+            <p class="pt-2 text-[13px] text-[var(--fg-secondary)] leading-[20px]">
               {{ takeoutConfirmNeeded ? t('sync.takeoutConfirmDescription') : (currentTask?.lastError || t('sync.startSyncPrompt')) }}
             </p>
-            <div v-if="takeoutConfirmNeeded" class="flex items-center gap-4">
-              <button
+            <div v-if="takeoutConfirmNeeded" class="flex items-center gap-2.5">
+              <Button
                 type="button"
-                class="h-9 cursor-pointer rounded-[8px] bg-[var(--accent-solid)] px-4 text-[13px] text-[var(--accent-fg)] font-medium"
+                variant="primary"
+                size="sm"
                 @click="handleTakeoutConfirm(true)"
               >
                 {{ t('sync.takeoutConfirmAuthorize') }}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]"
+                variant="ghost"
+                size="sm"
                 @click="handleTakeoutConfirm(false)"
               >
                 {{ t('common.cancel') }}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Select All Warning Dialog (only shown for large >=50 batches) -->
+    <!-- Select All Warning Dialog -->
     <Dialog v-model:open="isSelectAllDialogOpen">
       <DialogContent class="sm:max-w-[400px]" :show-close-button="false">
         <DialogHeader>
@@ -724,13 +737,14 @@ onMounted(() => {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <button
+          <Button
             type="button"
-            class="h-9 cursor-pointer rounded-[8px] bg-[var(--accent-solid)] px-4 text-[13px] text-[var(--accent-fg)] font-medium"
+            variant="primary"
+            size="sm"
             @click="isSelectAllDialogOpen = false"
           >
             {{ t('sync.dismiss') }}
-          </button>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

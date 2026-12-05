@@ -11,6 +11,9 @@ import { toast } from 'vue-sonner'
 
 import VirtualMessageList from './VirtualMessageList.vue'
 
+import { Button } from './ui/Button'
+import { Input } from './ui/Input'
+
 const props = withDefaults(defineProps<{
   chatId: string
   targetMessageId?: string
@@ -258,25 +261,26 @@ function handleReplyKeydown(event: KeyboardEvent) {
     <!-- Compact bar for mobile (<md) and tablet margin-drawer opener (md..xl); zero bar on xl desktop -->
     <div
       v-else-if="props.showMobileHeader"
-      class="h-11 flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 md:h-12 md:border-b-0 md:px-[40px] xl:hidden"
+      class="h-12 flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 md:border-b-0 md:px-[40px] xl:hidden"
     >
-      <button
+      <Button
         type="button"
-        class="inline-flex cursor-pointer items-center text-[var(--fg-secondary)] hover:text-[var(--fg-primary)] md:hidden"
+        variant="ghost"
+        size="icon"
+        icon="i-lucide-arrow-left"
+        class="md:hidden"
         @click="emit('closeMobile')"
-      >
-        <span class="i-lucide-arrow-left h-4.5 w-4.5" />
-      </button>
+      />
       <span class="truncate px-3 text-[15px] text-[var(--fg-primary)] font-medium md:px-0">
         {{ displayTitle }}
       </span>
-      <button
+      <Button
         type="button"
-        class="inline-flex cursor-pointer items-center text-[var(--fg-secondary)] hover:text-[var(--fg-primary)]"
+        variant="ghost"
+        size="icon"
+        icon="i-lucide-panel-right"
         @click="emit('openMobileMeta')"
-      >
-        <span class="i-lucide-more-horizontal h-4.5 w-4.5" />
-      </button>
+      />
     </div>
 
     <!-- Unified Message Stream (fixed 640px inner measure) -->
@@ -301,27 +305,29 @@ function handleReplyKeydown(event: KeyboardEvent) {
       />
     </div>
 
-    <!-- Minimal Bottom Underline Reply Input (Chats only; send arrow appears only when typing) -->
+    <!-- shadcn Reply Bar (Chats only) -->
     <div
       v-if="props.showComposer"
       class="shrink-0 px-5 pb-5 pt-2 md:px-[40px]"
     >
-      <div class="mx-auto max-w-[640px] flex items-center gap-3 border-b border-[var(--border-subtle)] pb-2 transition-colors focus-within:border-[var(--fg-primary)]">
-        <input
+      <div class="mx-auto max-w-[640px] flex items-center gap-2">
+        <Input
           v-model="replyInput"
           type="text"
+          size="md"
           :placeholder="t('chat.typeAMessage')"
-          class="min-w-0 flex-1 bg-transparent text-[15px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)]"
+          class="min-w-0 flex-1"
           @keydown="handleReplyKeydown"
-        >
-        <button
-          v-if="replyInput.trim().length > 0"
+        />
+        <Button
           type="button"
-          class="h-7 w-7 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] text-[var(--accent-fg)] transition-opacity hover:opacity-90"
+          variant="primary"
+          size="icon"
+          icon="i-lucide-arrow-up"
+          :disabled="replyInput.trim().length === 0"
+          class="h-9 w-9 shrink-0"
           @click="sendReply"
-        >
-          <span class="i-lucide-arrow-up h-3.5 w-3.5" />
-        </button>
+        />
       </div>
     </div>
   </div>

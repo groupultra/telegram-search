@@ -20,6 +20,10 @@ import PhotoSearchResults from '../PhotoSearchResults.vue'
 import { useAIChatToolExecutors } from '../../composables/use-ai-chat-tool-executors'
 import { useAIChatLogic } from '../../composables/useAIChat'
 import { formatShortTime } from '../../utils/format-short-time'
+import { Badge } from '../ui/Badge'
+import { Button } from '../ui/Button'
+import { Input } from '../ui/Input'
+import { Separator } from '../ui/Separator'
 
 const props = withDefaults(defineProps<{
   selectedChatIds: number[]
@@ -292,45 +296,54 @@ defineExpose({ ask })
                 />
               </div>
 
-              <!-- Hover-only text actions (Copy / Retry) -->
+              <!-- Hover-only shadcn ghost actions (Copy / Retry) -->
               <div
                 v-if="message.content.length > 0 && !message.isStreaming"
-                class="mt-3 flex items-center gap-4 text-[12px] text-[var(--fg-tertiary)] opacity-0 transition-opacity group-hover:opacity-100"
+                class="mt-2.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100"
               >
-                <button
+                <Button
                   type="button"
-                  class="cursor-pointer transition-colors hover:text-[var(--fg-primary)]"
+                  variant="ghost"
+                  size="sm"
+                  icon="i-lucide-copy"
                   @click="copyMessage(message.content)"
                 >
                   {{ t('messages.copyText') }}
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
-                  class="cursor-pointer transition-colors hover:text-[var(--fg-primary)]"
+                  variant="ghost"
+                  size="sm"
+                  icon="i-lucide-rotate-ccw"
                   @click="regenerateMessage(message.id)"
                 >
                   {{ t('common.retry') }}
-                </button>
+                </Button>
               </div>
             </div>
 
-            <!-- Compact 1-line sources: "1 · Design Team · Dec 3" (no scores, no brackets, no telemetry) -->
+            <!-- Compact 1-line sources with shadcn Badge index -->
             <div v-if="message.retrievedMessages && message.retrievedMessages.length > 0" class="space-y-1">
-              <p class="px-5 pb-1 text-[12px] text-[var(--fg-tertiary)] md:pl-[96px] md:pr-[64px]">
-                {{ t('summaryDialog.sources') }}
-              </p>
+              <div class="px-5 md:pl-[96px] md:pr-[64px]">
+                <Separator class="mb-3" />
+                <p class="pb-1 text-[12px] text-[var(--fg-tertiary)] font-medium">
+                  {{ t('summaryDialog.sources') }}
+                </p>
+              </div>
 
               <button
                 v-for="(retrieved, idx) in message.retrievedMessages"
                 :key="`${message.id}-src-${idx}`"
                 type="button"
-                class="w-full flex cursor-pointer items-baseline gap-2.5 px-5 py-2 text-left text-[13px] transition-colors md:pl-[96px] md:pr-[64px]"
+                class="w-full flex cursor-pointer items-center gap-2.5 px-5 py-2 text-left text-[13px] transition-colors md:pl-[96px] md:pr-[64px]"
                 :class="isSourceActive(retrieved)
                   ? 'bg-[var(--surface-subtle)] text-[var(--fg-primary)]'
                   : 'text-[var(--fg-secondary)] hover:bg-[var(--surface-subtle)]/60 hover:text-[var(--fg-primary)]'"
                 @click="selectSource(retrieved)"
               >
-                <span class="w-3 shrink-0 text-[12px] text-[var(--accent-soft-fg)] font-medium tabular-nums">{{ idx + 1 }}</span>
+                <Badge :variant="isSourceActive(retrieved) ? 'default' : 'secondary'">
+                  {{ idx + 1 }}
+                </Badge>
                 <span class="min-w-0 flex-1 truncate">
                   <span class="font-medium">{{ retrieved.chatName || `Chat ${retrieved.chatId}` }}</span>
                   <span class="text-[var(--fg-tertiary)]"> · {{ formatTime(retrieved.platformTimestamp) }}</span>
@@ -361,25 +374,27 @@ defineExpose({ ask })
       </div>
     </div>
 
-    <!-- Bottom follow-up underline input (anchored to left 720px page, x=96..656) -->
+    <!-- Bottom follow-up shadcn Input + primary icon Button -->
     <div class="shrink-0 px-5 pb-5 pt-2 md:pl-[96px] md:pr-[64px]">
-      <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-2 transition-colors focus-within:border-[var(--fg-primary)]">
-        <input
+      <div class="flex items-center gap-2">
+        <Input
           v-model="followUpInput"
           type="text"
+          size="md"
           :placeholder="t('home.askPlaceholder')"
           :disabled="isLoading"
-          class="min-w-0 flex-1 bg-transparent text-[15px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)] disabled:opacity-50"
+          class="min-w-0 flex-1"
           @keydown.enter.prevent="submitFollowUp"
-        >
-        <button
-          v-if="followUpInput.trim().length > 0 && !isLoading"
+        />
+        <Button
           type="button"
-          class="h-7 w-7 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] text-[var(--accent-fg)] transition-opacity hover:opacity-90"
+          variant="primary"
+          size="icon"
+          icon="i-lucide-arrow-up"
+          :disabled="followUpInput.trim().length === 0 || isLoading"
+          class="h-9 w-9 shrink-0"
           @click="submitFollowUp"
-        >
-          <span class="i-lucide-arrow-up h-3.5 w-3.5" />
-        </button>
+        />
       </div>
     </div>
   </div>

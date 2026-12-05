@@ -6,12 +6,12 @@ import { cn } from '@/lib/utils'
 const props = withDefaults(defineProps<{
   modelValue?: number
   tone?: 'accent' | 'success' | 'danger'
-  size?: 'sm' | 'md'
+  size?: 'xs' | 'sm' | 'md'
   class?: string
 }>(), {
   modelValue: 0,
   tone: 'accent',
-  size: 'md',
+  size: 'sm',
 })
 
 const clamped = computed(() => Math.max(0, Math.min(100, props.modelValue ?? 0)))
@@ -36,7 +36,7 @@ const fillClass = computed(() => {
     aria-valuemax="100"
     :class="cn(
       'relative w-full overflow-hidden rounded-full bg-[var(--surface-muted)]',
-      size === 'sm' ? 'h-1.5' : 'h-2',
+      size === 'xs' ? 'h-1' : size === 'sm' ? 'h-1.5' : 'h-2',
       props.class,
     )"
   >

@@ -8,6 +8,10 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthCard from '../../components/auth/AuthCard.vue'
 import ScopeList from '../../components/auth/ScopeList.vue'
 
+import { Button } from '../../components/ui/Button'
+import { FormField } from '../../components/ui/FormField'
+import { Input } from '../../components/ui/Input'
+import { Separator } from '../../components/ui/Separator'
 import { decideDeviceAuthorization, getDeviceAuthorization, getPublicClient, normalizeUserCode, ServerAuthError, SIGN_IN_PATH } from '../../lib/server-auth'
 
 defineOptions({ layout: false })
@@ -82,7 +86,7 @@ onMounted(() => {
     :title="t('serverAuth.device.title')"
     :description="decided ? undefined : authorization ? t('serverAuth.device.confirm', { client: client?.name ?? client?.clientId ?? '' }) : t('serverAuth.device.description')"
   >
-    <div class="space-y-7">
+    <div class="space-y-6">
       <p
         v-if="error"
         role="alert"
@@ -91,9 +95,10 @@ onMounted(() => {
         {{ error }}
       </p>
 
-      <div v-if="decided" class="border-t border-[var(--border-subtle)] pt-6">
+      <div v-if="decided" class="space-y-4">
+        <Separator />
         <p
-          class="text-[15px]"
+          class="pt-2 text-[15px]"
           :class="decided === 'approved' ? 'text-[var(--fg-primary)]' : 'text-[var(--fg-tertiary)]'"
         >
           {{ decided === 'approved' ? t('serverAuth.device.approved') : t('serverAuth.device.denied') }}
@@ -101,59 +106,61 @@ onMounted(() => {
       </div>
 
       <template v-else-if="authorization">
-        <p class="py-1 text-[34px] text-[var(--fg-primary)] font-normal leading-none tracking-[0.22em] font-mono tabular-nums">
+        <p class="py-1 text-[34px] text-[var(--fg-primary)] font-medium leading-none tracking-[0.22em] font-mono tabular-nums">
           {{ authorization.userCode }}
         </p>
 
         <ScopeList :scopes="authorization.scopes" />
 
-        <div class="flex items-center gap-5">
-          <button
+        <div class="flex items-center gap-3">
+          <Button
             type="button"
-            :disabled="isLoading"
-            class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
+            variant="primary"
+            size="lg"
+            :loading="isLoading"
             @click="decide(true)"
           >
             {{ isLoading ? t('login.processing') : t('serverAuth.device.approve') }}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="lg"
             :disabled="isLoading"
-            class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
             @click="decide(false)"
           >
             {{ t('serverAuth.device.deny') }}
-          </button>
+          </Button>
         </div>
       </template>
 
-      <form v-else class="space-y-8" @submit.prevent="lookUp">
-        <div>
-          <label for="userCode" class="block text-[12px] text-[var(--fg-tertiary)]">
-            {{ t('serverAuth.device.code') }}
-          </label>
-          <input
+      <form v-else class="space-y-5" @submit.prevent="lookUp">
+        <FormField :label="t('serverAuth.device.code')" html-for="userCode">
+          <Input
             id="userCode"
             v-model="userCode"
             type="text"
+            size="lg"
             autocomplete="one-time-code"
             autocapitalize="characters"
             placeholder="XXXX-XXXX"
-            class="mt-2 w-full border-b border-[var(--border-subtle)] bg-transparent pb-2 text-[22px] text-[var(--fg-primary)] tracking-[0.22em] font-mono uppercase outline-none transition-colors focus:border-[var(--fg-primary)] placeholder:text-[var(--fg-quaternary)] disabled:opacity-45"
+            class="tracking-[0.22em] font-mono uppercase"
             required
             :disabled="isLoading"
             autofocus
-          >
-        </div>
+          />
+        </FormField>
 
-        <button
+        <Button
           type="submit"
-          :disabled="isLoading"
-          class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
+          variant="primary"
+          size="lg"
+          block
+          :loading="isLoading"
         >
           {{ isLoading ? t('login.processing') : t('login.continue') }}
-        </button>
+        </Button>
       </form>
     </div>
   </AuthCard>

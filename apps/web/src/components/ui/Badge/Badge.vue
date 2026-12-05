@@ -4,20 +4,33 @@ import { computed } from 'vue'
 import { cn } from '@/lib/utils'
 
 const props = withDefaults(defineProps<{
-  tone?: 'accent' | 'neutral' | 'danger'
+  variant?: 'default' | 'secondary' | 'outline' | 'destructive'
+  tone?: 'accent' | 'neutral' | 'danger' | 'warning'
   class?: string
 }>(), {
-  tone: 'accent',
+  variant: undefined,
+  tone: 'neutral',
 })
 
-const toneClass = computed(() => {
+const styleClass = computed(() => {
+  if (props.variant === 'default')
+    return 'border-transparent bg-[var(--accent-solid)] text-[var(--accent-fg)]'
+  if (props.variant === 'secondary')
+    return 'border-transparent bg-[var(--surface-subtle)] text-[var(--fg-secondary)]'
+  if (props.variant === 'outline')
+    return 'border-[var(--border-default)] bg-transparent text-[var(--fg-secondary)]'
+  if (props.variant === 'destructive')
+    return 'border-transparent bg-[var(--status-danger-soft)] text-[var(--status-danger-fg)]'
+
   switch (props.tone) {
-    case 'neutral':
-      return 'bg-[var(--surface-muted)] text-[var(--fg-secondary)]'
+    case 'accent':
+      return 'border-transparent bg-[var(--accent-solid)] text-[var(--accent-fg)]'
     case 'danger':
-      return 'bg-[var(--status-danger)] text-white'
+      return 'border-transparent bg-[var(--status-danger)] text-white'
+    case 'warning':
+      return 'border-transparent bg-[var(--status-warning-soft)] text-[var(--status-warning-fg)]'
     default:
-      return 'bg-[var(--accent-solid)] text-[var(--accent-fg)]'
+      return 'border-transparent bg-[var(--surface-subtle)] text-[var(--fg-secondary)]'
   }
 })
 </script>
@@ -25,8 +38,8 @@ const toneClass = computed(() => {
 <template>
   <span
     :class="cn(
-      'inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold leading-none tabular-nums',
-      toneClass,
+      'inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-1.5 text-[11px] font-medium leading-none tabular-nums transition-colors',
+      styleClass,
       props.class,
     )"
   >

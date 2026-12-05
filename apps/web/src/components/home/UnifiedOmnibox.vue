@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import type { CoreDialog } from '@tg-search/core'
 
+import type { SegmentedOption } from '../ui/Segmented'
+
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { Button } from '../ui/Button'
+import { Checkbox } from '../ui/Checkbox'
+import { Input } from '../ui/Input'
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/Popover'
+import { Segmented } from '../ui/Segmented'
+import { Separator } from '../ui/Separator'
 
 export type HomeMode = 'all' | 'messages' | 'photos' | 'ask'
 
@@ -29,15 +36,15 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const inputRef = ref<HTMLInputElement | null>(null)
+const inputRef = ref<InstanceType<typeof Input> | null>(null)
 const scopeSearch = ref('')
 const isScopeOpen = ref(false)
 
-const modes = computed<{ id: HomeMode, label: string }[]>(() => [
-  { id: 'all', label: t('home.modeAll') },
-  { id: 'messages', label: t('home.modeMessages') },
-  { id: 'photos', label: t('home.modePhotos') },
-  { id: 'ask', label: t('home.modeAsk') },
+const modeOptions = computed<SegmentedOption<HomeMode>[]>(() => [
+  { value: 'all', label: t('home.modeAll') },
+  { value: 'messages', label: t('home.modeMessages') },
+  { value: 'photos', label: t('home.modePhotos') },
+  { value: 'ask', label: t('home.modeAsk') },
 ])
 
 const selectedChatSet = computed(() => new Set(props.selectedChatIds))
@@ -95,102 +102,103 @@ defineExpose({ focus })
 </script>
 
 <template>
-  <!-- Left Folio query line: hanging search icon at x=60, text & underline strictly x=96..656 -->
-  <div class="relative shrink-0 px-5 transition-all duration-240 ease-out md:pl-[96px] md:pr-[64px]">
-    <!-- Hanging icon in x=60 gutter (desktop only) -->
-    <span
-      class="pointer-events-none absolute top-[11px] h-4.5 w-4.5 hidden md:left-[60px] md:inline-block"
-      :class="[
-        props.loading
+  <!-- Left Folio query box: standard shadcn Input + Segmented modes + Popover scope picker -->
+  <div class="shrink-0 px-5 transition-all duration-240 ease-out md:pl-[96px] md:pr-[64px]">
+    <div class="relative flex items-center">
+      <span
+        class="pointer-events-none absolute left-3.5 h-4 w-4"
+        :class="props.loading
           ? 'i-lucide-loader-2 animate-spin text-[var(--fg-primary)]'
-          : 'i-lucide-search text-[var(--fg-tertiary)]',
-      ]"
-    />
+          : 'i-lucide-search text-[var(--fg-tertiary)]'"
+      />
 
-    <!-- 22px underline input -->
-    <div class="flex items-center gap-3 border-b border-[var(--border-default)] pb-2.5 transition-colors focus-within:border-[var(--fg-primary)]">
-      <input
+      <Input
         ref="inputRef"
-        :value="props.modelValue"
+        :model-value="props.modelValue"
         type="text"
+        size="lg"
         :placeholder="t('home.placeholder')"
-        class="min-w-0 flex-1 bg-transparent text-[19px] text-[var(--fg-primary)] font-normal leading-[30px] tracking-[-0.015em] outline-none md:text-[22px] placeholder:text-[var(--fg-quaternary)]"
-        @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+        class="h-11 pl-10 pr-10 text-[15px]"
+        @update:model-value="v => emit('update:modelValue', String(v))"
         @keydown="handleKeydown"
-      >
+      />
 
-      <button
-        v-if="props.modelValue.length > 0 || props.active"
-        type="button"
-        class="h-6 w-6 inline-flex shrink-0 cursor-pointer items-center justify-center text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)]"
-        :title="t('home.clearSession')"
-        @click="emit('clear')"
-      >
-        <span class="i-lucide-x h-4 w-4" />
-      </button>
+      <div class="absolute right-1.5 flex items-center gap-1">
+        <Button
+          v-if="props.modelValue.length > 0 || props.active"
+          type="button"
+          variant="ghost"
+          size="icon"
+          icon="i-lucide-x"
+          class="h-7 w-7 text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]"
+          :title="t('home.clearSession')"
+          @click="emit('clear')"
+        />
+        <kbd
+          v-else
+          class="mr-2 border border-[var(--border-subtle)] rounded-[5px] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--fg-tertiary)] font-mono hidden md:inline-block"
+        >
+          /
+        </kbd>
+      </div>
     </div>
 
-    <!-- Mode words (left x=96) + Scope selector (right aligned x=656) -->
-    <div class="mt-3 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-5">
-        <button
-          v-for="item in modes"
-          :key="item.id"
-          type="button"
-          class="cursor-pointer text-[13px] transition-colors"
-          :class="props.mode === item.id
-            ? 'text-[var(--fg-primary)] font-medium'
-            : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-          @click="emit('update:mode', item.id)"
-        >
-          {{ item.label }}
-        </button>
-      </div>
+    <!-- Mode Segmented Control + Scope Popover -->
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+      <Segmented
+        :model-value="props.mode"
+        :options="modeOptions"
+        size="sm"
+        @update:model-value="v => emit('update:mode', v)"
+      />
 
       <Popover v-model:open="isScopeOpen">
         <PopoverTrigger as-child>
-          <button
+          <Button
             type="button"
-            class="max-w-[180px] cursor-pointer truncate text-[13px] transition-colors"
-            :class="props.selectedChatIds.length > 0
-              ? 'text-[var(--fg-primary)] font-medium'
-              : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+            :variant="props.selectedChatIds.length > 0 ? 'secondary' : 'outline'"
+            size="sm"
+            class="max-w-[180px] gap-1.5"
           >
-            {{ scopeLabel }}
-          </button>
+            <span class="i-lucide-filter h-3.5 w-3.5 shrink-0 text-[var(--fg-tertiary)]" />
+            <span class="truncate">{{ scopeLabel }}</span>
+          </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" :side-offset="8" class="w-68 p-0">
-          <div class="flex items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2.5">
-            <input
+        <PopoverContent align="end" :side-offset="8" class="w-72 p-0">
+          <div class="flex items-center gap-2 p-2.5">
+            <Input
               v-model="scopeSearch"
               type="text"
+              size="sm"
+              variant="filled"
               :placeholder="t('chatSelector.searchPlaceholder')"
-              class="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)]"
-            >
-            <button
+              class="min-w-0 flex-1"
+            />
+            <Button
               v-if="props.selectedChatIds.length > 0"
               type="button"
-              class="cursor-pointer text-[12px] text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]"
+              variant="ghost"
+              size="sm"
+              class="shrink-0"
               @click="clearScope"
             >
               {{ t('common.clear') }}
-            </button>
+            </Button>
           </div>
-          <div class="max-h-64 overflow-y-auto py-1">
-            <button
+          <Separator />
+          <div class="max-h-64 overflow-y-auto p-1">
+            <label
               v-for="chat in filteredScopeChats"
               :key="chat.id"
-              type="button"
-              class="w-full flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-subtle)]"
+              class="w-full flex cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-subtle)]"
               :class="selectedChatSet.has(chat.id) ? 'bg-[var(--surface-subtle)] text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-secondary)]'"
-              @click="toggleChat(chat.id)"
             >
-              <span class="truncate">{{ chat.name }}</span>
-              <span
-                v-if="selectedChatSet.has(chat.id)"
-                class="i-lucide-check h-3.5 w-3.5 shrink-0 text-[var(--fg-primary)]"
+              <Checkbox
+                :model-value="selectedChatSet.has(chat.id)"
+                @update:model-value="() => toggleChat(chat.id)"
               />
-            </button>
+              <span class="truncate">{{ chat.name }}</span>
+            </label>
           </div>
         </PopoverContent>
       </Popover>

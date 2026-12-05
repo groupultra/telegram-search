@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import PhotoSearchResults from '../PhotoSearchResults.vue'
 
 import { formatShortTime } from '../../utils/format-short-time'
+import { Button } from '../ui/Button'
 
 export interface SearchSelectionTarget {
   chatId: string
@@ -107,13 +108,15 @@ function splitHighlight(text: string): { text: string, match: boolean }[] {
       <p class="text-[15px] text-[var(--fg-secondary)]">
         {{ t('home.noResultsTitle') }}
       </p>
-      <button
+      <Button
         type="button"
-        class="cursor-pointer text-[13px] text-[var(--accent-soft-fg)] transition-opacity hover:opacity-75"
+        variant="outline"
+        size="sm"
+        icon="i-lucide-sparkles"
         @click="emit('escalateToAi')"
       >
         {{ t('home.askAboutResults') }}
-      </button>
+      </Button>
     </div>
 
     <!-- Results Feed -->
@@ -164,14 +167,15 @@ function splitHighlight(text: string): { text: string, match: boolean }[] {
           v-if="props.messagesHasMore"
           class="px-5 pt-4 md:pl-[96px] md:pr-[64px]"
         >
-          <button
+          <Button
             type="button"
-            :disabled="props.isLoadingMoreMessages"
-            class="cursor-pointer text-[13px] text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
+            variant="outline"
+            size="sm"
+            :loading="props.isLoadingMoreMessages"
             @click="emit('loadMoreMessages')"
           >
             {{ props.isLoadingMoreMessages ? t('common.loading') : t('common.loadMore') }}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

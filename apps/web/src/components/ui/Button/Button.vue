@@ -44,11 +44,11 @@ const buttonVariants = cva(
         link: 'bg-transparent text-[var(--accent-soft-fg)] underline-offset-4 hover:underline p-0 h-auto active:scale-100',
       },
       size: {
-        sm: 'h-7 rounded-[7px] px-2.5 text-xs',
-        md: 'h-8.5 rounded-[8px] px-3 text-[13px]',
-        default: 'h-8.5 rounded-[8px] px-3 text-[13px]',
-        lg: 'h-10 rounded-[10px] px-4 text-sm',
-        icon: 'h-8.5 w-8.5 rounded-[8px] p-0',
+        sm: 'h-8 rounded-[6px] px-2.5 text-xs',
+        md: 'h-9 rounded-[8px] px-3.5 text-[13px]',
+        default: 'h-9 rounded-[8px] px-3.5 text-[13px]',
+        lg: 'h-10 rounded-[8px] px-4 text-sm',
+        icon: 'h-8 w-8 rounded-[6px] p-0',
       },
     },
     defaultVariants: {

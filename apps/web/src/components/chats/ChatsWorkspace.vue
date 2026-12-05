@@ -23,6 +23,11 @@ import { useAIChatLogic } from '../../composables/useAIChat'
 import { useArchiveStatusStore } from '../../stores/archive-status'
 import { useSummarizeStore } from '../../stores/summarize'
 import { formatShortTime } from '../../utils/format-short-time'
+import { Badge } from '../ui/Badge'
+import { Button } from '../ui/Button'
+import { Input } from '../ui/Input'
+import { Segmented } from '../ui/Segmented'
+import { Separator } from '../ui/Separator'
 
 type SummaryMode = 'unread' | 'today' | 'last24h'
 
@@ -281,44 +286,46 @@ onMounted(() => {
       >
         <LeftNavLine />
 
-        <!-- Filter underline input (hanging icon at x=60, text x=96) -->
-        <div class="relative shrink-0 px-5 pt-4 md:pl-[96px] md:pr-6">
-          <span class="i-lucide-search pointer-events-none absolute top-[23px] h-3.5 w-3.5 text-[var(--fg-tertiary)] hidden md:left-[60px] md:inline-block" />
-          <div class="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-1.5 transition-colors focus-within:border-[var(--fg-primary)]">
-            <input
+        <!-- Filter shadcn Input -->
+        <div class="shrink-0 px-5 pt-3 md:pl-[32px] md:pr-6">
+          <div class="relative flex items-center">
+            <span class="i-lucide-search pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--fg-tertiary)]" />
+            <Input
               v-model="searchQuery"
               type="text"
+              size="sm"
+              variant="filled"
               :placeholder="t('chatSelector.searchPlaceholder')"
-              class="min-w-0 flex-1 bg-transparent text-[13px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-quaternary)]"
-            >
-            <button
+              class="pl-8.5 pr-8"
+            />
+            <Button
               v-if="searchQuery"
               type="button"
-              class="cursor-pointer text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]"
+              variant="ghost"
+              size="icon"
+              icon="i-lucide-x"
+              class="absolute right-0.5 h-7 w-7 text-[var(--fg-tertiary)]"
               @click="searchQuery = ''"
-            >
-              <span class="i-lucide-x h-3 w-3" />
-            </button>
+            />
           </div>
         </div>
 
-        <!-- Folder words (pl-96px) -->
+        <!-- Folder filter buttons -->
         <div
           v-if="filterOptions.length > 1"
-          class="no-scrollbar flex shrink-0 items-center gap-4 overflow-x-auto px-5 pb-2 pt-3 md:pl-[96px] md:pr-6"
+          class="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto px-5 pb-2 pt-2.5 md:pl-[32px] md:pr-6"
         >
-          <button
+          <Button
             v-for="option in filterOptions"
             :key="option.value"
             type="button"
-            class="shrink-0 cursor-pointer text-[12px] transition-colors"
-            :class="selectedFolder === option.value
-              ? 'text-[var(--fg-primary)] font-medium'
-              : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+            :variant="selectedFolder === option.value ? 'secondary' : 'ghost'"
+            size="sm"
+            class="h-7 shrink-0 px-2.5 text-[12px]"
             @click="selectedFolder = option.value"
           >
             {{ option.label }}
-          </button>
+          </Button>
         </div>
 
         <!-- Virtualized 64px rows (40px neutral avatar hanging at x=32, text strictly x=96, zero dividers/pills/pins) -->
@@ -374,12 +381,12 @@ onMounted(() => {
                       <span v-if="chat.lastMessageFromName">{{ chat.lastMessageFromName }}: </span>
                       <span>{{ chat.lastMessage || '' }}</span>
                     </p>
-                    <span
+                    <Badge
                       v-if="chat.unreadCount && chat.unreadCount > 0"
-                      class="shrink-0 text-[12px] text-[var(--fg-primary)] font-medium tabular-nums"
+                      variant="default"
                     >
                       {{ chat.unreadCount > 99 ? '99+' : chat.unreadCount }}
-                    </span>
+                    </Badge>
                   </div>
                 </div>
               </button>
@@ -423,76 +430,87 @@ onMounted(() => {
       >
         <div class="px-8 pb-10 pt-[22px] xl:pl-[40px] xl:pr-8">
           <div class="flex items-start justify-between gap-2">
-            <h2 class="truncate text-[15px] text-[var(--fg-primary)] font-medium leading-[20px]">
-              {{ activeChat.name }}
-            </h2>
-            <button
+            <div class="min-w-0">
+              <h2 class="truncate text-[15px] text-[var(--fg-primary)] font-medium leading-[20px]">
+                {{ activeChat.name }}
+              </h2>
+              <button
+                v-if="activeChatIndexedLine"
+                type="button"
+                class="mt-1.5 block cursor-pointer text-left text-[12px] text-[var(--fg-tertiary)] tabular-nums transition-colors hover:text-[var(--fg-primary)]"
+                @click="jumpToSync"
+              >
+                {{ activeChatIndexedLine }}
+              </button>
+            </div>
+            <Button
               v-if="mobileMetaOpen"
               type="button"
-              class="cursor-pointer text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)] xl:hidden"
+              variant="ghost"
+              size="icon"
+              icon="i-lucide-x"
+              class="xl:hidden"
               @click="mobileMetaOpen = false"
-            >
-              <span class="i-lucide-x h-4 w-4" />
-            </button>
+            />
           </div>
 
-          <button
-            v-if="activeChatIndexedLine"
-            type="button"
-            class="mt-1.5 block cursor-pointer text-left text-[12px] text-[var(--fg-tertiary)] tabular-nums transition-colors hover:text-[var(--fg-primary)]"
-            @click="jumpToSync"
-          >
-            {{ activeChatIndexedLine }}
-          </button>
+          <Separator class="my-5" />
 
-          <!-- Three plain text actions -->
-          <div class="mt-8 flex flex-col items-start gap-3 text-[13px]">
-            <button
+          <!-- Standard shadcn ghost actions -->
+          <div class="flex flex-col gap-1">
+            <Button
               type="button"
-              class="cursor-pointer text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)]"
+              variant="ghost"
+              size="sm"
+              icon="i-lucide-sparkles"
+              class="w-full justify-start"
               @click="runMarginSummary(activeChat.unreadCount && activeChat.unreadCount > 0 ? 'unread' : 'last24h', true)"
             >
               {{ activeChat.unreadCount && activeChat.unreadCount > 0
                 ? `${t('chat.summarize')} (${activeChat.unreadCount})`
                 : t('chat.summarize') }}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
-              class="cursor-pointer text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)]"
+              variant="ghost"
+              size="sm"
+              icon="i-lucide-message-square-text"
+              class="w-full justify-start"
               @click="askAiAboutChat"
             >
               {{ t('home.askAction') }}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
-              class="cursor-pointer text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)]"
+              variant="ghost"
+              size="sm"
+              icon="i-lucide-search"
+              class="w-full justify-start"
               @click="findInChat"
             >
               {{ t('chat.search') }}
-            </button>
+            </Button>
           </div>
 
-          <!-- Inline Margin Summary Output (appears directly under actions like margin notes) -->
+          <!-- Inline Margin Summary Output -->
           <div
             v-if="summarySession && (summarySession.isLoading || summarySession.content)"
-            class="mt-8 border-t border-[var(--border-subtle)] pt-5 space-y-3"
+            class="mt-5 space-y-3"
           >
-            <div class="flex items-center gap-3 text-[12px]">
-              <button
-                v-for="m in (['unread', 'today', 'last24h'] as const)"
-                :key="m"
-                type="button"
-                class="cursor-pointer transition-colors"
-                :class="activeSummaryMode === m
-                  ? 'text-[var(--fg-primary)] font-medium'
-                  : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-                @click="runMarginSummary(m, false)"
-              >
-                {{ m === 'unread' ? t('summaryDialog.tabUnread') : m === 'today' ? t('summaryDialog.tabToday') : t('summaryDialog.tabLast24h') }}
-              </button>
-            </div>
+            <Separator />
+            <Segmented
+              :model-value="activeSummaryMode"
+              :options="[
+                { value: 'unread', label: t('summaryDialog.tabUnread') },
+                { value: 'today', label: t('summaryDialog.tabToday') },
+                { value: 'last24h', label: t('summaryDialog.tabLast24h') },
+              ]"
+              size="sm"
+              block
+              @update:model-value="v => runMarginSummary(v as SummaryMode, false)"
+            />
 
             <p v-if="summarySession.isLoading && !summarySession.content" class="text-[13px] text-[var(--fg-tertiary)]">
               {{ t('aiChat.aiThinking') }}
@@ -510,14 +528,16 @@ onMounted(() => {
               />
             </div>
 
-            <button
+            <Button
               v-if="activeChat.unreadCount && activeChat.unreadCount > 0 && !summarySession.isLoading"
               type="button"
-              class="cursor-pointer text-[12px] text-[var(--fg-primary)] font-medium hover:opacity-75"
+              variant="outline"
+              size="sm"
+              icon="i-lucide-check-check"
               @click="markChatRead"
             >
               {{ t('summaryDialog.markAsRead', { count: activeChat.unreadCount }) }}
-            </button>
+            </Button>
           </div>
         </div>
       </aside>

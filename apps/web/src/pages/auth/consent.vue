@@ -9,6 +9,7 @@ import AuthCard from '../../components/auth/AuthCard.vue'
 import ChatGrantPicker from '../../components/auth/ChatGrantPicker.vue'
 import ScopeList from '../../components/auth/ScopeList.vue'
 
+import { Button } from '../../components/ui/Button'
 import {
   currentOAuthQuery,
   getConsentChats,
@@ -121,7 +122,7 @@ async function decide(accept: boolean) {
     :description="clientHost ? t('serverAuth.consent.from', { host: clientHost }) : t('serverAuth.consent.description')"
     :wide="needsChatScope"
   >
-    <div class="space-y-7">
+    <div class="space-y-6">
       <p
         v-if="error"
         role="alert"
@@ -147,24 +148,27 @@ async function decide(accept: boolean) {
           {{ t('serverAuth.consent.notice') }}
         </p>
 
-        <div class="flex items-center gap-5">
-          <button
+        <div class="flex items-center gap-3">
+          <Button
             type="button"
+            variant="primary"
+            size="lg"
+            :loading="submitting === 'accept'"
             :disabled="!canAllow"
-            class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
             @click="decide(true)"
           >
             {{ submitting === 'accept' ? t('login.processing') : t('serverAuth.consent.allow') }}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="lg"
             :disabled="submitting !== undefined"
-            class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
             @click="decide(false)"
           >
             {{ t('serverAuth.consent.deny') }}
-          </button>
+          </Button>
         </div>
       </template>
     </div>

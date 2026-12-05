@@ -7,6 +7,9 @@ import { toast } from 'vue-sonner'
 
 import { listChatGrants, revokeChatGrant } from '../../lib/server-auth'
 import { useServerAuthStore } from '../../stores/server-auth'
+import { Badge } from '../ui/Badge'
+import { Button } from '../ui/Button'
+import { Separator } from '../ui/Separator'
 
 const { t } = useI18n()
 const serverAuth = useServerAuthStore()
@@ -67,24 +70,28 @@ onMounted(async () => {
 
 <template>
   <section v-if="serverAuth.status === 'signed-in'" class="space-y-4">
-    <div class="flex items-baseline justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+    <div class="flex items-center justify-between gap-4">
       <div>
-        <p class="text-[15px] text-[var(--fg-primary)]">
+        <p class="text-[15px] text-[var(--fg-primary)] font-medium">
           {{ t('serverAuth.grants.title') }}
         </p>
-        <p class="mt-0.5 text-[12px] text-[var(--fg-tertiary)]">
+        <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
           {{ t('serverAuth.grants.description') }}
         </p>
       </div>
-      <button
+      <Button
         type="button"
-        :disabled="loading"
-        class="shrink-0 cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
+        variant="outline"
+        size="sm"
+        icon="i-lucide-refresh-cw"
+        :loading="loading"
         @click="refresh"
       >
         {{ t('serverAuth.grants.refresh') }}
-      </button>
+      </Button>
     </div>
+
+    <Separator />
 
     <p v-if="loading && grants.length === 0" class="py-4 text-[13px] text-[var(--fg-tertiary)]">
       {{ t('serverAuth.grants.loading') }}
@@ -104,35 +111,34 @@ onMounted(async () => {
         :key="grant.id"
         class="min-h-16 flex items-center justify-between gap-4 py-3.5"
       >
-        <div class="min-w-0 flex-1 space-y-1">
-          <div class="flex flex-wrap items-baseline gap-2.5">
-            <span class="text-[15px] text-[var(--fg-primary)]">{{ grant.clientName }}</span>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[14.5px] text-[var(--fg-primary)] font-medium">{{ grant.clientName }}</span>
             <span class="text-[12px] text-[var(--fg-quaternary)] tabular-nums">{{ formatDate(grant.createdAt) }}</span>
           </div>
 
-          <p
-            class="truncate text-[12px]"
-            :class="grant.allChats ? 'text-[var(--status-warning-fg)]' : 'text-[var(--fg-tertiary)]'"
-          >
-            <template v-if="grant.allChats">
+          <div class="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--fg-tertiary)]">
+            <Badge v-if="grant.allChats" tone="warning">
               {{ t('serverAuth.grants.allChatsBadge') }}
-            </template>
-            <template v-else>
-              {{ grant.chats.slice(0, 6).map(chat => chat.name ?? chat.id).join(', ') }}<template v-if="grant.chats.length > 6">
+            </Badge>
+            <span v-else class="truncate">
+              {{ grant.chats.slice(0, 6).map(chat => chat.name ?? chat.id).join(', ') }}
+              <template v-if="grant.chats.length > 6">
                 +{{ grant.chats.length - 6 }}
               </template>
-            </template>
-          </p>
+            </span>
+          </div>
         </div>
 
-        <button
+        <Button
           type="button"
-          :disabled="revokingId === grant.id"
-          class="shrink-0 cursor-pointer text-[13px] text-[var(--status-danger-fg)] transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-75"
+          variant="danger"
+          size="sm"
+          :loading="revokingId === grant.id"
           @click="revoke(grant)"
         >
           {{ t('serverAuth.grants.revoke') }}
-        </button>
+        </Button>
       </li>
     </ul>
   </section>

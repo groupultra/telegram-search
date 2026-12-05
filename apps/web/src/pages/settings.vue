@@ -14,6 +14,13 @@ import { toast } from 'vue-sonner'
 import AuthorizedAppsCard from '../components/auth/AuthorizedAppsCard.vue'
 import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
+import { Checkbox } from '../components/ui/Checkbox'
+import { Input } from '../components/ui/Input'
+import { Label } from '../components/ui/Label'
+import { Segmented } from '../components/ui/Segmented'
+import { Separator } from '../components/ui/Separator'
 import { Switch } from '../components/ui/Switch'
 import { ACCENT_THEMES, useTheme } from '../composables/use-theme'
 import { useServerAuthStore } from '../stores/server-auth'
@@ -74,6 +81,18 @@ const languages = [
   { value: 'en', label: 'English' },
   { value: 'ko', label: '한국어' },
 ]
+
+const capabilityModeOptions = computed(() =>
+  capabilityModes.map(m => ({
+    value: m,
+    label: t(`settings.capabilities.mode.${m}`),
+  })),
+)
+
+const embeddingDimensionOptions = embeddingDimensions.map(dim => ({
+  value: dim,
+  label: String(dim),
+}))
 
 const themeModes = computed(() => [
   { value: 'light' as const, label: t('appearance.light') },
@@ -432,47 +451,48 @@ function logout() {
       <aside class="flex flex-col overflow-hidden md:border-r md:border-[var(--border-subtle)]">
         <LeftNavLine />
 
-        <!-- Section index (horizontal on mobile, vertical text list from x=96 on desktop) -->
-        <div class="no-scrollbar flex shrink-0 items-center gap-5 overflow-x-auto border-b border-[var(--border-subtle)] px-5 py-3 md:flex-1 md:flex-col md:items-start md:gap-4 md:border-b-0 md:pl-[96px] md:pr-6 md:pt-8">
-          <button
+        <!-- Section index (horizontal on mobile, clean shadcn sidebar nav on desktop) -->
+        <div class="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] px-5 py-2.5 md:flex-1 md:flex-col md:items-stretch md:gap-1 md:border-b-0 md:pl-[84px] md:pr-6 md:pt-7">
+          <Button
             v-for="item in sections"
             :key="item.id"
             type="button"
-            class="shrink-0 cursor-pointer text-[15px] transition-colors"
-            :class="activeSection === item.id
-              ? 'text-[var(--fg-primary)] font-medium'
-              : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+            :variant="activeSection === item.id ? 'secondary' : 'ghost'"
+            size="sm"
+            class="shrink-0 justify-start px-3 text-[13.5px]"
             @click="activeSection = item.id"
           >
             {{ item.label }}
-          </button>
+          </Button>
         </div>
 
         <!-- Account & Build Version quietly anchored at bottom of Left 360 (desktop) -->
         <div class="mt-auto shrink-0 pb-6 pl-[96px] pr-6 pt-4 hidden md:block space-y-3">
-          <div class="space-y-1.5">
+          <Separator />
+          <div class="pt-1 space-y-2">
             <p class="truncate text-[13px] text-[var(--fg-primary)] font-medium">
               {{ activeSession?.me?.name || t('common.unknown') }}
             </p>
-            <div v-if="allAccounts.length > 1" class="flex flex-wrap gap-x-3 gap-y-1 text-[12px]">
-              <button
+            <div v-if="allAccounts.length > 1" class="flex flex-wrap gap-1.5">
+              <Button
                 v-for="acc in allAccounts"
                 :key="acc.uuid"
                 type="button"
-                class="cursor-pointer transition-colors"
-                :class="acc.uuid === activeSessionId ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+                :variant="acc.uuid === activeSessionId ? 'secondary' : 'ghost'"
+                size="sm"
+                class="h-6.5 px-2 text-[11.5px]"
                 @click="switchAccount(acc.uuid)"
               >
                 {{ acc.me?.name || acc.uuid.slice(0, 6) }}
-              </button>
+              </Button>
             </div>
-            <div class="flex items-center gap-4 text-[12px] text-[var(--fg-tertiary)]">
-              <button type="button" class="cursor-pointer hover:text-[var(--fg-primary)]" @click="addAccount">
+            <div class="flex items-center gap-1.5 -ml-2">
+              <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-[12px]" @click="addAccount">
                 {{ t('settings.addAccount') }}
-              </button>
-              <button type="button" class="cursor-pointer hover:text-[var(--status-danger-fg)]" @click="logout">
+              </Button>
+              <Button type="button" variant="ghost" size="sm" class="h-7 px-2 text-[12px] hover:text-[var(--status-danger-fg)]" @click="logout">
                 {{ t('settings.logout') }}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -482,40 +502,34 @@ function logout() {
         </div>
       </aside>
 
-      <!-- CENTER 720: Clean 64px hairline-divided setting rows (x=400..1040, NO big page title) -->
+      <!-- CENTER 720: Clean 64px hairline-divided shadcn setting rows -->
       <section class="min-h-0 flex-1 overflow-y-auto px-5 pb-20 pt-4 md:px-[40px] md:pt-[72px]">
         <div class="mx-auto max-w-[640px]">
           <!-- SECTION 1: Appearance -->
           <div v-if="activeSection === 'appearance'" class="divide-y divide-[var(--border-subtle)]">
             <div class="min-h-16 flex flex-wrap items-center justify-between gap-4 py-4">
               <div>
-                <p class="text-[15px] text-[var(--fg-primary)]">
+                <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                   {{ t('appearance.mode') }}
                 </p>
-                <p class="mt-0.5 text-[13px] text-[var(--fg-tertiary)]">
+                <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
                   {{ t('appearance.localOnly') }}
                 </p>
               </div>
-              <div class="flex items-center gap-5 text-[13px]">
-                <button
-                  v-for="m in themeModes"
-                  :key="m.value"
-                  type="button"
-                  class="cursor-pointer transition-colors"
-                  :class="colorMode === m.value ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-                  @click="setColorMode(m.value, $event)"
-                >
-                  {{ m.label }}
-                </button>
-              </div>
+              <Segmented
+                :model-value="colorMode"
+                :options="themeModes"
+                size="sm"
+                @select="(val, evt) => setColorMode(val, evt)"
+              />
             </div>
 
             <div class="min-h-16 flex flex-wrap items-center justify-between gap-4 py-4">
               <div>
-                <p class="text-[15px] text-[var(--fg-primary)]">
+                <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                   {{ t('appearance.accent') }}
                 </p>
-                <p class="mt-0.5 text-[13px] text-[var(--fg-tertiary)]">
+                <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
                   {{ t(`appearance.accents.${accentTheme}`) }}
                 </p>
               </div>
@@ -540,21 +554,15 @@ function logout() {
             </div>
 
             <div class="min-h-16 flex flex-wrap items-center justify-between gap-4 py-4">
-              <p class="text-[15px] text-[var(--fg-primary)]">
+              <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                 {{ t('settings.language') }}
               </p>
-              <div class="flex items-center gap-5 text-[13px]">
-                <button
-                  v-for="lang in languages"
-                  :key="lang.value"
-                  type="button"
-                  class="cursor-pointer transition-colors"
-                  :class="language === lang.value ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-                  @click="setLanguage(lang.value)"
-                >
-                  {{ lang.label }}
-                </button>
-              </div>
+              <Segmented
+                :model-value="language"
+                :options="languages"
+                size="sm"
+                @update:model-value="v => setLanguage(String(v))"
+              />
             </div>
           </div>
 
@@ -563,89 +571,83 @@ function logout() {
             <p v-if="isConfigLoading && !isConfigLoaded" class="py-8 text-[13px] text-[var(--fg-tertiary)]">
               {{ t('settings.loadingSettings') }}
             </p>
-            <div v-else-if="accountSettings" class="space-y-12">
+            <div v-else-if="accountSettings" class="space-y-10">
               <!-- Embedding -->
               <div class="divide-y divide-[var(--border-subtle)]">
-                <p class="pb-3 text-[12px] text-[var(--fg-tertiary)]">
+                <p class="pb-3 text-[12px] text-[var(--fg-tertiary)] font-medium">
                   {{ t('settings.embedding') }}
                 </p>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.model') }}</span>
-                  <input v-model="accountSettings.embedding.model" type="text" placeholder="text-embedding-3-small" class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.model') }}</Label>
+                  <Input v-model="accountSettings.embedding.model" type="text" size="sm" placeholder="text-embedding-3-small" class="w-64" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.dimension') }}</span>
-                  <div class="flex items-center gap-4 text-[13px] tabular-nums">
-                    <button
-                      v-for="dim in embeddingDimensions"
-                      :key="dim"
-                      type="button"
-                      class="cursor-pointer transition-colors"
-                      :class="accountSettings.embedding.dimension === dim ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-                      @click="accountSettings.embedding.dimension = dim"
-                    >
-                      {{ dim }}
-                    </button>
-                  </div>
+                  <Label class="text-[14px] font-normal">{{ t('settings.dimension') }}</Label>
+                  <Segmented
+                    :model-value="accountSettings.embedding.dimension"
+                    :options="embeddingDimensionOptions"
+                    size="sm"
+                    @update:model-value="v => accountSettings!.embedding.dimension = Number(v)"
+                  />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.apiBaseUrl') }}</span>
-                  <input v-model="accountSettings.embedding.apiBase" type="text" placeholder="https://api.openai.com/v1" class="w-72 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.apiBaseUrl') }}</Label>
+                  <Input v-model="accountSettings.embedding.apiBase" type="text" size="sm" placeholder="https://api.openai.com/v1" class="w-72" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.apiKey') }}</span>
-                  <input v-model="accountSettings.embedding.apiKey" type="password" placeholder="sk-..." class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.apiKey') }}</Label>
+                  <Input v-model="accountSettings.embedding.apiKey" type="password" size="sm" placeholder="sk-..." class="w-64" />
                 </div>
               </div>
 
               <!-- LLM -->
               <div class="divide-y divide-[var(--border-subtle)]">
-                <p class="pb-3 text-[12px] text-[var(--fg-tertiary)]">
+                <p class="pb-3 text-[12px] text-[var(--fg-tertiary)] font-medium">
                   {{ t('settings.llm') }}
                 </p>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.llmModel') }}</span>
-                  <input v-model="accountSettings.llm.model" type="text" placeholder="gpt-4o-mini" class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.llmModel') }}</Label>
+                  <Input v-model="accountSettings.llm.model" type="text" size="sm" placeholder="gpt-4o-mini" class="w-64" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.apiBaseUrl') }}</span>
-                  <input v-model="accountSettings.llm.apiBase" type="text" placeholder="https://api.openai.com/v1" class="w-72 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.apiBaseUrl') }}</Label>
+                  <Input v-model="accountSettings.llm.apiBase" type="text" size="sm" placeholder="https://api.openai.com/v1" class="w-72" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.apiKey') }}</span>
-                  <input v-model="accountSettings.llm.apiKey" type="password" placeholder="sk-..." class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.apiKey') }}</Label>
+                  <Input v-model="accountSettings.llm.apiKey" type="password" size="sm" placeholder="sk-..." class="w-64" />
                 </div>
               </div>
 
               <!-- Vision LLM & Firecrawl -->
               <div class="divide-y divide-[var(--border-subtle)]">
-                <p class="pb-3 text-[12px] text-[var(--fg-tertiary)]">
+                <p class="pb-3 text-[12px] text-[var(--fg-tertiary)] font-medium">
                   {{ t('settings.visionLLM') }} · {{ t('settings.firecrawl') }}
                 </p>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.model') }}</span>
-                  <input v-model="accountSettings.visionLLM.model" type="text" placeholder="qwen-vl-max" class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.model') }}</Label>
+                  <Input v-model="accountSettings.visionLLM.model" type="text" size="sm" placeholder="qwen-vl-max" class="w-64" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.visionLLM') }} {{ t('settings.apiKey') }}</span>
-                  <input v-model="accountSettings.visionLLM.apiKey" type="password" placeholder="sk-..." class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.visionLLM') }} {{ t('settings.apiKey') }}</Label>
+                  <Input v-model="accountSettings.visionLLM.apiKey" type="password" size="sm" placeholder="sk-..." class="w-64" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <span class="text-[15px] text-[var(--fg-primary)]">{{ t('settings.firecrawl') }} {{ t('settings.apiKey') }}</span>
-                  <input v-model="accountSettings.firecrawl.apiKey" type="password" placeholder="fc-..." class="w-64 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[14px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)]">
+                  <Label class="text-[14px] font-normal">{{ t('settings.firecrawl') }} {{ t('settings.apiKey') }}</Label>
+                  <Input v-model="accountSettings.firecrawl.apiKey" type="password" size="sm" placeholder="fc-..." class="w-64" />
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- SECTION 3: Messages (separated from Capabilities to halve visual density) -->
+          <!-- SECTION 3: Messages -->
           <div v-else-if="activeSection === 'messages' && accountSettings" class="divide-y divide-[var(--border-subtle)]">
             <div class="min-h-16 flex items-center justify-between gap-6 py-4">
               <div>
-                <p class="text-[15px] text-[var(--fg-primary)]">
+                <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                   {{ t('settings.receiveAll') }}
                 </p>
-                <p class="mt-0.5 text-[13px] text-[var(--fg-tertiary)]">
+                <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
                   {{ t('settings.receiveMessagesDescription') }}
                 </p>
               </div>
@@ -657,10 +659,10 @@ function logout() {
 
             <div class="min-h-16 flex items-center justify-between gap-6 py-4">
               <div>
-                <p class="text-[15px] text-[var(--fg-primary)]">
+                <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                   {{ t('settings.receiveMessagesDownloadMedia') }}
                 </p>
-                <p class="mt-0.5 text-[13px] text-[var(--fg-tertiary)]">
+                <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
                   Automatically download incoming media files
                 </p>
               </div>
@@ -672,10 +674,10 @@ function logout() {
 
             <div class="min-h-16 flex items-center justify-between gap-6 py-4">
               <div>
-                <p class="text-[15px] text-[var(--fg-primary)]">
+                <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                   {{ t('sync.syncMedia') }}
                 </p>
-                <p class="mt-0.5 text-[13px] text-[var(--fg-tertiary)]">
+                <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)]">
                   {{ t('sync.syncMediaDescription') }}
                 </p>
               </div>
@@ -683,14 +685,15 @@ function logout() {
             </div>
 
             <div v-if="messageProcessing.defaults.syncMedia" class="h-16 flex items-center justify-between gap-6">
-              <span class="text-[15px] text-[var(--fg-primary)]">{{ t('sync.maxMediaSize') }}</span>
+              <Label class="text-[14px] font-normal">{{ t('sync.maxMediaSize') }}</Label>
               <div class="flex items-center gap-2">
-                <input
+                <Input
                   v-model.number="messageProcessing.defaults.maxMediaSize"
                   type="number"
+                  size="sm"
                   min="0"
-                  class="w-20 border-b border-[var(--border-subtle)] bg-transparent pb-0.5 text-right text-[15px] text-[var(--fg-primary)] tabular-nums outline-none focus:border-[var(--fg-primary)]"
-                >
+                  class="w-24 text-right tabular-nums"
+                />
                 <span class="text-[13px] text-[var(--fg-tertiary)]">MB</span>
               </div>
             </div>
@@ -701,15 +704,15 @@ function logout() {
             <div
               v-for="cap in capabilityDefinitions"
               :key="cap.key"
-              class="flex flex-col cursor-pointer gap-3 px-4 py-4 transition-colors -mx-4 sm:flex-row sm:items-center sm:justify-between"
+              class="flex flex-col cursor-pointer gap-3 rounded-[8px] px-4 py-4 transition-colors -mx-4 sm:flex-row sm:items-center sm:justify-between"
               :class="selectedCapabilityKey === cap.key ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/50'"
               @click="selectedCapabilityKey = cap.key"
             >
               <div class="min-w-0 flex-1">
-                <p class="text-[15px] text-[var(--fg-primary)]">
+                <p class="text-[14.5px] text-[var(--fg-primary)] font-medium">
                   {{ t(`settings.resolvers.${cap.key}`) }}
                 </p>
-                <p class="mt-0.5 text-[13px] text-[var(--fg-tertiary)] leading-[19px]">
+                <p class="mt-0.5 text-[12.5px] text-[var(--fg-tertiary)] leading-[19px]">
                   {{ t(`settings.resolvers.${cap.key}Description`) }}
                 </p>
                 <p
@@ -720,20 +723,14 @@ function logout() {
                 </p>
               </div>
 
-              <!-- 4 plain text mode words (zero boxed Segmented chrome) -->
-              <div class="flex shrink-0 items-center gap-4 text-[13px]" @click.stop>
-                <button
-                  v-for="m in capabilityModes"
-                  :key="m"
-                  type="button"
-                  class="cursor-pointer transition-colors"
-                  :class="getCapabilityPolicy(cap.key).mode === m
-                    ? 'text-[var(--fg-primary)] font-medium'
-                    : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
-                  @click="setCapabilityMode(cap.key, m)"
-                >
-                  {{ t(`settings.capabilities.mode.${m}`) }}
-                </button>
+              <!-- Standard shadcn Segmented control -->
+              <div class="shrink-0" @click.stop>
+                <Segmented
+                  :model-value="getCapabilityPolicy(cap.key).mode"
+                  :options="capabilityModeOptions"
+                  size="sm"
+                  @update:model-value="v => setCapabilityMode(cap.key, v as CapabilityMode)"
+                />
               </div>
             </div>
           </div>
@@ -748,25 +745,25 @@ function logout() {
             <p class="truncate text-[14px] text-[var(--fg-primary)] font-medium">
               {{ activeSession?.me?.name || t('common.unknown') }}
             </p>
-            <div v-if="allAccounts.length > 1" class="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
-              <button
+            <div v-if="allAccounts.length > 1" class="flex flex-wrap gap-1.5">
+              <Button
                 v-for="acc in allAccounts"
                 :key="acc.uuid"
                 type="button"
-                class="cursor-pointer transition-colors"
-                :class="acc.uuid === activeSessionId ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+                :variant="acc.uuid === activeSessionId ? 'secondary' : 'outline'"
+                size="sm"
                 @click="switchAccount(acc.uuid)"
               >
                 {{ acc.me?.name || acc.uuid.slice(0, 6) }}
-              </button>
+              </Button>
             </div>
-            <div class="flex items-center gap-5 text-[13px] text-[var(--fg-tertiary)]">
-              <button type="button" class="cursor-pointer hover:text-[var(--fg-primary)]" @click="addAccount">
+            <div class="flex items-center gap-2">
+              <Button type="button" variant="outline" size="sm" @click="addAccount">
                 {{ t('settings.addAccount') }}
-              </button>
-              <button type="button" class="cursor-pointer hover:text-[var(--status-danger-fg)]" @click="logout">
+              </Button>
+              <Button type="button" variant="ghost" size="sm" class="text-[var(--status-danger-fg)]" @click="logout">
                 {{ t('settings.logout') }}
-              </button>
+              </Button>
             </div>
             <p class="text-[11px] text-[var(--fg-quaternary)] font-mono">
               v{{ pkgVersion }} · {{ gitShortSha }}
@@ -775,35 +772,38 @@ function logout() {
         </div>
       </section>
 
-      <!-- RIGHT 360: Margin Column (NO border, text from x=1120: Contextual Save + Capability Scope Editor) -->
+      <!-- RIGHT 360: Margin Column (Contextual Save + shadcn Capability Scope Editor) -->
       <aside class="min-h-0 flex-col overflow-y-auto px-5 pb-12 pt-4 xl:flex xl:pl-[40px] xl:pr-8 xl:pt-[22px]">
         <!-- Contextual Save / Discard (ONLY shown when dirty!) -->
         <div
           v-if="isDirty"
-          class="mb-10 flex items-center gap-4"
+          class="mb-8 flex items-center gap-2.5"
         >
-          <span class="text-[13px] text-[var(--fg-secondary)]">
+          <span class="mr-auto text-[13px] text-[var(--fg-secondary)]">
             {{ t('home.unsavedChanges') }}
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             :disabled="isConfigSaving"
-            class="h-8 cursor-pointer rounded-[8px] bg-[var(--accent-solid)] px-3.5 text-[13px] text-[var(--accent-fg)] font-medium transition-opacity disabled:opacity-40 hover:opacity-90"
-            @click="updateConfig"
-          >
-            {{ t('settings.save') }}
-          </button>
-          <button
-            type="button"
-            class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)]"
             @click="discardChanges"
           >
             {{ t('home.discard') }}
-          </button>
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            :loading="isConfigSaving"
+            @click="updateConfig"
+          >
+            {{ t('settings.save') }}
+          </Button>
         </div>
 
-        <!-- Capability Scope Margin Editor (plain clickable words, no capsules, Enter adds chat) -->
-        <div v-if="showScopeMarginEditor" class="space-y-7" :class="isDirty ? '' : 'xl:pt-[50px]'">
+        <!-- Capability Scope Margin Editor (shadcn Checkbox + Badge + Input) -->
+        <div v-if="showScopeMarginEditor" class="space-y-6" :class="isDirty ? '' : 'xl:pt-[50px]'">
           <div>
             <p class="text-[15px] text-[var(--fg-primary)] font-medium">
               {{ t(`settings.resolvers.${selectedCapabilityKey}`) }}
@@ -813,89 +813,92 @@ function logout() {
             </p>
           </div>
 
-          <!-- Chat Types (plain text toggles) -->
-          <div class="space-y-2">
-            <p class="text-[12px] text-[var(--fg-tertiary)]">
+          <Separator />
+
+          <!-- Chat Types (shadcn Checkbox) -->
+          <div class="space-y-2.5">
+            <p class="text-[12px] text-[var(--fg-tertiary)] font-medium">
               {{ t('settings.capabilities.chatTypes') }}
             </p>
-            <div class="flex flex-wrap gap-x-4 gap-y-2 text-[13px]">
-              <button
+            <div class="grid grid-cols-2 gap-2.5">
+              <label
                 v-for="chatType in chatTypeOptions"
                 :key="chatType"
-                type="button"
-                class="cursor-pointer transition-colors"
-                :class="activeCapabilityPolicy.chatTypes.includes(chatType)
-                  ? 'text-[var(--fg-primary)] font-medium'
-                  : 'text-[var(--fg-quaternary)] hover:text-[var(--fg-secondary)]'"
-                @click="toggleCapabilityChatType(chatType)"
+                class="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--fg-primary)]"
               >
-                {{ chatType }}
-              </button>
+                <Checkbox
+                  :model-value="activeCapabilityPolicy.chatTypes.includes(chatType)"
+                  @update:model-value="() => toggleCapabilityChatType(chatType)"
+                />
+                <span>{{ chatType }}</span>
+              </label>
             </div>
           </div>
 
-          <!-- Folders (plain text toggles) -->
-          <div v-if="folders.length > 0" class="space-y-2">
-            <p class="text-[12px] text-[var(--fg-tertiary)]">
+          <!-- Folders (shadcn Checkbox) -->
+          <div v-if="folders.length > 0" class="space-y-2.5">
+            <p class="text-[12px] text-[var(--fg-tertiary)] font-medium">
               {{ t('settings.capabilities.folders') }}
             </p>
-            <div class="flex flex-wrap gap-x-4 gap-y-2 text-[13px]">
-              <button
+            <div class="flex flex-col gap-2">
+              <label
                 v-for="folder in folders"
                 :key="folder.id"
-                type="button"
-                class="cursor-pointer transition-colors"
-                :class="activeCapabilityPolicy.folderIds.includes(folder.id)
-                  ? 'text-[var(--fg-primary)] font-medium'
-                  : 'text-[var(--fg-quaternary)] hover:text-[var(--fg-secondary)]'"
-                @click="toggleCapabilityFolder(folder.id)"
+                class="flex cursor-pointer items-center gap-2 text-[13px] text-[var(--fg-primary)]"
               >
-                {{ folder.title }}
-              </button>
+                <Checkbox
+                  :model-value="activeCapabilityPolicy.folderIds.includes(folder.id)"
+                  @update:model-value="() => toggleCapabilityFolder(folder.id)"
+                />
+                <span class="truncate">{{ folder.title }}</span>
+              </label>
             </div>
           </div>
 
-          <!-- Specific Chats (plain text list + underline input, Enter adds directly) -->
+          <!-- Specific Chats (shadcn Badge chips + shadcn Input) -->
           <div class="space-y-2.5">
-            <p class="text-[12px] text-[var(--fg-tertiary)]">
+            <p class="text-[12px] text-[var(--fg-tertiary)] font-medium">
               {{ t('settings.capabilities.chats') }}
             </p>
 
-            <div v-if="activeCapabilityPolicy.chatIds.length > 0" class="space-y-1.5">
-              <div
+            <div v-if="activeCapabilityPolicy.chatIds.length > 0" class="flex flex-wrap gap-1.5">
+              <Badge
                 v-for="cid in activeCapabilityPolicy.chatIds"
                 :key="cid"
-                class="group flex items-center justify-between gap-2 text-[13px] text-[var(--fg-primary)]"
+                variant="secondary"
+                class="h-6 max-w-full gap-1 pl-2 pr-1 text-[12px]"
               >
                 <span class="truncate">{{ getChatLabel(cid) }}</span>
                 <button
                   type="button"
-                  class="cursor-pointer text-[var(--fg-quaternary)] opacity-60 transition-opacity hover:text-[var(--status-danger-fg)] group-hover:opacity-100"
+                  class="h-4 w-4 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-[var(--fg-tertiary)] hover:bg-[var(--surface-muted)] hover:text-[var(--fg-primary)]"
                   @click="removeCapabilityChatId(cid)"
                 >
-                  ×
+                  <span class="i-lucide-x h-3 w-3" />
                 </button>
-              </div>
+              </Badge>
             </div>
 
-            <input
+            <Input
               v-model="chatSearchQuery"
               type="text"
+              size="sm"
               :placeholder="t('settings.capabilities.chatSearchPlaceholder')"
-              class="w-full border-b border-[var(--border-subtle)] bg-transparent pb-1.5 text-[13px] text-[var(--fg-primary)] outline-none focus:border-[var(--fg-primary)] placeholder:text-[var(--fg-quaternary)]"
               @keydown.enter.prevent="addCapabilityChatId(chatSearchQuery)"
-            >
+            />
 
-            <div v-if="filteredScopeChats.length > 0" class="pt-1 space-y-1">
-              <button
+            <div v-if="filteredScopeChats.length > 0" class="pt-1 space-y-0.5">
+              <Button
                 v-for="chat in filteredScopeChats"
                 :key="chat.id"
                 type="button"
-                class="block w-full cursor-pointer truncate py-1 text-left text-[13px] text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)]"
+                variant="ghost"
+                size="sm"
+                class="w-full justify-start truncate"
                 @click="addCapabilityChatId(String(chat.id))"
               >
                 {{ chat.name }}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

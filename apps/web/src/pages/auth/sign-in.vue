@@ -8,6 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AuthCard from '../../components/auth/AuthCard.vue'
 
+import { Button } from '../../components/ui/Button'
 import {
   continueAccountSelection,
   currentOAuthQuery,
@@ -83,7 +84,7 @@ onMounted(async () => {
     :title="t('serverAuth.signIn.title')"
     :description="client ? t('serverAuth.signIn.continueTo', { client: client.name ?? client.clientId }) : t('serverAuth.signIn.description')"
   >
-    <div class="space-y-6">
+    <div class="space-y-5">
       <p
         v-if="error"
         role="alert"
@@ -92,11 +93,13 @@ onMounted(async () => {
         {{ error }}
       </p>
 
-      <div class="flex flex-wrap items-center gap-5">
-        <button
+      <div class="space-y-2.5">
+        <Button
           type="button"
-          :disabled="isLoading"
-          class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
+          variant="primary"
+          size="lg"
+          block
+          :loading="isLoading"
           @click="canConfirmCurrentAccount || accountStore.isReady ? continueSignIn() : logInToTelegram()"
         >
           {{
@@ -108,17 +111,19 @@ onMounted(async () => {
                   ? t('serverAuth.signIn.continue')
                   : t('serverAuth.signIn.withTelegram')
           }}
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="canConfirmCurrentAccount"
           type="button"
+          variant="outline"
+          size="lg"
+          block
           :disabled="isLoading"
-          class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
           @click="logInToTelegram()"
         >
           {{ t('serverAuth.signIn.switchAccount') }}
-        </button>
+        </Button>
       </div>
 
       <p class="text-[12px] text-[var(--fg-tertiary)] leading-[18px]">
