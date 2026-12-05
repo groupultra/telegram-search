@@ -7,8 +7,6 @@ import { toast } from 'vue-sonner'
 
 import { listChatGrants, revokeChatGrant } from '../../lib/server-auth'
 import { useServerAuthStore } from '../../stores/server-auth'
-import { Button } from '../ui/Button'
-import { Tag } from '../ui/Tag'
 
 const { t } = useI18n()
 const serverAuth = useServerAuthStore()
@@ -19,6 +17,8 @@ const loadError = ref(false)
 const revokingId = ref<string>()
 
 async function refresh() {
+  if (loading.value)
+    return
   loading.value = true
   loadError.value = false
   try {
@@ -33,6 +33,8 @@ async function refresh() {
 }
 
 async function revoke(grant: ActiveChatGrant) {
+  if (revokingId.value === grant.id)
+    return
   revokingId.value = grant.id
   try {
     await revokeChatGrant(grant.id)
@@ -65,37 +67,34 @@ onMounted(async () => {
 
 <template>
   <section v-if="serverAuth.status === 'signed-in'" class="space-y-4">
-    <div class="flex items-center justify-between gap-2">
+    <div class="flex items-baseline justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
       <div>
-        <h2 class="text-[15px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">
+        <p class="text-[15px] text-[var(--fg-primary)]">
           {{ t('serverAuth.grants.title') }}
-        </h2>
-        <p class="mt-0.5 text-xs text-[var(--fg-tertiary)]">
+        </p>
+        <p class="mt-0.5 text-[12px] text-[var(--fg-tertiary)]">
           {{ t('serverAuth.grants.description') }}
         </p>
       </div>
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="sm"
-        icon="i-lucide-refresh-cw"
-        :loading="loading"
+        :disabled="loading"
+        class="shrink-0 cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
         @click="refresh"
       >
         {{ t('serverAuth.grants.refresh') }}
-      </Button>
+      </button>
     </div>
 
-    <div v-if="loading && grants.length === 0" class="flex items-center gap-2 py-4 text-xs text-[var(--fg-tertiary)]">
-      <span class="i-lucide-loader-2 h-4 w-4 animate-spin" />
-      <span>{{ t('serverAuth.grants.loading') }}</span>
-    </div>
+    <p v-if="loading && grants.length === 0" class="py-4 text-[13px] text-[var(--fg-tertiary)]">
+      {{ t('serverAuth.grants.loading') }}
+    </p>
 
-    <p v-else-if="loadError" class="text-xs text-[var(--status-danger-fg)]">
+    <p v-else-if="loadError" class="py-2 text-[13px] text-[var(--status-danger-fg)]">
       {{ t('serverAuth.grants.loadFailed') }}
     </p>
 
-    <p v-else-if="grants.length === 0" class="py-3 text-xs text-[var(--fg-tertiary)]">
+    <p v-else-if="grants.length === 0" class="py-4 text-[13px] text-[var(--fg-tertiary)]">
       {{ t('serverAuth.grants.empty') }}
     </p>
 
@@ -103,33 +102,37 @@ onMounted(async () => {
       <li
         v-for="grant in grants"
         :key="grant.id"
-        class="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-start sm:justify-between first:pt-1 last:pb-0"
+        class="min-h-16 flex items-center justify-between gap-4 py-3.5"
       >
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[13.5px] text-[var(--fg-primary)] font-medium">{{ grant.clientName }}</span>
-            <span class="text-xs text-[var(--fg-quaternary)] tabular-nums">{{ formatDate(grant.createdAt) }}</span>
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex flex-wrap items-baseline gap-2.5">
+            <span class="text-[15px] text-[var(--fg-primary)]">{{ grant.clientName }}</span>
+            <span class="text-[12px] text-[var(--fg-quaternary)] tabular-nums">{{ formatDate(grant.createdAt) }}</span>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--fg-tertiary)]">
-            <Tag v-if="grant.allChats" tone="warning" size="sm" icon="i-lucide-globe">
+          <p
+            class="truncate text-[12px]"
+            :class="grant.allChats ? 'text-[var(--status-warning-fg)]' : 'text-[var(--fg-tertiary)]'"
+          >
+            <template v-if="grant.allChats">
               {{ t('serverAuth.grants.allChatsBadge') }}
-            </Tag>
-            <span v-else>
-              {{ grant.chats.slice(0, 6).map(chat => chat.name ?? chat.id).join(', ') }}<template v-if="grant.chats.length > 6"> +{{ grant.chats.length - 6 }}</template>
-            </span>
-          </div>
+            </template>
+            <template v-else>
+              {{ grant.chats.slice(0, 6).map(chat => chat.name ?? chat.id).join(', ') }}<template v-if="grant.chats.length > 6">
+                +{{ grant.chats.length - 6 }}
+              </template>
+            </template>
+          </p>
         </div>
 
-        <Button
+        <button
           type="button"
-          variant="danger"
-          size="sm"
-          :loading="revokingId === grant.id"
+          :disabled="revokingId === grant.id"
+          class="shrink-0 cursor-pointer text-[13px] text-[var(--status-danger-fg)] transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-75"
           @click="revoke(grant)"
         >
           {{ t('serverAuth.grants.revoke') }}
-        </Button>
+        </button>
       </li>
     </ul>
   </section>

@@ -4,9 +4,6 @@ import { useI18n } from 'vue-i18n'
 
 import AuthCard from '../components/auth/AuthCard.vue'
 
-import { Button } from '../components/ui/Button'
-import { FormField } from '../components/ui/FormField'
-import { Input } from '../components/ui/Input'
 import { useLoginFlow } from '../composables/useLoginFlow'
 
 defineOptions({ layout: false })
@@ -24,136 +21,130 @@ const currentStepIndex = computed(() => steps.value.findIndex(s => s.value === s
     :title="t('login.telegramLogin')"
     :description="currentStepMeta?.description"
   >
-    <!-- Step Progress Bar -->
-    <div class="mb-6 flex items-center gap-1.5">
+    <!-- Hairline step progress -->
+    <div class="mb-10 flex items-center gap-2">
       <div
         v-for="(step, idx) in steps"
         :key="step.value"
-        class="h-1 flex-1 rounded-full transition-all duration-300"
-        :class="idx <= currentStepIndex ? 'bg-[var(--accent-solid)]' : 'bg-[var(--surface-muted)]'"
+        class="h-[2px] flex-1 transition-colors duration-200"
+        :class="idx <= currentStepIndex ? 'bg-[var(--fg-primary)]' : 'bg-[var(--border-subtle)]'"
       />
     </div>
 
     <!-- Step 1: Phone Number -->
-    <form v-if="state.currentStep === 'phone'" class="space-y-4" @submit.prevent="handleLogin">
-      <FormField :label="t('login.phoneNumber')" html-for="phoneNumber">
-        <div class="relative">
-          <span class="i-lucide-phone pointer-events-none absolute left-3 top-1/2 h-4 w-4 text-[var(--fg-tertiary)] -translate-y-1/2" />
-          <Input
-            id="phoneNumber"
-            v-model="state.phoneNumber"
-            type="tel"
-            size="lg"
-            :placeholder="t('login.phonePlaceholder')"
-            class="pl-9.5"
-            required
-            :disabled="accountStore.auth.isLoading"
-            autofocus
-          />
-        </div>
-      </FormField>
+    <form v-if="state.currentStep === 'phone'" class="space-y-8" @submit.prevent="handleLogin">
+      <div>
+        <label for="phoneNumber" class="block text-[12px] text-[var(--fg-tertiary)]">
+          {{ t('login.phoneNumber') }}
+        </label>
+        <input
+          id="phoneNumber"
+          v-model="state.phoneNumber"
+          type="tel"
+          :placeholder="t('login.phonePlaceholder')"
+          class="mt-2 w-full border-b border-[var(--border-subtle)] bg-transparent pb-2 text-[18px] text-[var(--fg-primary)] tabular-nums outline-none transition-colors focus:border-[var(--fg-primary)] placeholder:text-[var(--fg-quaternary)] disabled:opacity-45"
+          required
+          :disabled="accountStore.auth.isLoading"
+          autofocus
+        >
+      </div>
 
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        block
-        :loading="accountStore.auth.isLoading"
-      >
-        <span>{{ accountStore.auth.isLoading ? t('login.processing') : t('login.continue') }}</span>
-        <span v-if="!accountStore.auth.isLoading" class="i-lucide-arrow-right h-4 w-4" />
-      </Button>
+      <div class="flex items-center gap-5">
+        <button
+          type="submit"
+          :disabled="accountStore.auth.isLoading"
+          class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
+        >
+          {{ accountStore.auth.isLoading ? t('login.processing') : t('login.continue') }}
+        </button>
+      </div>
     </form>
 
     <!-- Step 2: Verification Code -->
-    <form v-else-if="state.currentStep === 'code'" class="space-y-4" @submit.prevent="handleLogin">
-      <FormField :label="t('login.verificationCode')" html-for="verificationCode">
-        <div class="relative">
-          <span class="i-lucide-key-round pointer-events-none absolute left-3 top-1/2 h-4 w-4 text-[var(--fg-tertiary)] -translate-y-1/2" />
-          <Input
-            id="verificationCode"
-            v-model="state.verificationCode"
-            type="text"
-            size="lg"
-            :placeholder="t('login.enterCodePlaceholder')"
-            class="pl-9.5 tracking-widest font-mono"
-            required
-            :disabled="accountStore.auth.isLoading"
-            autofocus
-          />
-        </div>
-      </FormField>
+    <form v-else-if="state.currentStep === 'code'" class="space-y-8" @submit.prevent="handleLogin">
+      <div>
+        <label for="verificationCode" class="block text-[12px] text-[var(--fg-tertiary)]">
+          {{ t('login.verificationCode') }}
+        </label>
+        <input
+          id="verificationCode"
+          v-model="state.verificationCode"
+          type="text"
+          :placeholder="t('login.enterCodePlaceholder')"
+          class="mt-2 w-full border-b border-[var(--border-subtle)] bg-transparent pb-2 text-[20px] text-[var(--fg-primary)] tracking-[0.2em] font-mono outline-none transition-colors focus:border-[var(--fg-primary)] placeholder:text-[15px] placeholder:text-[var(--fg-quaternary)] placeholder:tracking-normal placeholder:font-sans disabled:opacity-45"
+          required
+          :disabled="accountStore.auth.isLoading"
+          autofocus
+        >
+      </div>
 
-      <div class="space-y-2">
-        <Button
+      <div class="flex items-center gap-5">
+        <button
           type="submit"
-          variant="primary"
-          size="lg"
-          block
-          :loading="accountStore.auth.isLoading"
+          :disabled="accountStore.auth.isLoading"
+          class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
         >
           {{ accountStore.auth.isLoading ? t('login.processing') : t('login.verify') }}
-        </Button>
+        </button>
 
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="md"
-          icon="i-lucide-arrow-left"
-          block
+          :disabled="accountStore.auth.isLoading"
+          class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
           @click="state.currentStep = 'phone'"
         >
           {{ t('login.changePhone') }}
-        </Button>
+        </button>
       </div>
     </form>
 
     <!-- Step 3: 2FA Password -->
-    <form v-else-if="state.currentStep === 'password'" class="space-y-4" @submit.prevent="handleLogin">
-      <FormField :label="t('login.twoFactorPassword')" html-for="twoFactorPassword">
-        <div class="relative">
-          <span class="i-lucide-lock pointer-events-none absolute left-3 top-1/2 h-4 w-4 text-[var(--fg-tertiary)] -translate-y-1/2" />
-          <Input
-            id="twoFactorPassword"
-            v-model="state.twoFactorPassword"
-            type="password"
-            size="lg"
-            :placeholder="t('login.passwordPlaceholder')"
-            class="pl-9.5"
-            required
-            :disabled="accountStore.auth.isLoading"
-            autofocus
-          />
-        </div>
-      </FormField>
+    <form v-else-if="state.currentStep === 'password'" class="space-y-8" @submit.prevent="handleLogin">
+      <div>
+        <label for="twoFactorPassword" class="block text-[12px] text-[var(--fg-tertiary)]">
+          {{ t('login.twoFactorPassword') }}
+        </label>
+        <input
+          id="twoFactorPassword"
+          v-model="state.twoFactorPassword"
+          type="password"
+          :placeholder="t('login.passwordPlaceholder')"
+          class="mt-2 w-full border-b border-[var(--border-subtle)] bg-transparent pb-2 text-[18px] text-[var(--fg-primary)] outline-none transition-colors focus:border-[var(--fg-primary)] placeholder:text-[var(--fg-quaternary)] disabled:opacity-45"
+          required
+          :disabled="accountStore.auth.isLoading"
+          autofocus
+        >
+      </div>
 
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        block
-        :loading="accountStore.auth.isLoading"
-      >
-        {{ accountStore.auth.isLoading ? t('login.processing') : t('login.login') }}
-      </Button>
+      <div class="flex items-center gap-5">
+        <button
+          type="submit"
+          :disabled="accountStore.auth.isLoading"
+          class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
+        >
+          {{ accountStore.auth.isLoading ? t('login.processing') : t('login.login') }}
+        </button>
+      </div>
     </form>
 
     <!-- Step 4: Complete -->
-    <div v-else-if="state.currentStep === 'complete'" class="flex flex-col items-center py-2 text-center space-y-4">
-      <div class="h-12 w-12 flex items-center justify-center rounded-full bg-[var(--status-success-soft)] text-[var(--status-success-fg)]">
-        <span class="i-lucide-check h-6 w-6" />
-      </div>
+    <div v-else-if="state.currentStep === 'complete'" class="space-y-6">
       <div>
-        <h2 class="text-base text-[var(--fg-primary)] font-semibold">
+        <h2 class="text-[18px] text-[var(--fg-primary)] font-medium">
           {{ t('login.loginSuccess') }}
         </h2>
-        <p class="mt-1 text-xs text-[var(--fg-tertiary)]">
+        <p class="mt-1.5 text-[13px] text-[var(--fg-tertiary)] leading-[20px]">
           {{ t('login.loginSuccessDescription') }}
         </p>
       </div>
-      <Button variant="primary" size="lg" block icon="i-lucide-arrow-right" @click="redirectRoot">
+
+      <button
+        type="button"
+        class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity hover:opacity-90"
+        @click="redirectRoot"
+      >
         {{ t('login.enterHome') }}
-      </Button>
+      </button>
     </div>
   </AuthCard>
 </template>

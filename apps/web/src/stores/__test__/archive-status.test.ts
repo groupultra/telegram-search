@@ -1,6 +1,30 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
-import { formatArchiveSpan, formatDurationCompact } from '../archive-status'
+import { formatArchiveSpan, formatDurationCompact, useArchiveStatusStore } from '../archive-status'
+
+const isReadyRef = ref(true)
+const chatsRef = ref<Array<{ messageCount?: number }>>([])
+const activeSessionIdRef = ref<string | null>('session-a')
+const getLocalStatsMock = vi.fn()
+
+vi.mock('@tg-search/client', () => ({
+  useBridge: () => ({
+    application: {
+      getLocalStats: getLocalStatsMock,
+    },
+  }),
+  useAccountStore: () => ({
+    isReady: isReadyRef,
+  }),
+  useChatStore: () => ({
+    chats: chatsRef,
+  }),
+  useSessionStore: () => ({
+    activeSessionId: activeSessionIdRef,
+  }),
+}))
 
 describe('archive-status formatters', () => {
   it('formats server uptime compactly across seconds, minutes, hours, and days', () => {
@@ -19,5 +43,61 @@ describe('archive-status formatters', () => {
     expect(formatArchiveSpan(oldSec, nowSec - 3600)).toBe('2021.03 — Now')
     const olderEnd = Math.floor(Date.UTC(2023, 10, 1) / 1000)
     expect(formatArchiveSpan(oldSec, olderEnd)).toBe('2021.03 — 2023.11')
+  })
+})
+
+describe('useArchiveStatusStore account-switch invalidation', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    isReadyRef.value = true
+    chatsRef.value = []
+    activeSessionIdRef.value = 'session-a'
+    getLocalStatsMock.mockReset()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, uptimeSeconds: 120 }),
+    }))
+  })
+
+  // Regression: switching from account A to account B previously kept hasLoadedStats=true
+  // and allowed stale counts (or an in-flight response from A) to persist for B.
+  it('resets cached stats on session switch and ignores stale responses from the prior account', async () => {
+    let resolveSessionA!: (value: unknown) => void
+    getLocalStatsMock
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        resolveSessionA = resolve
+      }))
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          total: 42,
+          buckets: [{ key: '2001', count: 42, firstTimestamp: 1700000000, lastTimestamp: 1700000500 }],
+        },
+      })
+
+    const store = useArchiveStatusStore()
+    await nextTick()
+
+    // Switch to session-b while session-a stats request is still in flight
+    activeSessionIdRef.value = 'session-b'
+    await nextTick()
+    await Promise.resolve()
+
+    expect(store.totalIndexedMessages).toBe(42)
+    expect(store.indexedCountByChatId['2001']).toBe(42)
+
+    // Now resolve the stale session-a response; it must not overwrite session-b's counts
+    resolveSessionA({
+      ok: true,
+      data: {
+        total: 9999,
+        buckets: [{ key: '1001', count: 9999, firstTimestamp: 1600000000, lastTimestamp: 1600000500 }],
+      },
+    })
+    await Promise.resolve()
+    await nextTick()
+
+    expect(store.totalIndexedMessages).toBe(42)
+    expect(store.indexedCountByChatId['1001']).toBeUndefined()
   })
 })

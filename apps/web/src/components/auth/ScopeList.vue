@@ -6,35 +6,32 @@ const props = defineProps<{ scopes: string[] }>()
 
 const { t } = useI18n()
 
-const scopeKeys: Record<string, { key: string, icon: string }> = {
-  'chats:read': { key: 'serverAuth.scopes.chatsRead', icon: 'i-lucide-messages-square' },
-  'messages:read': { key: 'serverAuth.scopes.messagesRead', icon: 'i-lucide-message-square-text' },
-  'media:read': { key: 'serverAuth.scopes.mediaRead', icon: 'i-lucide-image' },
-  'database:admin': { key: 'serverAuth.scopes.databaseAdmin', icon: 'i-lucide-database' },
-  'offline_access': { key: 'serverAuth.scopes.offlineAccess', icon: 'i-lucide-refresh-cw' },
+const scopeKeys: Record<string, string> = {
+  'chats:read': 'serverAuth.scopes.chatsRead',
+  'messages:read': 'serverAuth.scopes.messagesRead',
+  'media:read': 'serverAuth.scopes.mediaRead',
+  'database:admin': 'serverAuth.scopes.databaseAdmin',
+  'offline_access': 'serverAuth.scopes.offlineAccess',
 }
 
 const items = computed(() => props.scopes
   .filter(scope => scope in scopeKeys)
-  .map(scope => ({ scope, ...scopeKeys[scope] })))
+  .map(scope => ({ scope, key: scopeKeys[scope] })))
 </script>
 
 <template>
-  <ul class="border-y border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
+  <ul v-if="items.length > 0" class="border-y border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)]">
     <li
       v-for="item in items"
       :key="item.scope"
-      class="flex items-start gap-3 py-3"
+      class="py-2.5"
     >
-      <span :class="item.icon" class="mt-0.5 h-4 w-4 shrink-0 text-[var(--fg-secondary)]" />
-      <div class="min-w-0">
-        <p class="text-[13px] text-[var(--fg-primary)] font-medium">
-          {{ t(`${item.key}.title`) }}
-        </p>
-        <p class="mt-0.5 text-xs text-[var(--fg-tertiary)] leading-relaxed">
-          {{ t(`${item.key}.description`) }}
-        </p>
-      </div>
+      <p class="text-[14px] text-[var(--fg-primary)] font-medium leading-[20px]">
+        {{ t(`${item.key}.title`) }}
+      </p>
+      <p class="mt-0.5 text-[12px] text-[var(--fg-tertiary)] leading-[18px]">
+        {{ t(`${item.key}.description`) }}
+      </p>
     </li>
   </ul>
 </template>

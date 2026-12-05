@@ -8,7 +8,6 @@ import { useRoute, useRouter } from 'vue-router'
 
 import AuthCard from '../../components/auth/AuthCard.vue'
 
-import { Button } from '../../components/ui/Button'
 import {
   continueAccountSelection,
   currentOAuthQuery,
@@ -38,6 +37,8 @@ const error = ref('')
 const canConfirmCurrentAccount = computed(() => isSelectAccountPrompt.value && signedInUser.value !== undefined)
 
 async function continueSignIn() {
+  if (isLoading.value)
+    return
   isLoading.value = true
   error.value = ''
   try {
@@ -82,23 +83,20 @@ onMounted(async () => {
     :title="t('serverAuth.signIn.title')"
     :description="client ? t('serverAuth.signIn.continueTo', { client: client.name ?? client.clientId }) : t('serverAuth.signIn.description')"
   >
-    <div class="space-y-5">
+    <div class="space-y-6">
       <p
         v-if="error"
         role="alert"
-        class="border border-[var(--status-danger)]/25 rounded-[10px] bg-[var(--status-danger-soft)] px-3.5 py-2.5 text-xs text-[var(--status-danger-fg)]"
+        class="border-l-2 border-[var(--status-danger)] pl-3 text-[13px] text-[var(--status-danger-fg)]"
       >
         {{ error }}
       </p>
 
-      <div class="flex flex-col gap-2">
-        <Button
+      <div class="flex flex-wrap items-center gap-5">
+        <button
           type="button"
-          variant="primary"
-          size="lg"
-          block
-          :icon="isLoading ? undefined : 'i-lucide-send'"
-          :loading="isLoading"
+          :disabled="isLoading"
+          class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
           @click="canConfirmCurrentAccount || accountStore.isReady ? continueSignIn() : logInToTelegram()"
         >
           {{
@@ -110,22 +108,20 @@ onMounted(async () => {
                   ? t('serverAuth.signIn.continue')
                   : t('serverAuth.signIn.withTelegram')
           }}
-        </Button>
+        </button>
 
-        <Button
+        <button
           v-if="canConfirmCurrentAccount"
           type="button"
-          variant="ghost"
-          size="md"
-          block
           :disabled="isLoading"
+          class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
           @click="logInToTelegram()"
         >
           {{ t('serverAuth.signIn.switchAccount') }}
-        </Button>
+        </button>
       </div>
 
-      <p class="text-center text-xs text-[var(--fg-tertiary)] leading-relaxed">
+      <p class="text-[12px] text-[var(--fg-tertiary)] leading-[18px]">
         {{ t('serverAuth.signIn.notice') }}
       </p>
     </div>

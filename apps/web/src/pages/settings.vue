@@ -742,6 +742,36 @@ function logout() {
           <div v-else-if="activeSection === 'apps'">
             <AuthorizedAppsCard />
           </div>
+
+          <!-- Mobile-only Account, Switch Account, Logout & Build Version -->
+          <div class="mt-12 border-t border-[var(--border-subtle)] pt-6 space-y-3 md:hidden">
+            <p class="truncate text-[14px] text-[var(--fg-primary)] font-medium">
+              {{ activeSession?.me?.name || t('common.unknown') }}
+            </p>
+            <div v-if="allAccounts.length > 1" class="flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+              <button
+                v-for="acc in allAccounts"
+                :key="acc.uuid"
+                type="button"
+                class="cursor-pointer transition-colors"
+                :class="acc.uuid === activeSessionId ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
+                @click="switchAccount(acc.uuid)"
+              >
+                {{ acc.me?.name || acc.uuid.slice(0, 6) }}
+              </button>
+            </div>
+            <div class="flex items-center gap-5 text-[13px] text-[var(--fg-tertiary)]">
+              <button type="button" class="cursor-pointer hover:text-[var(--fg-primary)]" @click="addAccount">
+                {{ t('settings.addAccount') }}
+              </button>
+              <button type="button" class="cursor-pointer hover:text-[var(--status-danger-fg)]" @click="logout">
+                {{ t('settings.logout') }}
+              </button>
+            </div>
+            <p class="text-[11px] text-[var(--fg-quaternary)] font-mono">
+              v{{ pkgVersion }} · {{ gitShortSha }}
+            </p>
+          </div>
         </div>
       </section>
 

@@ -54,9 +54,13 @@ const displayTitle = computed(() =>
   chatInfo.value?.name || props.chatNameFallback || `Chat ${props.chatId}`,
 )
 
+// Keep the in-memory message window (500) much larger than the per-request fetch limit (50)
+// so incremental scrolling does not evict messages currently in view and reintroduce scroll drift.
 const messageFetchLimit = 50
 const messageWindowSize = 500
 const fetchHandle = computed(() => messageStore.useFetchMessages(props.chatId, messageWindowSize))
+let hydrateSeq = 0
+let pendingHydrateAfterOlder = false
 
 const renderedMessages = computed<CoreMessage[]>(() => {
   if (props.targetMessageId && localMessages.value.length > 0) {
@@ -82,15 +86,28 @@ async function scrollToTarget() {
 }
 
 async function loadOlderMessages(): Promise<'fetched' | 'skipped'> {
-  if (isContextMode.value || isLoadingOlder.value || !props.chatId)
+  if (isContextMode.value || !props.chatId)
     return 'skipped'
+  if (isLoadingOlder.value) {
+    pendingHydrateAfterOlder = true
+    return 'skipped'
+  }
+  const requestedChatId = props.chatId
+  const handle = fetchHandle.value
   isLoadingOlder.value = true
   try {
-    await fetchHandle.value.fetchMessages(messageFetchLimit, 'older')
+    await handle.fetchMessages(messageFetchLimit, 'older')
     return 'fetched'
   }
   finally {
     isLoadingOlder.value = false
+    if (pendingHydrateAfterOlder && props.chatId && props.chatId !== requestedChatId) {
+      pendingHydrateAfterOlder = false
+      void hydrateConversation()
+    }
+    else {
+      pendingHydrateAfterOlder = false
+    }
   }
 }
 
@@ -114,9 +131,12 @@ async function hydrateConversation() {
   if (!props.chatId)
     return
 
-  const cached = sortedMessageArray.value.filter(m => String(m.chatId) === String(props.chatId))
+  const requestSeq = ++hydrateSeq
+  const requestedChatId = props.chatId
+  const requestedTargetId = props.targetMessageId
+  const cached = sortedMessageArray.value.filter(m => String(m.chatId) === String(requestedChatId))
 
-  if (props.targetMessageId) {
+  if (requestedTargetId) {
     isContextMode.value = true
     if (cached.length > 0) {
       localMessages.value = cached
@@ -125,13 +145,15 @@ async function hydrateConversation() {
     isLoading.value = cached.length === 0
     try {
       const loaded = await Promise.race([
-        messageStore.loadMessageContext(props.chatId, props.targetMessageId, {
+        messageStore.loadMessageContext(requestedChatId, requestedTargetId, {
           before: 30,
           after: 30,
           limit: 200,
         }),
         new Promise<CoreMessage[]>(resolve => window.setTimeout(() => resolve([]), 2500)),
       ])
+      if (requestSeq !== hydrateSeq || props.chatId !== requestedChatId || props.targetMessageId !== requestedTargetId)
+        return
       if (loaded.length > 0) {
         localMessages.value = loaded
         await scrollToTarget()
@@ -141,15 +163,21 @@ async function hydrateConversation() {
       // Keep cached messages when offline/preview
     }
     finally {
-      isLoading.value = false
+      if (requestSeq === hydrateSeq)
+        isLoading.value = false
     }
     return
   }
 
   isContextMode.value = false
   localMessages.value = cached
-  if (cached.length === 0) {
-    await loadOlderMessages()
+  // Initialize the chat window handle before checking cached messages so a prior chat's messages cannot suppress loading.
+  const handle = fetchHandle.value
+  if (cached.length === 0 && handle) {
+    const outcome = await loadOlderMessages()
+    if (outcome === 'skipped') {
+      pendingHydrateAfterOlder = true
+    }
   }
 }
 
@@ -227,19 +255,19 @@ function handleReplyKeydown(event: KeyboardEvent) {
       </div>
     </div>
 
-    <!-- Mobile-only compact 44px bar for Chats reader -->
+    <!-- Compact bar for mobile (<md) and tablet margin-drawer opener (md..xl); zero bar on xl desktop -->
     <div
       v-else-if="props.showMobileHeader"
-      class="h-11 flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 md:hidden"
+      class="h-11 flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 md:h-12 md:border-b-0 md:px-[40px] xl:hidden"
     >
       <button
         type="button"
-        class="inline-flex cursor-pointer items-center text-[var(--fg-secondary)] hover:text-[var(--fg-primary)]"
+        class="inline-flex cursor-pointer items-center text-[var(--fg-secondary)] hover:text-[var(--fg-primary)] md:hidden"
         @click="emit('closeMobile')"
       >
         <span class="i-lucide-arrow-left h-4.5 w-4.5" />
       </button>
-      <span class="truncate px-3 text-[15px] text-[var(--fg-primary)] font-medium">
+      <span class="truncate px-3 text-[15px] text-[var(--fg-primary)] font-medium md:px-0">
         {{ displayTitle }}
       </span>
       <button

@@ -1,4 +1,4 @@
-import { useAccountStore, useBridge, useChatStore } from '@tg-search/client'
+import { useAccountStore, useBridge, useChatStore, useSessionStore } from '@tg-search/client'
 import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -48,8 +48,10 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
   const bridge = useBridge()
   const accountStore = useAccountStore()
   const chatStore = useChatStore()
+  const sessionStore = useSessionStore()
   const { isReady } = storeToRefs(accountStore)
   const { chats } = storeToRefs(chatStore)
+  const { activeSessionId } = storeToRefs(sessionStore)
 
   const totalIndexedMessages = ref<number | null>(null)
   const indexedCountByChatId = ref<Record<string, number>>({})
@@ -57,6 +59,19 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
   const lastMessageTimestamp = ref<number | null>(null)
   const isLoadingStats = ref(false)
   const hasLoadedStats = ref(false)
+  let statsRequestSeq = 0
+  let loadedForSessionId: string | null = null
+
+  function resetStats() {
+    statsRequestSeq += 1
+    totalIndexedMessages.value = null
+    indexedCountByChatId.value = {}
+    firstMessageTimestamp.value = null
+    lastMessageTimestamp.value = null
+    hasLoadedStats.value = false
+    isLoadingStats.value = false
+    loadedForSessionId = null
+  }
 
   const serverOnline = ref<boolean | null>(null)
   const serverStartedAtMs = ref<number | null>(null)
@@ -127,15 +142,23 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
   }
 
   async function fetchStats(force = false) {
-    if (!isReady.value || isLoadingStats.value)
+    const currentSessionId = activeSessionId.value ?? null
+    if (!isReady.value)
       return
-    if (hasLoadedStats.value && !force)
+    if (loadedForSessionId !== null && loadedForSessionId !== currentSessionId)
+      resetStats()
+    if (isLoadingStats.value && !force)
+      return
+    if (hasLoadedStats.value && !force && loadedForSessionId === currentSessionId)
       return
 
+    const requestSeq = ++statsRequestSeq
     isLoadingStats.value = true
     try {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
       const result = await bridge.application.getLocalStats({ groupBy: 'chat', timeZone })
+      if (requestSeq !== statsRequestSeq || (activeSessionId.value ?? null) !== currentSessionId)
+        return
       if (result.ok) {
         totalIndexedMessages.value = result.data.total
         const map: Record<string, number> = {}
@@ -153,6 +176,7 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
         indexedCountByChatId.value = map
         firstMessageTimestamp.value = minTs
         lastMessageTimestamp.value = maxTs
+        loadedForSessionId = currentSessionId
         hasLoadedStats.value = true
       }
     }
@@ -160,7 +184,8 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
       // Gracefully keep cached or fallback counts if stats RPC is unavailable
     }
     finally {
-      isLoadingStats.value = false
+      if (requestSeq === statsRequestSeq)
+        isLoadingStats.value = false
     }
   }
 
@@ -170,6 +195,14 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
       fetchStats(true),
     ])
   }
+
+  watch(activeSessionId, (next, prev) => {
+    if (next !== prev) {
+      resetStats()
+      if (isReady.value)
+        void fetchStats(true)
+    }
+  })
 
   watch(isReady, (ready) => {
     if (ready) {
@@ -193,6 +226,7 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     indexedChatCount,
     archiveSpanLabel,
     effectiveTotalMessages,
+    resetStats,
     fetchHealth,
     fetchStats,
     refresh,

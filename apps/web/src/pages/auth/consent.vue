@@ -9,7 +9,6 @@ import AuthCard from '../../components/auth/AuthCard.vue'
 import ChatGrantPicker from '../../components/auth/ChatGrantPicker.vue'
 import ScopeList from '../../components/auth/ScopeList.vue'
 
-import { Button } from '../../components/ui/Button'
 import {
   currentOAuthQuery,
   getConsentChats,
@@ -90,6 +89,8 @@ onMounted(async () => {
 })
 
 async function decide(accept: boolean) {
+  if (submitting.value !== undefined)
+    return
   submitting.value = accept ? 'accept' : 'deny'
   error.value = ''
   try {
@@ -116,22 +117,22 @@ async function decide(accept: boolean) {
 
 <template>
   <AuthCard
-    icon="i-lucide-shield-check"
     :title="t('serverAuth.consent.title', { client: client?.name ?? clientId })"
     :description="clientHost ? t('serverAuth.consent.from', { host: clientHost }) : t('serverAuth.consent.description')"
     :wide="needsChatScope"
   >
-    <div class="space-y-5">
+    <div class="space-y-7">
       <p
         v-if="error"
         role="alert"
-        class="border border-[var(--status-danger)]/25 rounded-[10px] bg-[var(--status-danger-soft)] px-3.5 py-2.5 text-xs text-[var(--status-danger-fg)]"
+        class="border-l-2 border-[var(--status-danger)] pl-3 text-[13px] text-[var(--status-danger-fg)]"
       >
         {{ error }}
       </p>
 
       <template v-if="client">
         <ScopeList :scopes="scopes" />
+
         <ChatGrantPicker
           v-if="needsChatScope"
           v-model:mode="chatMode"
@@ -141,31 +142,29 @@ async function decide(accept: boolean) {
           :account-connected="accountConnected"
           :disabled="submitting !== undefined"
         />
-        <p class="text-xs text-[var(--fg-tertiary)] leading-relaxed">
+
+        <p class="text-[12px] text-[var(--fg-tertiary)] leading-[18px]">
           {{ t('serverAuth.consent.notice') }}
         </p>
-        <div class="flex flex-col gap-2">
-          <Button
+
+        <div class="flex items-center gap-5">
+          <button
             type="button"
-            variant="primary"
-            size="lg"
-            block
-            :loading="submitting === 'accept'"
             :disabled="!canAllow"
+            class="h-10 inline-flex cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-solid)] px-5 text-[14px] text-[var(--accent-fg)] font-medium transition-opacity disabled:pointer-events-none disabled:opacity-40 hover:opacity-90"
             @click="decide(true)"
           >
-            {{ t('serverAuth.consent.allow') }}
-          </Button>
-          <Button
+            {{ submitting === 'accept' ? t('login.processing') : t('serverAuth.consent.allow') }}
+          </button>
+
+          <button
             type="button"
-            variant="ghost"
-            size="md"
-            block
             :disabled="submitting !== undefined"
+            class="cursor-pointer text-[13px] text-[var(--fg-tertiary)] transition-colors hover:text-[var(--fg-primary)] disabled:opacity-40"
             @click="decide(false)"
           >
             {{ t('serverAuth.consent.deny') }}
-          </Button>
+          </button>
         </div>
       </template>
     </div>

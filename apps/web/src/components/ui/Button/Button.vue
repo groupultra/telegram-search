@@ -14,6 +14,7 @@ interface Props extends PrimitiveProps {
   class?: string
   icon?: string
   loading?: boolean
+  disabled?: boolean
   block?: boolean
 }
 
@@ -72,6 +73,8 @@ const iconSizeClass = computed(() => {
   <Primitive
     :as="as"
     :as-child="asChild"
+    :disabled="Boolean(props.disabled) || Boolean(props.loading)"
+    :aria-busy="props.loading || undefined"
     :class="cn(buttonVariants({ variant, size }), props.block && 'w-full', props.class)"
   >
     <span
