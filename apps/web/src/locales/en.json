@@ -383,6 +383,9 @@
     "resync": "Re-sync",
     "resyncDescription": "Clear data and resync all messages",
     "selectAll": "Select All",
+    "selectIncomplete": "Select incomplete ({count})",
+    "selectToStartHint": "Select chats on the left to sync or export history.",
+    "syncQueue": "Sync queue",
     "selectAllInfo": "Selected {count} chats. You can start syncing now.",
     "selectAllWarning": "You selected {count} chats. Sync may take a long time.",
     "selectChats": "Select Chats",
@@ -547,7 +550,7 @@
     "accents": {
       "terracotta": "Terracotta",
       "mono": "Ink",
-      "blue": "Cobalt",
+      "blue": "Telegram Sky",
       "violet": "Iris",
       "emerald": "Pine",
       "amber": "Ochre",

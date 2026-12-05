@@ -383,6 +383,9 @@
     "resync": "重新同步",
     "resyncDescription": "清空数据并重新同步所有消息",
     "selectAll": "全选",
+    "selectIncomplete": "选中未完成 ({count})",
+    "selectToStartHint": "在左侧勾选需要同步或导出历史记录的会话。",
+    "syncQueue": "同步队列",
     "selectAllInfo": "已选择 {count} 个聊天，可开始同步。",
     "selectAllWarning": "已选择 {count} 个聊天，同步可能耗时较长。",
     "selectChats": "选择聊天",
@@ -547,7 +550,7 @@
     "accents": {
       "terracotta": "陶土暖橙",
       "mono": "极简墨黑",
-      "blue": "钴蓝",
+      "blue": "晴空蓝",
       "violet": "鸢尾紫",
       "emerald": "松绿",
       "amber": "琥珀",

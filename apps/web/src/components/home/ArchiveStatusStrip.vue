@@ -117,51 +117,51 @@ function openChat(chatId: number) {
 <template>
   <!-- Card-free shadcn Archive Dashboard: 4 real-data bands separated only by 1px hairlines -->
   <div class="space-y-6">
-    <!-- Band 1: 4-Metric KPI Strip -->
-    <div class="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
-      <div class="min-w-0">
-        <p class="text-[26px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums md:text-[28px]">
+    <!-- Band 1: 4-Metric KPI Strip (natural intrinsic widths prevent Span/Uptime collisions) -->
+    <div class="grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:flex-wrap sm:items-end sm:justify-between">
+      <div class="min-w-0 shrink-0">
+        <p class="text-[24px] text-[var(--fg-primary)] font-medium leading-[28px] tracking-[-0.03em] tabular-nums md:text-[26px]">
           {{ effectiveTotalMessages.toLocaleString() }}
         </p>
-        <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+        <p class="mt-1.5 text-[12px] text-[var(--fg-tertiary)]">
           {{ t('home.indexedMessages') }}
         </p>
       </div>
 
       <button
         type="button"
-        class="min-w-0 cursor-pointer text-left transition-opacity hover:opacity-75"
+        class="min-w-0 shrink-0 cursor-pointer text-left transition-opacity hover:opacity-75"
         @click="router.push('/sync')"
       >
-        <p class="text-[26px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums md:text-[28px]">
+        <p class="text-[24px] text-[var(--fg-primary)] font-medium leading-[28px] tracking-[-0.03em] tabular-nums md:text-[26px]">
           {{ indexedDisplayChats }}
         </p>
-        <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+        <p class="mt-1.5 text-[12px] text-[var(--fg-tertiary)]">
           {{ t('home.indexedChats') }}
         </p>
       </button>
 
-      <div class="min-w-0">
-        <p class="whitespace-nowrap text-[18px] text-[var(--fg-primary)] font-medium leading-[28px] tracking-[-0.02em] tabular-nums md:text-[20px]">
+      <div class="min-w-0 shrink-0">
+        <p class="whitespace-nowrap text-[17px] text-[var(--fg-primary)] font-medium leading-[28px] tracking-[-0.02em] tabular-nums md:text-[18px]">
           {{ archiveSpanLabel }}
         </p>
-        <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+        <p class="mt-1.5 text-[12px] text-[var(--fg-tertiary)]">
           {{ t('home.archiveSpan') }}
         </p>
       </div>
 
-      <div class="min-w-0">
+      <div class="min-w-0 shrink-0">
         <button
           v-if="isTaskInProgress"
           type="button"
-          class="inline-flex cursor-pointer items-center gap-2 text-[26px] text-[var(--accent-soft-fg)] font-medium leading-none tracking-[-0.03em] tabular-nums md:text-[28px] hover:opacity-80"
+          class="inline-flex cursor-pointer items-center gap-2 text-[24px] text-[var(--accent-soft-fg)] font-medium leading-[28px] tracking-[-0.03em] tabular-nums md:text-[26px] hover:opacity-80"
           @click="router.push('/sync')"
         >
           <span>{{ Math.round(currentTaskProgress) }}%</span>
         </button>
         <div
           v-else
-          class="flex items-center gap-2 text-[26px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums md:text-[28px]"
+          class="flex items-center gap-2 whitespace-nowrap text-[24px] text-[var(--fg-primary)] font-medium leading-[28px] tracking-[-0.03em] tabular-nums md:text-[26px]"
         >
           <span
             class="h-2 w-2 shrink-0 rounded-full"
@@ -169,7 +169,7 @@ function openChat(chatId: number) {
           />
           <span>{{ uptimeLabel || t('home.online') }}</span>
         </div>
-        <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+        <p class="mt-1.5 text-[12px] text-[var(--fg-tertiary)]">
           {{ isTaskInProgress ? t('sync.syncing') : t('home.uptime') }}
         </p>
       </div>
@@ -192,7 +192,7 @@ function openChat(chatId: number) {
         <div class="no-scrollbar overflow-x-auto pb-0.5">
           <div class="min-w-[520px]">
             <!-- Month labels row aligned to 52 week columns -->
-            <div class="mb-1.5 flex items-center gap-1.5">
+            <div class="mb-1.5 flex items-center gap-2">
               <div class="w-6 shrink-0" />
               <div class="grid flex-1 gap-[2.5px]" :style="{ gridTemplateColumns: `repeat(${heatmapWeeks.length}, minmax(0, 1fr))` }">
                 <span
@@ -205,20 +205,20 @@ function openChat(chatId: number) {
               </div>
             </div>
 
-            <!-- 7 weekday rows × 52 week columns -->
-            <div class="flex items-stretch gap-1.5">
+            <!-- 7 weekday rows × 52 week columns (strict 1:1 square cells; weekday labels use h-0 flex-1 so they never stretch grid height) -->
+            <div class="flex items-start gap-2">
               <!-- Weekday axis (Mon / Wed / Fri) -->
-              <div class="grid grid-rows-7 w-6 shrink-0 gap-[2.5px] text-[10px] text-[var(--fg-quaternary)] leading-none">
+              <div class="w-6 flex flex-col shrink-0 self-stretch gap-[2.5px] text-[9.5px] text-[var(--fg-quaternary)] leading-none">
                 <span
                   v-for="row in weekdayRows"
                   :key="`wd-${row}`"
-                  class="flex items-center"
+                  class="h-0 flex flex-1 items-center overflow-visible"
                 >
                   {{ row === 1 ? 'Mon' : row === 3 ? 'Wed' : row === 5 ? 'Fri' : '' }}
                 </span>
               </div>
 
-              <!-- 52-week contribution cells -->
+              <!-- 52-week contribution cells (flex-col ensures strict 1:1 aspect-square cells) -->
               <div
                 class="grid flex-1 gap-[2.5px]"
                 :style="{ gridTemplateColumns: `repeat(${heatmapWeeks.length}, minmax(0, 1fr))` }"
@@ -226,7 +226,7 @@ function openChat(chatId: number) {
                 <div
                   v-for="week in heatmapWeeks"
                   :key="`w-${week.index}`"
-                  class="grid grid-rows-7 gap-[2.5px]"
+                  class="flex flex-col gap-[2.5px]"
                 >
                   <div
                     v-for="cell in week.days"

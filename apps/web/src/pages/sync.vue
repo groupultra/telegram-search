@@ -81,6 +81,7 @@ const {
   effectiveTotalMessages,
   indexedChatCount,
   indexedCountByChatId,
+  overallCoveragePercent,
 } = storeToRefs(archiveStatus)
 
 const selectedChats = ref<number[]>([])
@@ -241,11 +242,51 @@ function getRowPercent(chatId: number, fallbackTotal?: number): number | null {
 }
 
 // Right Folio run-column summary
+const incompleteChatIds = computed(() =>
+  filteredChats.value
+    .filter((chat) => {
+      const pct = getRowPercent(chat.id, chat.messageCount)
+      return pct === null || pct < 100
+    })
+    .map(chat => chat.id),
+)
+
+function selectIncompleteChats() {
+  if (incompleteChatIds.value.length === 0)
+    return
+  selectedChats.value = [...incompleteChatIds.value]
+}
+
 const syncScopeChatIds = computed(() =>
   isTaskInProgress.value && runChatIds.value.length > 0
     ? runChatIds.value
     : selectedChats.value,
 )
+
+const selectedChatItems = computed(() => {
+  const chatMap = new Map(chats.value.map(c => [c.id, c]))
+  return selectedChats.value
+    .map(id => chatMap.get(id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c))
+})
+
+const activeQueueItems = computed(() => {
+  const chatMap = new Map(chats.value.map(c => [c.id, c]))
+  const currentId = Number(currentTask.value?.metadata?.chatIds?.[0])
+  const currentIdx = syncScopeChatIds.value.indexOf(currentId)
+  return syncScopeChatIds.value.map((id, idx) => {
+    const chat = chatMap.get(id)
+    const status: 'done' | 'active' | 'queued' = currentIdx >= 0
+      ? (idx < currentIdx ? 'done' : idx === currentIdx ? 'active' : 'queued')
+      : (idx === 0 ? 'active' : 'queued')
+    return {
+      id,
+      name: chat?.name || `Chat ${id}`,
+      avatarFileId: chat?.avatarFileId,
+      status,
+    }
+  })
+})
 
 const selectedTotalMessages = computed(() => {
   const chatMap = new Map(chats.value.map(c => [c.id, c]))
@@ -379,8 +420,11 @@ onMounted(() => {
 <template>
   <!-- FOLIO GEOMETRY (720 | 720): Left = 3-element Archive Ledger, Right = Direct Run Column -->
   <div class="grid grid-cols-1 h-full overflow-hidden bg-[var(--surface-panel)] md:grid-cols-2">
-    <!-- LEFT FOLIO: Archive Ledger (720px, single 1px right seam) -->
-    <div class="min-h-0 flex flex-col overflow-hidden md:border-r md:border-[var(--border-subtle)]">
+    <!-- LEFT FOLIO: Archive Ledger (720px, crisp white + subtle sky glow, single 1px right seam) -->
+    <div
+      class="min-h-0 flex flex-col overflow-hidden bg-[var(--surface-panel)] md:border-r md:border-[var(--border-subtle)]"
+      style="background-image: var(--ambient-glow)"
+    >
       <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
         <LeftNavLine />
 
@@ -515,19 +559,19 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- RIGHT FOLIO: Warm linen Run Column (y=0 full height, text from x=760, 640px measure) -->
+    <!-- RIGHT FOLIO: Sky-mist Run Column (y=0 full height, text from x=760, 640px measure) -->
     <div class="min-h-0 flex flex-col overflow-y-auto border-t border-[var(--border-subtle)] bg-[var(--surface-canvas)] md:border-t-0">
-      <div class="mr-auto max-w-[720px] w-full px-5 py-8 md:px-[40px] md:pt-[88px]">
+      <div class="mr-auto max-w-[720px] w-full px-5 py-8 md:px-[56px] md:pt-[72px]">
         <!-- STATE A: Active Sync Running -->
         <div v-if="isTaskInProgress" class="space-y-8">
           <div>
-            <p class="text-[56px] text-[var(--fg-primary)] font-normal leading-none tracking-[-0.03em] tabular-nums">
+            <p class="text-[52px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
               {{ activeProgressPercent }}%
             </p>
             <Progress
               :model-value="activeProgressPercent"
               size="sm"
-              class="mt-6"
+              class="mt-5"
             />
             <p class="mt-4 text-[15px] text-[var(--fg-primary)] font-medium">
               {{ currentSyncingChatName || t('sync.syncing') }}
@@ -546,15 +590,58 @@ onMounted(() => {
           >
             {{ t('sync.cancel') }}
           </Button>
+
+          <!-- Batch Sync Queue -->
+          <div v-if="activeQueueItems.length > 0" class="border-t border-[var(--border-subtle)] pt-6 space-y-2.5">
+            <p class="text-[12px] text-[var(--fg-tertiary)] font-medium">
+              {{ t('sync.syncQueue') }} · {{ activeQueueItems.length }}
+            </p>
+            <div class="divide-y divide-[var(--border-subtle)]">
+              <div
+                v-for="item in activeQueueItems.slice(0, 6)"
+                :key="item.id"
+                class="h-11 flex items-center gap-3"
+              >
+                <EntityAvatar
+                  :id="item.id"
+                  entity="other"
+                  entity-type="chat"
+                  :file-id="item.avatarFileId"
+                  :name="item.name"
+                  size="xs"
+                  :ensure-on-mount="false"
+                  class="shrink-0"
+                />
+                <span
+                  class="min-w-0 flex-1 truncate text-[13.5px]"
+                  :class="item.status === 'active' ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-secondary)]'"
+                >
+                  {{ item.name }}
+                </span>
+                <span
+                  v-if="item.status === 'done'"
+                  class="i-lucide-check h-3.5 w-3.5 shrink-0 text-[var(--status-success)]"
+                />
+                <span
+                  v-else-if="item.status === 'active'"
+                  class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--accent-solid)]"
+                />
+                <span
+                  v-else
+                  class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--border-strong)]"
+                />
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- STATE B / C: Idle (0 selected) or Selected (N selected) -->
-        <div v-else class="space-y-8">
+        <div v-else class="space-y-7">
           <!-- Headline Summary -->
           <div>
             <template v-if="selectedChats.length > 0">
               <div class="flex items-center justify-between gap-4">
-                <p class="text-[22px] text-[var(--fg-primary)] font-normal tracking-[-0.015em] tabular-nums">
+                <p class="text-[22px] text-[var(--fg-primary)] font-medium tracking-[-0.02em] tabular-nums">
                   {{ t('sync.selectedChats', { count: selectedChats.length }) }}
                 </p>
                 <Button
@@ -570,14 +657,77 @@ onMounted(() => {
                 {{ selectedRemainingMessages.toLocaleString() }} {{ t('sync.remainingRatio').toLowerCase() }}
                 · {{ selectedSyncedMessages.toLocaleString() }} / {{ selectedTotalMessages.toLocaleString() }}
               </p>
+
+              <!-- Selected chat preview pills -->
+              <div class="mt-4 flex flex-wrap gap-1.5">
+                <button
+                  v-for="chat in selectedChatItems.slice(0, 6)"
+                  :key="chat.id"
+                  type="button"
+                  class="h-7 max-w-[200px] inline-flex cursor-pointer items-center gap-1.5 border border-[var(--border-default)] rounded-[7px] bg-[var(--surface-elevated)] pl-1.5 pr-2 text-[12px] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--border-strong)]"
+                  @click="toggleChatSelection(chat.id)"
+                >
+                  <EntityAvatar
+                    :id="chat.id"
+                    entity="other"
+                    entity-type="chat"
+                    :file-id="chat.avatarFileId"
+                    :name="chat.name"
+                    size="xs"
+                    :ensure-on-mount="false"
+                    class="h-4.5 w-4.5 shrink-0 text-[9.5px]"
+                  />
+                  <span class="truncate">{{ chat.name }}</span>
+                  <span class="i-lucide-x h-3 w-3 shrink-0 text-[var(--fg-tertiary)]" />
+                </button>
+                <span
+                  v-if="selectedChatItems.length > 6"
+                  class="h-7 inline-flex items-center px-2 text-[12px] text-[var(--fg-tertiary)] tabular-nums"
+                >
+                  +{{ selectedChatItems.length - 6 }}
+                </span>
+              </div>
             </template>
 
             <template v-else>
-              <p class="text-[40px] text-[var(--fg-primary)] font-normal leading-none tracking-[-0.03em] tabular-nums">
-                {{ effectiveTotalMessages.toLocaleString() }}
-              </p>
-              <p class="mt-2.5 text-[13px] text-[var(--fg-tertiary)] tabular-nums">
-                {{ indexedChatCount > 0 ? `${indexedChatCount} / ${chats.length}` : chats.length }} {{ t('home.indexedChats').toLowerCase() }}
+              <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+                <div>
+                  <p class="text-[28px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
+                    {{ effectiveTotalMessages.toLocaleString() }}
+                  </p>
+                  <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+                    {{ t('home.indexedMessages') }}
+                  </p>
+                </div>
+
+                <div>
+                  <p class="text-[28px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
+                    {{ indexedChatCount > 0 ? `${indexedChatCount} / ${chats.length}` : chats.length }}
+                  </p>
+                  <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+                    {{ t('home.indexedChats') }}
+                  </p>
+                </div>
+
+                <div v-if="overallCoveragePercent !== null">
+                  <p class="text-[28px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
+                    {{ overallCoveragePercent }}%
+                  </p>
+                  <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
+                    {{ t('home.archiveCoverage') }}
+                  </p>
+                </div>
+              </div>
+
+              <Progress
+                v-if="overallCoveragePercent !== null"
+                :model-value="overallCoveragePercent"
+                size="xs"
+                class="mt-5"
+              />
+
+              <p class="mt-3 text-[12.5px] text-[var(--fg-tertiary)]">
+                {{ t('sync.selectToStartHint') }}
               </p>
             </template>
           </div>
@@ -682,6 +832,18 @@ onMounted(() => {
           <!-- Standard shadcn Primary + Outline Actions -->
           <div class="flex flex-wrap items-center gap-3">
             <Button
+              v-if="selectedChats.length === 0 && incompleteChatIds.length > 0"
+              type="button"
+              variant="primary"
+              size="lg"
+              icon="i-lucide-check-square"
+              @click="selectIncompleteChats"
+            >
+              {{ t('sync.selectIncomplete', { count: incompleteChatIds.length }) }}
+            </Button>
+
+            <Button
+              v-else
               type="button"
               variant="primary"
               size="lg"
@@ -695,10 +857,10 @@ onMounted(() => {
             </Button>
 
             <Button
+              v-if="selectedChats.length > 0"
               type="button"
               variant="outline"
               size="lg"
-              :disabled="selectedChats.length === 0"
               @click="handleResync"
             >
               {{ t('sync.resync') }}

@@ -301,8 +301,11 @@ onBeforeUnmount(() => {
 <template>
   <!-- FOLIO GEOMETRY (50/50 split: 720 | 720 at 1440px, warm paper left + warm linen right) -->
   <div class="grid grid-cols-1 h-full overflow-hidden bg-[var(--surface-panel)] md:grid-cols-2">
-    <!-- LEFT FOLIO (720px, warm paper, hugs seam on >1440px) -->
-    <div class="min-h-0 flex flex-col overflow-hidden bg-[var(--surface-panel)]">
+    <!-- LEFT FOLIO (720px, crisp white + subtle sky glow, hugs seam on >1440px) -->
+    <div
+      class="min-h-0 flex flex-col overflow-hidden bg-[var(--surface-panel)]"
+      style="background-image: var(--ambient-glow)"
+    >
       <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
         <!-- Mobile-only compact brand + multi-account switcher bar -->
         <div class="h-14 flex shrink-0 items-center justify-between px-5 md:hidden">
@@ -450,10 +453,10 @@ onBeforeUnmount(() => {
       :class="mobileContextOpen && activeTarget ? 'fixed inset-0 z-30 flex md:static' : 'hidden md:flex'"
     >
       <div class="mr-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
-        <!-- IDLE RIGHT: Card-free shadcn Archive Dashboard (KPIs, 12m activity chart, coverage, attention) -->
+        <!-- IDLE RIGHT: Card-free shadcn Archive Dashboard (KPIs, 52w heatmap, coverage, attention) -->
         <div
           v-if="!isActiveView"
-          class="flex-1 overflow-y-auto px-8 pb-12 pt-[64px] md:pl-[64px] md:pr-[64px]"
+          class="flex-1 overflow-y-auto px-8 pb-12 pt-[56px] md:px-[56px]"
         >
           <ArchiveStatusStrip />
         </div>

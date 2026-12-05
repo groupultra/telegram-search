@@ -14,7 +14,7 @@
           if (isDark)
             document.documentElement.classList.add('dark')
           var accent = localStorage.getItem('tg-search:accent-theme')
-          var valid = ['mono', 'blue', 'violet', 'emerald', 'amber', 'rose']
+          var valid = ['terracotta', 'mono', 'violet', 'emerald', 'amber', 'rose']
           if (accent && valid.indexOf(accent) !== -1)
             document.documentElement.setAttribute('data-accent', accent)
         }

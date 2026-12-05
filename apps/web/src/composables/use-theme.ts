@@ -14,17 +14,17 @@ export interface AccentThemeOption {
 }
 
 export const ACCENT_THEME_STORAGE_KEY = 'tg-search:accent-theme'
-export const DEFAULT_ACCENT_THEME: AccentTheme = 'terracotta'
-export const VALID_ACCENT_THEMES: readonly AccentTheme[] = ['terracotta', 'mono', 'blue', 'violet', 'emerald', 'amber', 'rose']
+export const DEFAULT_ACCENT_THEME: AccentTheme = 'blue'
+export const VALID_ACCENT_THEMES: readonly AccentTheme[] = ['blue', 'terracotta', 'emerald', 'violet', 'amber', 'rose', 'mono']
 
 export const ACCENT_THEMES: readonly AccentThemeOption[] = [
+  { id: 'blue', labelKey: 'appearance.accents.blue', swatchLight: '#2481cc', swatchDark: '#4da3e8' },
+  { id: 'emerald', labelKey: 'appearance.accents.emerald', swatchLight: '#169873', swatchDark: '#2cc498' },
+  { id: 'violet', labelKey: 'appearance.accents.violet', swatchLight: '#5b5bd6', swatchDark: '#8486ff' },
   { id: 'terracotta', labelKey: 'appearance.accents.terracotta', swatchLight: '#b85836', swatchDark: '#d97757' },
-  { id: 'blue', labelKey: 'appearance.accents.blue', swatchLight: '#2f66a3', swatchDark: '#5b93d1' },
-  { id: 'emerald', labelKey: 'appearance.accents.emerald', swatchLight: '#2f7d4a', swatchDark: '#55b072' },
-  { id: 'amber', labelKey: 'appearance.accents.amber', swatchLight: '#b8731a', swatchDark: '#dfa043' },
-  { id: 'violet', labelKey: 'appearance.accents.violet', swatchLight: '#6c4ea3', swatchDark: '#9c7cd4' },
-  { id: 'rose', labelKey: 'appearance.accents.rose', swatchLight: '#b8425c', swatchDark: '#df748b' },
-  { id: 'mono', labelKey: 'appearance.accents.mono', swatchLight: '#1f1d1a', swatchDark: '#ede9e0' },
+  { id: 'amber', labelKey: 'appearance.accents.amber', swatchLight: '#c97a16', swatchDark: '#f0ab42' },
+  { id: 'rose', labelKey: 'appearance.accents.rose', swatchLight: '#de4c64', swatchDark: '#f06c84' },
+  { id: 'mono', labelKey: 'appearance.accents.mono', swatchLight: '#0f1c2e', swatchDark: '#edf4fc' },
 ]
 
 function readStoredAccent(): AccentTheme {
