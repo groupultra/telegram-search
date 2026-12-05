@@ -587,7 +587,7 @@ const statsCommand = defineCommand({
     ...readOutputArgs,
   },
   async run(context) {
-    const groupBy = context.args.groupBy as 'month' | 'chat' | 'sender'
+    const groupBy = context.args.groupBy as 'day' | 'month' | 'chat' | 'sender'
     const profile = profileFrom(context)
     await withRuntime(context, false, async runtime => emitResult(await runtime.invokes.stats.get({
       groupBy,

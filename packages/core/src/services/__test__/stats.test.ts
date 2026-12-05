@@ -29,6 +29,17 @@ describe('local message stats', () => {
     ])
   })
 
+  it('groups days in the explicitly selected time zone', () => {
+    const result = calculateStats([newYearMessage], {
+      groupBy: 'day',
+      timeZone: 'Asia/Singapore',
+    })
+
+    expect(result.buckets).toEqual([
+      expect.objectContaining({ key: '2026-01-01', count: 1 }),
+    ])
+  })
+
   it('accumulates large paginated inputs without spreading them into one array', () => {
     // The runtime previously collected every page and spread it into one large
     // array before calculating stats, which made annual archives memory-bound.

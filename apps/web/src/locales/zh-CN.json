@@ -160,7 +160,10 @@
     "quickPrompts": "快捷开始",
     "promptRecentSummary": "总结最近的重要讨论",
     "promptDecisions": "查找最近的决定和待办",
-    "promptPhotos": "浏览最近的图片"
+    "promptPhotos": "浏览最近的图片",
+    "activeDays": "{count} 天有记录",
+    "heatmapLess": "少",
+    "heatmapMore": "多"
   },
   "login": {
     "code": "验证码",

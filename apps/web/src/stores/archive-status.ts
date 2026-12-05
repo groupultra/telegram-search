@@ -8,10 +8,17 @@ export interface HealthSnapshot {
   uptimeSeconds?: number
 }
 
-export interface MonthlyActivityPoint {
+export interface ActivityHeatmapCell {
   key: string
-  label: string
   count: number
+  level: 0 | 1 | 2 | 3 | 4
+  isFuture: boolean
+}
+
+export interface ActivityHeatmapWeek {
+  index: number
+  monthLabel: string
+  days: ActivityHeatmapCell[]
 }
 
 export function formatDurationCompact(seconds: number | null | undefined): string {
@@ -52,24 +59,93 @@ export function formatArchiveSpan(firstTs: number | null, lastTs: number | null)
 
 const SHORT_MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-export function buildLast12MonthsSeries(
-  countsByMonth: Record<string, number>,
-  referenceDate: Date = new Date(),
-): MonthlyActivityPoint[] {
-  const result: MonthlyActivityPoint[] = []
-  const year = referenceDate.getFullYear()
-  const month = referenceDate.getMonth()
+function toLocalDayKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 
-  for (let offset = 11; offset >= 0; offset -= 1) {
-    const d = new Date(year, month - offset, 1)
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    result.push({
-      key,
-      label: SHORT_MONTH_LABELS[d.getMonth()],
-      count: countsByMonth[key] ?? 0,
+export function buildActivityHeatmapWeeks(
+  countsByDay: Record<string, number>,
+  totalWeeks = 52,
+  referenceDate: Date = new Date(),
+): ActivityHeatmapWeek[] {
+  const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate())
+  // End of the last column is Saturday of today's week (GitHub Sunday-to-Saturday columns)
+  const endSaturday = new Date(today)
+  endSaturday.setDate(today.getDate() + (6 - today.getDay()))
+
+  const startSunday = new Date(endSaturday)
+  startSunday.setDate(endSaturday.getDate() - (totalWeeks * 7 - 1))
+
+  // Compute robust upper scale (p92 of non-zero days) so outlier days don't flatten the ramp
+  const nonZeroCounts: number[] = []
+  const cursor = new Date(startSunday)
+  for (let i = 0; i < totalWeeks * 7; i += 1) {
+    if (cursor <= today) {
+      const c = countsByDay[toLocalDayKey(cursor)] ?? 0
+      if (c > 0)
+        nonZeroCounts.push(c)
+    }
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  nonZeroCounts.sort((a, b) => a - b)
+  const scaleCeiling = nonZeroCounts.length > 0
+    ? Math.max(1, nonZeroCounts[Math.min(nonZeroCounts.length - 1, Math.floor(nonZeroCounts.length * 0.92))])
+    : 1
+
+  function toLevel(count: number): 0 | 1 | 2 | 3 | 4 {
+    if (count <= 0)
+      return 0
+    const ratio = count / scaleCeiling
+    if (ratio <= 0.25)
+      return 1
+    if (ratio <= 0.5)
+      return 2
+    if (ratio <= 0.78)
+      return 3
+    return 4
+  }
+
+  const weeks: ActivityHeatmapWeek[] = []
+  const dayCursor = new Date(startSunday)
+  let lastLabeledMonth = -1
+  let lastLabelWeekIdx = -4
+
+  for (let w = 0; w < totalWeeks; w += 1) {
+    const days: ActivityHeatmapCell[] = []
+    let monthLabel = ''
+
+    for (let d = 0; d < 7; d += 1) {
+      const isFuture = dayCursor > today
+      const key = toLocalDayKey(dayCursor)
+      const count = isFuture ? 0 : (countsByDay[key] ?? 0)
+
+      if (!isFuture && d === 0) {
+        const m = dayCursor.getMonth()
+        if (m !== lastLabeledMonth && (w - lastLabelWeekIdx) >= 3) {
+          monthLabel = SHORT_MONTH_LABELS[m]
+          lastLabeledMonth = m
+          lastLabelWeekIdx = w
+        }
+      }
+
+      days.push({
+        key,
+        count,
+        level: isFuture ? 0 : toLevel(count),
+        isFuture,
+      })
+
+      dayCursor.setDate(dayCursor.getDate() + 1)
+    }
+
+    weeks.push({
+      index: w,
+      monthLabel,
+      days,
     })
   }
-  return result
+
+  return weeks
 }
 
 export const useArchiveStatusStore = defineStore('archive-status', () => {
@@ -83,7 +159,7 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
 
   const totalIndexedMessages = ref<number | null>(null)
   const indexedCountByChatId = ref<Record<string, number>>({})
-  const monthlyCountByKey = ref<Record<string, number>>({})
+  const dailyCountByKey = ref<Record<string, number>>({})
   const firstMessageTimestamp = ref<number | null>(null)
   const lastMessageTimestamp = ref<number | null>(null)
   const isLoadingStats = ref(false)
@@ -95,7 +171,7 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     statsRequestSeq += 1
     totalIndexedMessages.value = null
     indexedCountByChatId.value = {}
-    monthlyCountByKey.value = {}
+    dailyCountByKey.value = {}
     firstMessageTimestamp.value = null
     lastMessageTimestamp.value = null
     hasLoadedStats.value = false
@@ -144,12 +220,22 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     return chats.value.reduce((sum, chat) => sum + (chat.messageCount ?? 0), 0)
   })
 
-  const monthlyActivity = computed<MonthlyActivityPoint[]>(() =>
-    buildLast12MonthsSeries(monthlyCountByKey.value),
+  const heatmapWeeks = computed<ActivityHeatmapWeek[]>(() =>
+    buildActivityHeatmapWeeks(dailyCountByKey.value, 52),
   )
 
-  const monthlyTotal = computed(() =>
-    monthlyActivity.value.reduce((sum, item) => sum + item.count, 0),
+  const yearlyActivityTotal = computed(() =>
+    heatmapWeeks.value.reduce(
+      (sum, week) => sum + week.days.reduce((wSum, day) => wSum + day.count, 0),
+      0,
+    ),
+  )
+
+  const activeDaysCount = computed(() =>
+    heatmapWeeks.value.reduce(
+      (sum, week) => sum + week.days.filter(day => !day.isFuture && day.count > 0).length,
+      0,
+    ),
   )
 
   const overallCoveragePercent = computed<number | null>(() => {
@@ -211,11 +297,11 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     try {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
       const now = new Date()
-      const twelveMonthsAgoSec = Math.floor(new Date(now.getFullYear(), now.getMonth() - 11, 1).getTime() / 1000)
+      const start52WeeksSec = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 371).getTime() / 1000)
 
-      const [chatResult, monthResult] = await Promise.all([
+      const [chatResult, dayResult] = await Promise.all([
         bridge.application.getLocalStats({ groupBy: 'chat', timeZone }),
-        bridge.application.getLocalStats({ groupBy: 'month', timeZone, from: twelveMonthsAgoSec }).catch(() => null),
+        bridge.application.getLocalStats({ groupBy: 'day', timeZone, from: start52WeeksSec }).catch(() => null),
       ])
 
       if (requestSeq !== statsRequestSeq || (activeSessionId.value ?? null) !== currentSessionId)
@@ -242,12 +328,12 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
         hasLoadedStats.value = true
       }
 
-      if (monthResult && monthResult.ok) {
-        const monthMap: Record<string, number> = {}
-        for (const bucket of monthResult.data.buckets) {
-          monthMap[bucket.key] = bucket.count
+      if (dayResult && dayResult.ok) {
+        const dayMap: Record<string, number> = {}
+        for (const bucket of dayResult.data.buckets) {
+          dayMap[bucket.key] = bucket.count
         }
-        monthlyCountByKey.value = monthMap
+        dailyCountByKey.value = dayMap
       }
     }
     catch {
@@ -284,9 +370,10 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
   return {
     totalIndexedMessages,
     indexedCountByChatId,
-    monthlyCountByKey,
-    monthlyActivity,
-    monthlyTotal,
+    dailyCountByKey,
+    heatmapWeeks,
+    yearlyActivityTotal,
+    activeDaysCount,
     overallCoveragePercent,
     firstMessageTimestamp,
     lastMessageTimestamp,

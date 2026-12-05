@@ -160,7 +160,10 @@
     "quickPrompts": "Quick start",
     "promptRecentSummary": "Summarize recent discussions",
     "promptDecisions": "Find recent decisions & action items",
-    "promptPhotos": "Browse recent photos"
+    "promptPhotos": "Browse recent photos",
+    "activeDays": "{count} active days",
+    "heatmapLess": "Less",
+    "heatmapMore": "More"
   },
   "login": {
     "code": "Code",

@@ -54,6 +54,14 @@
   --status-info-soft: rgba(37, 99, 235, 0.1);
   --status-info-fg: #1d4ed8;
 
+  /* Contribution Heatmap (Light: GitHub-inspired emerald ramp) */
+  --heatmap-0: #eff1f3;
+  --heatmap-1: #9be9a8;
+  --heatmap-2: #40c463;
+  --heatmap-3: #30a14e;
+  --heatmap-4: #216e39;
+  --heatmap-border: rgba(17, 17, 19, 0.05);
+
   /* Radii */
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -145,6 +153,14 @@
   --status-info: #3b82f6;
   --status-info-soft: rgba(59, 130, 246, 0.15);
   --status-info-fg: #60a5fa;
+
+  /* Contribution Heatmap (Dark: GitHub-inspired emerald ramp) */
+  --heatmap-0: #18181c;
+  --heatmap-1: #0e4429;
+  --heatmap-2: #006d32;
+  --heatmap-3: #26a641;
+  --heatmap-4: #39d353;
+  --heatmap-border: rgba(255, 255, 255, 0.04);
 
   /* Elevation Shadows */
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);

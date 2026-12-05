@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 
-import { buildLast12MonthsSeries, formatArchiveSpan, formatDurationCompact, useArchiveStatusStore } from '../archive-status'
+import { buildActivityHeatmapWeeks, formatArchiveSpan, formatDurationCompact, useArchiveStatusStore } from '../archive-status'
 
 const isReadyRef = ref(true)
 const chatsRef = ref<Array<{ messageCount?: number }>>([])
@@ -45,13 +45,22 @@ describe('archive-status formatters', () => {
     expect(formatArchiveSpan(oldSec, olderEnd)).toBe('2021.03 — 2023.11')
   })
 
-  it('builds a complete chronological 12-month series filling missing months with zero', () => {
-    const refDate = new Date(2026, 11, 5) // Dec 2026
-    const series = buildLast12MonthsSeries({ '2026-01': 120, '2026-12': 450 }, refDate)
-    expect(series).toHaveLength(12)
-    expect(series[0]).toEqual({ key: '2026-01', label: 'Jan', count: 120 })
-    expect(series[1]).toEqual({ key: '2026-02', label: 'Feb', count: 0 })
-    expect(series[11]).toEqual({ key: '2026-12', label: 'Dec', count: 450 })
+  it('builds a 52-week GitHub-style daily heatmap grid with 0..4 intensity levels', () => {
+    const refDate = new Date(2026, 11, 5) // Sat Dec 5, 2026
+    const weeks = buildActivityHeatmapWeeks({
+      '2026-12-01': 10,
+      '2026-12-02': 40,
+      '2026-12-03': 70,
+      '2026-12-05': 100,
+    }, 52, refDate)
+
+    expect(weeks).toHaveLength(52)
+    expect(weeks[0].days).toHaveLength(7)
+    const lastWeek = weeks[51]
+    const dec5 = lastWeek.days.find(d => d.key === '2026-12-05')
+    const dec4 = lastWeek.days.find(d => d.key === '2026-12-04')
+    expect(dec5).toEqual({ key: '2026-12-05', count: 100, level: 4, isFuture: false })
+    expect(dec4).toEqual({ key: '2026-12-04', count: 0, level: 0, isFuture: false })
   })
 })
 
@@ -79,10 +88,10 @@ describe('useArchiveStatusStore account-switch invalidation', () => {
             resolveSessionAChats = resolve
           })
         }
-        if (input.groupBy === 'month') {
+        if (input.groupBy === 'day') {
           return Promise.resolve({
             ok: true,
-            data: { total: 42, buckets: [{ key: '2026-12', count: 42, firstTimestamp: 1700000000, lastTimestamp: 1700000500 }] },
+            data: { total: 42, buckets: [{ key: '2026-12-05', count: 42, firstTimestamp: 1700000000, lastTimestamp: 1700000500 }] },
           })
         }
         return Promise.resolve({

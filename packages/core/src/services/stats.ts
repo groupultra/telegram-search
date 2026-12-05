@@ -1,6 +1,6 @@
 import type { MessageRecord, StatsInput, StatsResult } from '@tg-search/protocol'
 
-import { monthKey } from '../utils/month-key'
+import { dayKey, monthKey } from '../utils/month-key'
 
 export function calculateStats(messages: MessageRecord[], input: StatsInput): StatsResult {
   const accumulator = createStatsAccumulator(input)
@@ -17,6 +17,8 @@ export function createStatsAccumulator(input: StatsInput) {
       return message.chatId
     if (input.groupBy === 'sender')
       return message.senderId
+    if (input.groupBy === 'day')
+      return dayKey(message.timestamp, input.timeZone)
     return monthKey(message.timestamp, input.timeZone)
   }
 

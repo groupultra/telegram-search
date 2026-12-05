@@ -160,7 +160,10 @@
     "quickPrompts": "빠른 시작",
     "promptRecentSummary": "최근 주요 논의 요약",
     "promptDecisions": "최근 결정 및 할 일 찾기",
-    "promptPhotos": "최근 사진 둘러보기"
+    "promptPhotos": "최근 사진 둘러보기",
+    "activeDays": "{count}일 활동",
+    "heatmapLess": "적음",
+    "heatmapMore": "많음"
   },
   "login": {
     "code": "인증 코드",

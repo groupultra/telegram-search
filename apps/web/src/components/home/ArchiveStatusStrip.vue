@@ -24,8 +24,9 @@ const {
   effectiveTotalMessages,
   indexedChatCount,
   indexedCountByChatId,
-  monthlyActivity,
-  monthlyTotal,
+  heatmapWeeks,
+  yearlyActivityTotal,
+  activeDaysCount,
   overallCoveragePercent,
   archiveSpanLabel,
   uptimeLabel,
@@ -42,13 +43,14 @@ const indexedDisplayChats = computed(() => {
   return String(chats.value.length)
 })
 
-const monthlyPeak = computed(() =>
-  Math.max(1, ...monthlyActivity.value.map(item => item.count)),
-)
+const hasHeatmapData = computed(() => yearlyActivityTotal.value > 0)
 
-const hasActivityData = computed(() =>
-  monthlyActivity.value.some(item => item.count > 0),
-)
+const heatmapLegendLevels = [0, 1, 2, 3, 4] as const
+const weekdayRows = [0, 1, 2, 3, 4, 5, 6] as const
+
+function heatmapCellColor(level: 0 | 1 | 2 | 3 | 4): string {
+  return `var(--heatmap-${level})`
+}
 
 // Prioritize incomplete chats first (so user can sync gaps in 1 click), then largest indexed chats
 const coverageItems = computed(() => {
@@ -170,42 +172,93 @@ function openChat(chatId: number) {
       </div>
     </div>
 
-    <!-- Band 2: 12-Month Archive Activity Chart (monochrome shadcn bars) -->
-    <template v-if="hasActivityData">
+    <!-- Band 2: GitHub-style 52-Week Contribution Heatmap -->
+    <template v-if="hasHeatmapData">
       <Separator />
 
-      <div class="space-y-3">
+      <div class="space-y-2.5">
         <div class="flex items-baseline justify-between gap-4">
           <p class="text-[13px] text-[var(--fg-primary)] font-medium">
             {{ t('home.dashboardActivity') }}
           </p>
           <p class="text-[12px] text-[var(--fg-tertiary)] tabular-nums">
-            {{ t('home.last12Months') }} · {{ monthlyTotal.toLocaleString() }}
+            {{ t('home.last12Months') }} · {{ yearlyActivityTotal.toLocaleString() }}
           </p>
         </div>
 
-        <div class="h-24 flex items-end gap-2 pt-1">
-          <div
-            v-for="(point, idx) in monthlyActivity"
-            :key="point.key"
-            class="group h-full min-w-0 flex flex-1 flex-col items-center justify-end gap-1.5"
-            :title="`${point.key}: ${point.count.toLocaleString()}`"
-          >
-            <div class="min-h-0 w-full flex flex-1 items-end">
+        <div class="no-scrollbar overflow-x-auto pb-0.5">
+          <div class="min-w-[520px]">
+            <!-- Month labels row aligned to 52 week columns -->
+            <div class="mb-1.5 flex items-center gap-1.5">
+              <div class="w-6 shrink-0" />
+              <div class="grid flex-1 gap-[2.5px]" :style="{ gridTemplateColumns: `repeat(${heatmapWeeks.length}, minmax(0, 1fr))` }">
+                <span
+                  v-for="week in heatmapWeeks"
+                  :key="`m-${week.index}`"
+                  class="overflow-visible whitespace-nowrap text-[10px] text-[var(--fg-quaternary)] leading-3"
+                >
+                  {{ week.monthLabel }}
+                </span>
+              </div>
+            </div>
+
+            <!-- 7 weekday rows × 52 week columns -->
+            <div class="flex items-stretch gap-1.5">
+              <!-- Weekday axis (Mon / Wed / Fri) -->
+              <div class="grid grid-rows-7 w-6 shrink-0 gap-[2.5px] text-[10px] text-[var(--fg-quaternary)] leading-none">
+                <span
+                  v-for="row in weekdayRows"
+                  :key="`wd-${row}`"
+                  class="flex items-center"
+                >
+                  {{ row === 1 ? 'Mon' : row === 3 ? 'Wed' : row === 5 ? 'Fri' : '' }}
+                </span>
+              </div>
+
+              <!-- 52-week contribution cells -->
               <div
-                class="w-full rounded-t-[4px] transition-all duration-200"
-                :class="idx === monthlyActivity.length - 1
-                  ? 'bg-[var(--accent-solid)]'
-                  : 'bg-[var(--border-default)] group-hover:bg-[var(--fg-tertiary)]'"
-                :style="{ height: `${Math.max(6, Math.round((point.count / monthlyPeak) * 100))}%` }"
+                class="grid flex-1 gap-[2.5px]"
+                :style="{ gridTemplateColumns: `repeat(${heatmapWeeks.length}, minmax(0, 1fr))` }"
+              >
+                <div
+                  v-for="week in heatmapWeeks"
+                  :key="`w-${week.index}`"
+                  class="grid grid-rows-7 gap-[2.5px]"
+                >
+                  <div
+                    v-for="cell in week.days"
+                    :key="cell.key"
+                    class="aspect-square w-full rounded-[2px] transition-transform duration-100 hover:scale-125"
+                    :class="cell.isFuture ? 'opacity-0 pointer-events-none' : ''"
+                    :style="cell.isFuture ? undefined : {
+                      backgroundColor: heatmapCellColor(cell.level),
+                      boxShadow: 'inset 0 0 0 1px var(--heatmap-border)',
+                    }"
+                    :title="cell.isFuture ? undefined : `${cell.key} · ${cell.count.toLocaleString()}`"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom metadata: active days count + Less / More legend -->
+        <div class="flex items-center justify-between gap-4 pt-0.5 text-[11px] text-[var(--fg-tertiary)] tabular-nums">
+          <span>{{ t('home.activeDays', { count: activeDaysCount }) }}</span>
+          <div class="flex items-center gap-1.5">
+            <span>{{ t('home.heatmapLess') }}</span>
+            <div class="flex items-center gap-[3px]">
+              <span
+                v-for="lvl in heatmapLegendLevels"
+                :key="lvl"
+                class="inline-block h-2.5 w-2.5 rounded-[2px]"
+                :style="{
+                  backgroundColor: heatmapCellColor(lvl),
+                  boxShadow: 'inset 0 0 0 1px var(--heatmap-border)',
+                }"
               />
             </div>
-            <span
-              class="h-4 text-[10.5px] text-[var(--fg-quaternary)] leading-4 tabular-nums"
-              :class="idx % 2 === 0 || idx === monthlyActivity.length - 1 ? '' : 'opacity-0'"
-            >
-              {{ point.label }}
-            </span>
+            <span>{{ t('home.heatmapMore') }}</span>
           </div>
         </div>
       </div>
