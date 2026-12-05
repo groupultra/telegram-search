@@ -22,7 +22,7 @@ const sizeClass = computed(() => {
 <template>
   <span
     :class="cn(
-      'inline-flex shrink-0 items-center justify-center text-[var(--fg-primary)]',
+      'inline-flex shrink-0 items-center justify-center text-[var(--accent-solid)]',
       sizeClass,
       props.class,
     )"

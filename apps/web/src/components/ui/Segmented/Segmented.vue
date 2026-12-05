@@ -60,7 +60,7 @@ function handleClick(option: SegmentedOption<T>, event: MouseEvent) {
         itemHeightClass[size],
         block && 'flex-1',
         modelValue === option.value
-          ? 'bg-[var(--surface-panel)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-subtle)]'
+          ? 'bg-[var(--surface-elevated)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-subtle)]'
           : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]',
       )"
       @click="handleClick(option, $event)"

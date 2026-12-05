@@ -12,6 +12,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import EntityAvatar from '../components/avatar/EntityAvatar.vue'
 import ConversationReader from '../components/ConversationReader.vue'
 import ArchiveStatusStrip from '../components/home/ArchiveStatusStrip.vue'
 import AskAiStream from '../components/home/AskAiStream.vue'
@@ -298,13 +299,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- FOLIO GEOMETRY (50/50 split: 720 | 720 at 1440px, seam stays at 50% on ultrawide) -->
+  <!-- FOLIO GEOMETRY (50/50 split: 720 | 720 at 1440px, warm paper left + warm linen right) -->
   <div class="grid grid-cols-1 h-full overflow-hidden bg-[var(--surface-panel)] md:grid-cols-2">
-    <!-- LEFT FOLIO (720px, hugs seam on >1440px) -->
-    <div
-      class="min-h-0 flex flex-col overflow-hidden"
-      :class="isActiveView ? 'md:border-r md:border-[var(--border-subtle)]' : ''"
-    >
+    <!-- LEFT FOLIO (720px, warm paper, hugs seam on >1440px) -->
+    <div class="min-h-0 flex flex-col overflow-hidden bg-[var(--surface-panel)]">
       <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
         <!-- Mobile-only compact brand + multi-account switcher bar -->
         <div class="h-14 flex shrink-0 items-center justify-between px-5 md:hidden">
@@ -343,12 +341,24 @@ onBeforeUnmount(() => {
               v-for="chat in recentChats"
               :key="chat.id"
               type="button"
-              class="w-full flex cursor-pointer items-baseline justify-between gap-4 rounded-[6px] px-2 py-2 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]/70"
+              class="w-full flex cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2 py-2 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]"
               @click="openChat(chat.id)"
             >
-              <span class="truncate text-[14.5px] text-[var(--fg-primary)]">
-                {{ chat.name }}
-              </span>
+              <div class="min-w-0 flex items-center gap-2.5">
+                <EntityAvatar
+                  :id="chat.id"
+                  entity="other"
+                  entity-type="chat"
+                  :file-id="chat.avatarFileId"
+                  :name="chat.name"
+                  size="xs"
+                  :ensure-on-mount="false"
+                  class="shrink-0"
+                />
+                <span class="truncate text-[14.5px] text-[var(--fg-primary)]">
+                  {{ chat.name }}
+                </span>
+              </div>
               <span class="shrink-0 text-[12px] text-[var(--fg-quaternary)] tabular-nums">
                 {{ formatRecentDate(chat.lastMessageDate) }}
               </span>
@@ -366,28 +376,31 @@ onBeforeUnmount(() => {
                 type="button"
                 variant="outline"
                 size="sm"
-                icon="i-lucide-sparkles"
+                class="gap-1.5"
                 @click="triggerQuickAsk(t('home.promptRecentSummary'))"
               >
-                {{ t('home.promptRecentSummary') }}
+                <span class="i-lucide-sparkles h-3.5 w-3.5 shrink-0 text-[var(--accent-soft-fg)]" />
+                <span>{{ t('home.promptRecentSummary') }}</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                icon="i-lucide-list-checks"
+                class="gap-1.5"
                 @click="triggerQuickAsk(t('home.promptDecisions'))"
               >
-                {{ t('home.promptDecisions') }}
+                <span class="i-lucide-list-checks h-3.5 w-3.5 shrink-0 text-[var(--status-info-fg)]" />
+                <span>{{ t('home.promptDecisions') }}</span>
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                icon="i-lucide-image"
+                class="gap-1.5"
                 @click="triggerQuickPhotos"
               >
-                {{ t('home.promptPhotos') }}
+                <span class="i-lucide-image h-3.5 w-3.5 shrink-0 text-[var(--status-success-fg)]" />
+                <span>{{ t('home.promptPhotos') }}</span>
               </Button>
             </div>
           </div>
@@ -431,10 +444,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- RIGHT FOLIO (720px, starts at y=0 full height, hugs seam on >1440px) -->
+    <!-- RIGHT FOLIO (720px, warm linen study pane, starts at y=0 full height, hugs seam on >1440px) -->
     <div
-      class="min-h-0 flex-col overflow-hidden"
-      :class="mobileContextOpen && activeTarget ? 'fixed inset-0 z-30 flex bg-[var(--surface-panel)] md:static' : 'hidden md:flex'"
+      class="min-h-0 flex-col overflow-hidden bg-[var(--surface-canvas)] md:border-l md:border-[var(--border-subtle)]"
+      :class="mobileContextOpen && activeTarget ? 'fixed inset-0 z-30 flex md:static' : 'hidden md:flex'"
     >
       <div class="mr-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
         <!-- IDLE RIGHT: Card-free shadcn Archive Dashboard (KPIs, 12m activity chart, coverage, attention) -->

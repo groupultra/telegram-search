@@ -34,7 +34,7 @@ const buttonVariants = cva(
         secondary:
           'bg-[var(--surface-subtle)] text-[var(--fg-primary)] border border-[var(--border-subtle)] hover:bg-[var(--surface-muted)] hover:border-[var(--border-default)]',
         outline:
-          'border border-[var(--border-default)] bg-[var(--surface-panel)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]',
+          'border border-[var(--border-default)] bg-[var(--surface-elevated)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]',
         ghost:
           'bg-transparent text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]',
         danger:

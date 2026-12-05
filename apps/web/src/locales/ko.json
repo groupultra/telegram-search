@@ -545,6 +545,7 @@
     "system": "시스템",
     "accent": "강조 색상",
     "accents": {
+      "terracotta": "테라코타",
       "mono": "모노크롬",
       "blue": "코발트",
       "violet": "아이리스",

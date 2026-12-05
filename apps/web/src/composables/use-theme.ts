@@ -4,7 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { runThemeAppearanceTransition } from '../lib/utils'
 
 export type ColorModePreference = 'light' | 'dark' | 'auto'
-export type AccentTheme = 'mono' | 'blue' | 'violet' | 'emerald' | 'amber' | 'rose'
+export type AccentTheme = 'terracotta' | 'mono' | 'blue' | 'violet' | 'emerald' | 'amber' | 'rose'
 
 export interface AccentThemeOption {
   id: AccentTheme
@@ -14,20 +14,22 @@ export interface AccentThemeOption {
 }
 
 export const ACCENT_THEME_STORAGE_KEY = 'tg-search:accent-theme'
-export const VALID_ACCENT_THEMES: readonly AccentTheme[] = ['mono', 'blue', 'violet', 'emerald', 'amber', 'rose']
+export const DEFAULT_ACCENT_THEME: AccentTheme = 'terracotta'
+export const VALID_ACCENT_THEMES: readonly AccentTheme[] = ['terracotta', 'mono', 'blue', 'violet', 'emerald', 'amber', 'rose']
 
 export const ACCENT_THEMES: readonly AccentThemeOption[] = [
-  { id: 'mono', labelKey: 'appearance.accents.mono', swatchLight: '#18181b', swatchDark: '#f4f4f5' },
-  { id: 'blue', labelKey: 'appearance.accents.blue', swatchLight: '#2563eb', swatchDark: '#3b82f6' },
-  { id: 'violet', labelKey: 'appearance.accents.violet', swatchLight: '#6d28d9', swatchDark: '#8b5cf6' },
-  { id: 'emerald', labelKey: 'appearance.accents.emerald', swatchLight: '#059669', swatchDark: '#10b981' },
-  { id: 'amber', labelKey: 'appearance.accents.amber', swatchLight: '#d97706', swatchDark: '#f59e0b' },
-  { id: 'rose', labelKey: 'appearance.accents.rose', swatchLight: '#e11d48', swatchDark: '#f43f5e' },
+  { id: 'terracotta', labelKey: 'appearance.accents.terracotta', swatchLight: '#b85836', swatchDark: '#d97757' },
+  { id: 'blue', labelKey: 'appearance.accents.blue', swatchLight: '#2f66a3', swatchDark: '#5b93d1' },
+  { id: 'emerald', labelKey: 'appearance.accents.emerald', swatchLight: '#2f7d4a', swatchDark: '#55b072' },
+  { id: 'amber', labelKey: 'appearance.accents.amber', swatchLight: '#b8731a', swatchDark: '#dfa043' },
+  { id: 'violet', labelKey: 'appearance.accents.violet', swatchLight: '#6c4ea3', swatchDark: '#9c7cd4' },
+  { id: 'rose', labelKey: 'appearance.accents.rose', swatchLight: '#b8425c', swatchDark: '#df748b' },
+  { id: 'mono', labelKey: 'appearance.accents.mono', swatchLight: '#1f1d1a', swatchDark: '#ede9e0' },
 ]
 
 function readStoredAccent(): AccentTheme {
   if (typeof window === 'undefined') {
-    return 'mono'
+    return DEFAULT_ACCENT_THEME
   }
 
   try {
@@ -40,7 +42,7 @@ function readStoredAccent(): AccentTheme {
     // Ignore storage access failures in restricted environments.
   }
 
-  return 'mono'
+  return DEFAULT_ACCENT_THEME
 }
 
 const accentTheme = ref<AccentTheme>(readStoredAccent())
@@ -51,7 +53,7 @@ function applyAccentAttribute(accent: AccentTheme) {
     return
   }
 
-  if (accent === 'mono') {
+  if (accent === DEFAULT_ACCENT_THEME) {
     document.documentElement.removeAttribute('data-accent')
   }
   else {

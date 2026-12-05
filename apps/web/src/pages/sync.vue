@@ -30,6 +30,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import EntityAvatar from '../components/avatar/EntityAvatar.vue'
 import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
 import { Button } from '../components/ui/Button'
@@ -457,14 +458,25 @@ onMounted(() => {
                 @keydown.enter.prevent="toggleChatSelection(chat.id)"
                 @keydown.space.prevent="toggleChatSelection(chat.id)"
               >
-                <div class="min-w-0 w-full flex items-center gap-4 px-5 md:pl-[60px] md:pr-[64px]">
+                <div class="min-w-0 w-full flex items-center gap-3.5 px-5 md:pl-[60px] md:pr-[64px]">
                   <Checkbox
                     :model-value="selectedSet.has(chat.id)"
                     class="pointer-events-none shrink-0"
                   />
 
+                  <EntityAvatar
+                    :id="chat.id"
+                    entity="other"
+                    entity-type="chat"
+                    :file-id="chat.avatarFileId"
+                    :name="chat.name"
+                    size="xs"
+                    :ensure-on-mount="false"
+                    class="shrink-0"
+                  />
+
                   <span
-                    class="min-w-0 flex-1 truncate pl-1 text-[14.5px]"
+                    class="min-w-0 flex-1 truncate text-[14.5px]"
                     :class="selectedSet.has(chat.id) ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-primary)]'"
                   >
                     {{ chat.name }}
@@ -503,8 +515,8 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- RIGHT FOLIO: Run Column (y=0 full height, text from x=760, 640px measure) -->
-    <div class="min-h-0 flex flex-col overflow-y-auto border-t border-[var(--border-subtle)] md:border-t-0">
+    <!-- RIGHT FOLIO: Warm linen Run Column (y=0 full height, text from x=760, 640px measure) -->
+    <div class="min-h-0 flex flex-col overflow-y-auto border-t border-[var(--border-subtle)] bg-[var(--surface-canvas)] md:border-t-0">
       <div class="mr-auto max-w-[720px] w-full px-5 py-8 md:px-[40px] md:pt-[88px]">
         <!-- STATE A: Active Sync Running -->
         <div v-if="isTaskInProgress" class="space-y-8">

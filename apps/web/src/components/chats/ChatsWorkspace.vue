@@ -279,9 +279,9 @@ onMounted(() => {
   <!-- TRIPTYCH GEOMETRY (360 | 720 | 360 at 1440px, single hairline between Left & Center only) -->
   <div class="h-full w-full overflow-hidden bg-[var(--surface-panel)]">
     <div class="grid grid-cols-1 mx-auto h-full max-w-[1680px] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)_360px]">
-      <!-- LEFT 360: Nav line (x=32 logo, x=96 nav) + Filter + Folder words + Virtualized 64px Chat List -->
+      <!-- LEFT 360: Warm linen sidebar + Filter + Folder words + Virtualized 64px Chat List -->
       <aside
-        class="min-h-0 flex-col overflow-hidden md:border-r md:border-[var(--border-subtle)]"
+        class="min-h-0 flex-col overflow-hidden bg-[var(--surface-canvas)] md:border-r md:border-[var(--border-subtle)]"
         :class="isMobile && props.routeChatId ? 'hidden' : 'flex'"
       >
         <LeftNavLine />
@@ -344,8 +344,8 @@ onMounted(() => {
                 type="button"
                 class="relative h-16 w-full flex cursor-pointer items-center text-left transition-colors"
                 :class="String(chat.id) === activeChatId
-                  ? 'bg-[var(--surface-subtle)]'
-                  : 'hover:bg-[var(--surface-subtle)]/60'"
+                  ? 'bg-[var(--surface-elevated)]'
+                  : 'hover:bg-[var(--surface-hover)]'"
                 @click="selectChat(chat.id)"
               >
                 <!-- 40px neutral avatar hanging in x=32..72 -->
@@ -395,9 +395,9 @@ onMounted(() => {
         </div>
       </aside>
 
-      <!-- CENTER 720: The ONE Shared Conversation Reader (ZERO desktop top bar!) -->
+      <!-- CENTER 720: Warm paper reading pane (ZERO desktop top bar!) -->
       <section
-        class="min-h-0 min-w-0 flex-col overflow-hidden"
+        class="min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--surface-panel)]"
         :class="isMobile && !props.routeChatId ? 'hidden' : 'flex'"
       >
         <ConversationReader
@@ -420,12 +420,12 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- RIGHT 360: Margin Notes / 旁注栏 (NO border, text from x=1120; mobile/tablet overlay drawer) -->
+      <!-- RIGHT 360: Warm linen Margin Notes / 旁注栏 (mobile/tablet overlay drawer) -->
       <aside
         v-if="activeChat"
-        class="min-h-0 flex-col overflow-y-auto bg-[var(--surface-panel)]"
+        class="min-h-0 flex-col overflow-y-auto bg-[var(--surface-canvas)] xl:border-l xl:border-[var(--border-subtle)]"
         :class="mobileMetaOpen
-          ? 'fixed inset-y-0 right-0 z-40 w-[340px] max-w-[90vw] flex border-l border-[var(--border-subtle)] xl:static xl:w-auto xl:border-l-0'
+          ? 'fixed inset-y-0 right-0 z-40 w-[340px] max-w-[90vw] flex border-l border-[var(--border-subtle)] xl:static xl:w-auto'
           : 'hidden xl:flex'"
       >
         <div class="px-8 pb-10 pt-[22px] xl:pl-[40px] xl:pr-8">

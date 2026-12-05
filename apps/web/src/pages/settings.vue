@@ -447,8 +447,8 @@ function logout() {
   <!-- TRIPTYCH GEOMETRY (360 | 720 | 360 at 1440px, single hairline between Left & Center only) -->
   <div class="h-full w-full overflow-hidden bg-[var(--surface-panel)]">
     <div class="grid grid-cols-1 mx-auto h-full max-w-[1680px] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)_360px]">
-      <!-- LEFT 360: Nav line (x=32/96) + 5 clean section words + Account & Version anchored at bottom -->
-      <aside class="flex flex-col overflow-hidden md:border-r md:border-[var(--border-subtle)]">
+      <!-- LEFT 360: Warm linen section nav + Account & Version anchored at bottom -->
+      <aside class="flex flex-col overflow-hidden bg-[var(--surface-canvas)] md:border-r md:border-[var(--border-subtle)]">
         <LeftNavLine />
 
         <!-- Section index (horizontal on mobile, clean shadcn sidebar nav on desktop) -->
@@ -502,8 +502,8 @@ function logout() {
         </div>
       </aside>
 
-      <!-- CENTER 720: Clean 64px hairline-divided shadcn setting rows -->
-      <section class="min-h-0 flex-1 overflow-y-auto px-5 pb-20 pt-4 md:px-[40px] md:pt-[72px]">
+      <!-- CENTER 720: Warm paper 64px hairline-divided shadcn setting rows -->
+      <section class="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-panel)] px-5 pb-20 pt-4 md:px-[40px] md:pt-[72px]">
         <div class="mx-auto max-w-[640px]">
           <!-- SECTION 1: Appearance -->
           <div v-if="activeSection === 'appearance'" class="divide-y divide-[var(--border-subtle)]">
@@ -772,8 +772,8 @@ function logout() {
         </div>
       </section>
 
-      <!-- RIGHT 360: Margin Column (Contextual Save + shadcn Capability Scope Editor) -->
-      <aside class="min-h-0 flex-col overflow-y-auto px-5 pb-12 pt-4 xl:flex xl:pl-[40px] xl:pr-8 xl:pt-[22px]">
+      <!-- RIGHT 360: Warm linen Margin Column (Contextual Save + shadcn Capability Scope Editor) -->
+      <aside class="min-h-0 flex-col overflow-y-auto bg-[var(--surface-canvas)] px-5 pb-12 pt-4 xl:flex xl:border-l xl:border-[var(--border-subtle)] xl:pl-[40px] xl:pr-8 xl:pt-[22px]">
         <!-- Contextual Save / Discard (ONLY shown when dirty!) -->
         <div
           v-if="isDirty"

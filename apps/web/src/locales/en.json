@@ -545,7 +545,8 @@
     "system": "System",
     "accent": "Accent Theme",
     "accents": {
-      "mono": "Monochrome",
+      "terracotta": "Terracotta",
+      "mono": "Ink",
       "blue": "Cobalt",
       "violet": "Iris",
       "emerald": "Pine",

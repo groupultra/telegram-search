@@ -5,6 +5,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
+import { getAvatarToneStyle } from '@/utils/avatar-tone'
+
 import { Button } from '../ui/Button'
 import {
   DropdownMenu,
@@ -80,7 +82,10 @@ function logout() {
         class="h-8 w-8 rounded-full"
         :title="displayName"
       >
-        <span class="h-6 w-6 inline-flex items-center justify-center border border-[var(--border-default)] rounded-full bg-[var(--surface-subtle)] text-[11px] text-[var(--fg-primary)] font-medium">
+        <span
+          class="h-6 w-6 inline-flex items-center justify-center rounded-full text-[11px] font-medium"
+          :style="getAvatarToneStyle(displayName)"
+        >
           {{ initialLetter }}
         </span>
       </Button>
@@ -92,7 +97,10 @@ function logout() {
         size="sm"
         class="h-8 max-w-[180px] gap-2 px-2 text-[12.5px] text-[var(--fg-secondary)] hover:text-[var(--fg-primary)]"
       >
-        <span class="h-5.5 w-5.5 inline-flex shrink-0 items-center justify-center border border-[var(--border-default)] rounded-full bg-[var(--surface-subtle)] text-[10.5px] text-[var(--fg-primary)] font-medium">
+        <span
+          class="h-5.5 w-5.5 inline-flex shrink-0 items-center justify-center rounded-full text-[10.5px] font-medium"
+          :style="getAvatarToneStyle(displayName)"
+        >
           {{ initialLetter }}
         </span>
         <span class="truncate">{{ displayName }}</span>
@@ -112,7 +120,10 @@ function logout() {
         @select="switchAccount(acc.uuid)"
       >
         <div class="min-w-0 flex items-center gap-2.5">
-          <span class="h-6 w-6 inline-flex shrink-0 items-center justify-center border border-[var(--border-subtle)] rounded-full bg-[var(--surface-subtle)] text-[11px] text-[var(--fg-primary)] font-medium">
+          <span
+            class="h-6 w-6 inline-flex shrink-0 items-center justify-center rounded-full text-[11px] font-medium"
+            :style="getAvatarToneStyle(acc.me?.name || acc.me?.username || acc.uuid)"
+          >
             {{ accountInitial(acc.me?.name, acc.me?.username) }}
           </span>
           <div class="min-w-0">

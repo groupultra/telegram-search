@@ -32,9 +32,9 @@ const inputEl = ref<HTMLInputElement | null>(null)
 
 const variantClass = computed(() => {
   if (props.variant === 'filled') {
-    return 'border border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-muted)]/75 focus-visible:border-[var(--border-strong)] focus-visible:bg-[var(--surface-panel)]'
+    return 'border border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-muted)]/75 focus-visible:border-[var(--border-strong)] focus-visible:bg-[var(--surface-elevated)]'
   }
-  return 'border border-[var(--border-default)] bg-[var(--surface-panel)] shadow-[var(--shadow-xs)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent-solid)]'
+  return 'border border-[var(--border-default)] bg-[var(--surface-elevated)] shadow-[var(--shadow-xs)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent-solid)]'
 })
 
 defineExpose({

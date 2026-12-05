@@ -7,6 +7,8 @@ import { useRouter } from 'vue-router'
 
 import { useArchiveStatusStore } from '@/stores/archive-status'
 
+import EntityAvatar from '../avatar/EntityAvatar.vue'
+
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
 import { Progress } from '../ui/Progress'
@@ -62,6 +64,7 @@ const coverageItems = computed(() => {
       return {
         id: chat.id,
         name: chat.name,
+        avatarFileId: chat.avatarFileId,
         total,
         synced,
         percent,
@@ -305,9 +308,20 @@ function openChat(chatId: number) {
             v-for="item in coverageItems"
             :key="item.id"
             type="button"
-            class="h-10 w-full flex cursor-pointer items-center gap-4 rounded-[6px] px-2 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]/60"
+            class="h-10.5 w-full flex cursor-pointer items-center gap-3 rounded-[8px] px-2 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]"
             @click="openCoverageItem(item)"
           >
+            <EntityAvatar
+              :id="item.id"
+              entity="other"
+              entity-type="chat"
+              :file-id="item.avatarFileId"
+              :name="item.name"
+              size="xs"
+              :ensure-on-mount="false"
+              class="shrink-0"
+            />
+
             <span class="min-w-0 flex-1 truncate text-[13.5px] text-[var(--fg-primary)]">
               {{ item.name }}
             </span>
@@ -359,16 +373,28 @@ function openChat(chatId: number) {
             v-for="chat in attentionChats"
             :key="chat.id"
             type="button"
-            class="w-full flex cursor-pointer items-center justify-between gap-4 rounded-[6px] px-2 py-2 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]/60"
+            class="w-full flex cursor-pointer items-center justify-between gap-3.5 rounded-[8px] px-2 py-2.5 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]"
             @click="openChat(chat.id)"
           >
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-[13.5px] text-[var(--fg-primary)] font-medium">
-                {{ chat.name }}
-              </p>
-              <p v-if="chat.lastMessage" class="mt-0.5 truncate text-[12px] text-[var(--fg-tertiary)]">
-                {{ chat.lastMessage }}
-              </p>
+            <div class="min-w-0 flex flex-1 items-center gap-3">
+              <EntityAvatar
+                :id="chat.id"
+                entity="other"
+                entity-type="chat"
+                :file-id="chat.avatarFileId"
+                :name="chat.name"
+                size="sm"
+                :ensure-on-mount="false"
+                class="shrink-0"
+              />
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-[13.5px] text-[var(--fg-primary)] font-medium">
+                  {{ chat.name }}
+                </p>
+                <p v-if="chat.lastMessage" class="mt-0.5 truncate text-[12px] text-[var(--fg-tertiary)]">
+                  {{ chat.lastMessage }}
+                </p>
+              </div>
             </div>
 
             <Badge

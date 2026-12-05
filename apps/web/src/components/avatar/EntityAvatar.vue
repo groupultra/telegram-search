@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 
 import { cn } from '@/lib/utils'
+import { getAvatarToneStyle } from '@/utils/avatar-tone'
 
 import { useEntityAvatar } from '../../composables/useEntityAvatar'
 import {
@@ -56,8 +57,10 @@ const initials = computed(() => {
   return props.name.trim().charAt(0).toUpperCase()
 })
 
-// Uniform monochrome fallback: real photos provide color, missing avatars stay calm neutral gray.
-const fallbackToneClass = 'bg-[var(--surface-subtle)] text-[var(--fg-secondary)]'
+// Deterministic warm editorial pastel fallback when an entity has no photo.
+const fallbackToneStyle = computed(() =>
+  getAvatarToneStyle(props.name || props.id),
+)
 
 const sizeClass = computed(() => {
   switch (props.size) {
@@ -80,7 +83,10 @@ const sizeClass = computed(() => {
         animated ? 'animate-in fade-in duration-200' : '',
       )"
     />
-    <AvatarFallback :class="cn('font-medium select-none', fallbackToneClass)">
+    <AvatarFallback
+      class="font-medium select-none"
+      :style="fallbackToneStyle"
+    >
       {{ initials }}
     </AvatarFallback>
   </Avatar>

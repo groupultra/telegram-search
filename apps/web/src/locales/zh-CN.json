@@ -545,7 +545,8 @@
     "system": "跟随系统",
     "accent": "主题色",
     "accents": {
-      "mono": "极简黑白",
+      "terracotta": "陶土暖橙",
+      "mono": "极简墨黑",
       "blue": "钴蓝",
       "violet": "鸢尾紫",
       "emerald": "松绿",
