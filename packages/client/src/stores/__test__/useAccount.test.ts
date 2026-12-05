@@ -127,6 +127,22 @@ describe('useAccountStore', () => {
     expect(store.auth.isLoading).toBe(false)
   })
 
+  it('marks server restoring without emitting a duplicate saved-session login', async () => {
+    const store = useAccountStore()
+    store.markServerRestoring()
+
+    expect(store.isReady).toBe(false)
+    expect(store.serverRestoring).toBe(true)
+    expect(store.auth.isLoading).toBe(true)
+
+    await store.init()
+    expect(sendEventMock).not.toHaveBeenCalledWith(CoreEventType.AuthLogin, expect.anything())
+
+    store.markReady()
+    expect(store.serverRestoring).toBe(false)
+    expect(store.isReady).toBe(true)
+  })
+
   it('switching account resets message store and ready state', () => {
     const store = useAccountStore()
     const { switchAccount } = store.handleAuth()

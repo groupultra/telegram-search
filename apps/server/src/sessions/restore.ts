@@ -19,6 +19,55 @@ export interface RestoreOptions {
   isStopping?: () => boolean
 }
 
+export type RestoreSingleOptions = Pick<RestoreOptions, 'sessions' | 'getAccount' | 'logger' | 'timeoutMs' | 'isStopping'>
+
+/**
+ * Reconnects one stored Telegram session under its recorded runtime key.
+ * Concurrent calls for the same runtime share one in-flight login so Telegram
+ * never sees two parallel connections using the same authorization key.
+ */
+export async function restoreTelegramSession(entry: StoredTelegramSession, options: RestoreSingleOptions): Promise<RestoreOutcome> {
+  if (options.isStopping?.())
+    return 'failed'
+
+  const { sessions, getAccount, logger } = options
+  const timeoutMs = options.timeoutMs ?? 120_000
+  const fields = { accountId: entry.accountId }
+  const account = getAccount(entry.runtimeKey)
+  account.dbAccountId = entry.accountId
+
+  if (account.accountReady)
+    return 'ready'
+  if (account.restorePromise)
+    return account.restorePromise
+
+  const run = async (): Promise<RestoreOutcome> => {
+    account.restoring = true
+    try {
+      const outcome = account.accountReady ? 'ready' : await login(account, entry.session, timeoutMs)
+      if (outcome === 'revoked') {
+        // Telegram rejected the authorization key (logged out elsewhere, or AUTH_KEY_DUPLICATED); it can never work again.
+        await sessions.remove(entry.accountId).catch(error => logger.withFields(fields).withError(error).warn('Failed to delete a revoked Telegram session'))
+      }
+      logger.withFields({ ...fields, outcome }).log('Restored Telegram session')
+      return outcome
+    }
+    finally {
+      account.restoring = false
+    }
+  }
+
+  const pending = run()
+  account.restorePromise = pending
+  try {
+    return await pending
+  }
+  finally {
+    if (account.restorePromise === pending)
+      account.restorePromise = undefined
+  }
+}
+
 /**
  * Reconnects every stored Telegram session after a server start. Each
  * session gets the runtime key its browser used, so the Web UI reattaches to
@@ -26,23 +75,10 @@ export interface RestoreOptions {
  * authorization key. Failures are logged; a restart never blocks on Telegram.
  */
 export async function restoreTelegramSessions(options: RestoreOptions): Promise<Map<string, RestoreOutcome>> {
-  const { sessions, getAccount, logger } = options
+  const { sessions, logger } = options
   const concurrency = options.concurrency ?? 4
-  const timeoutMs = options.timeoutMs ?? 120_000
   const stored = await sessions.loadAll()
   const outcomes = new Map<string, RestoreOutcome>()
-
-  async function restore(entry: StoredTelegramSession) {
-    const fields = { accountId: entry.accountId }
-    const account = getAccount(entry.runtimeKey)
-    const outcome = account.accountReady ? 'ready' : await login(account, entry.session, timeoutMs)
-    outcomes.set(entry.accountId, outcome)
-    if (outcome === 'revoked') {
-      // Telegram rejected the authorization key (logged out elsewhere, or AUTH_KEY_DUPLICATED); it can never work again.
-      await sessions.remove(entry.accountId).catch(error => logger.withFields(fields).withError(error).warn('Failed to delete a revoked Telegram session'))
-    }
-    logger.withFields({ ...fields, outcome }).log('Restored Telegram session')
-  }
 
   const queue = [...stored]
   async function worker() {
@@ -50,7 +86,8 @@ export async function restoreTelegramSessions(options: RestoreOptions): Promise<
       if (options.isStopping?.())
         return
       try {
-        await restore(entry)
+        const outcome = await restoreTelegramSession(entry, options)
+        outcomes.set(entry.accountId, outcome)
       }
       catch (error) {
         outcomes.set(entry.accountId, 'failed')

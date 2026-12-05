@@ -2,7 +2,7 @@
 import type { PublicClient, ServerSessionUser } from '../../lib/server-auth'
 
 import { useAccountStore } from '@tg-search/client'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -59,9 +59,17 @@ async function continueSignIn() {
   }
 }
 
-async function logInToTelegram() {
+async function logInToTelegram(freshAccount = false) {
+  if (freshAccount)
+    accountStore.handleAuth().addNewAccount()
   await router.push({ path: '/login', query: { redirect: route.fullPath } })
 }
+
+watch(() => accountStore.isReady, (ready) => {
+  if (!ready || isLoading.value || isSelectAccountPrompt.value)
+    return
+  void continueSignIn()
+})
 
 onMounted(async () => {
   signedInUser.value = await getServerSessionUser().catch(() => undefined)
@@ -120,7 +128,7 @@ onMounted(async () => {
           size="lg"
           block
           :disabled="isLoading"
-          @click="logInToTelegram()"
+          @click="logInToTelegram(true)"
         >
           {{ t('serverAuth.signIn.switchAccount') }}
         </Button>

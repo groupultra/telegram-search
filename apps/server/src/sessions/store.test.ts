@@ -37,6 +37,8 @@ describe('createTelegramSessionStore', () => {
     expect(row.ciphertext).not.toContain(session)
     expect(row.ciphertext).not.toContain(runtimeKey)
     expect(Buffer.from(row.ciphertext, 'base64url').toString('latin1')).not.toContain('mtproto')
+    expect(await store.load(accountA)).toEqual({ accountId: accountA, runtimeKey, session })
+    expect(await store.load(accountB)).toBeUndefined()
     expect(await store.loadAll()).toEqual([{ accountId: accountA, runtimeKey, session }])
   })
 
@@ -56,8 +58,9 @@ describe('createTelegramSessionStore', () => {
     await db.delete(accountTelegramSessionsTable)
     await db.insert(accountTelegramSessionsTable).values({ account_id: accountB, ciphertext: row.ciphertext })
 
+    expect(await store.load(accountB)).toBeUndefined()
     expect(await store.loadAll()).toEqual([])
-    expect(log.warn).toHaveBeenCalledOnce()
+    expect(log.warn).toHaveBeenCalledTimes(2)
     // Kept, so restoring the old secret or the next login can still use the row.
     expect(await db.select().from(accountTelegramSessionsTable)).toHaveLength(1)
   })

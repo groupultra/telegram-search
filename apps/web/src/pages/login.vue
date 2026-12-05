@@ -13,7 +13,7 @@ import { useLoginFlow } from '../composables/useLoginFlow'
 defineOptions({ layout: false })
 
 const { t } = useI18n()
-const { accountStore, state, steps, handleLogin, redirectRoot } = useLoginFlow()
+const { accountStore, state, steps, isRestoringServerSession, handleLogin, redirectRoot, useAnotherAccount } = useLoginFlow()
 
 const currentStepMeta = computed(() => steps.value.find(s => s.value === state.value.currentStep))
 const currentStepIndex = computed(() => steps.value.findIndex(s => s.value === state.value.currentStep))
@@ -26,12 +26,30 @@ const stepProgress = computed(() =>
   <AuthCard
     brand
     :title="t('login.telegramLogin')"
-    :description="currentStepMeta?.description"
+    :description="isRestoringServerSession ? t('login.restoringServerSessionDescription') : currentStepMeta?.description"
   >
     <Progress :model-value="stepProgress" size="xs" class="mb-7" />
 
+    <!-- Server session restoration in progress -->
+    <div v-if="isRestoringServerSession && state.currentStep === 'phone'" class="space-y-5">
+      <div class="flex items-center gap-3 text-[14px] text-[var(--fg-secondary)]">
+        <span class="i-lucide-loader-2 h-4 w-4 shrink-0 animate-spin text-[var(--fg-primary)]" />
+        <span>{{ t('login.restoringServerSession') }}</span>
+      </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="md"
+        block
+        @click="useAnotherAccount"
+      >
+        {{ t('login.useAnotherAccount') }}
+      </Button>
+    </div>
+
     <!-- Step 1: Phone Number -->
-    <form v-if="state.currentStep === 'phone'" class="space-y-5" @submit.prevent="handleLogin">
+    <form v-else-if="state.currentStep === 'phone'" class="space-y-5" @submit.prevent="handleLogin">
       <FormField :label="t('login.phoneNumber')" html-for="phoneNumber">
         <Input
           id="phoneNumber"
