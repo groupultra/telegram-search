@@ -208,7 +208,7 @@ function openChat(chatId: number) {
             <!-- 7 weekday rows × 52 week columns (strict 1:1 square cells; weekday labels use h-0 flex-1 so they never stretch grid height) -->
             <div class="flex items-start gap-2">
               <!-- Weekday axis (Mon / Wed / Fri) -->
-              <div class="w-6 flex flex-col shrink-0 self-stretch gap-[2.5px] text-[9.5px] text-[var(--fg-quaternary)] leading-none">
+              <div class="w-6 flex shrink-0 flex-col self-stretch gap-[2.5px] text-[9.5px] text-[var(--fg-quaternary)] leading-none">
                 <span
                   v-for="row in weekdayRows"
                   :key="`wd-${row}`"
