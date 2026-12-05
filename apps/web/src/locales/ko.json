@@ -150,7 +150,17 @@
     "syncSingle": "동기화",
     "clearSelection": "선택 해제",
     "unsavedChanges": "저장되지 않은 변경 사항",
-    "discard": "취소"
+    "discard": "취소",
+    "dashboardActivity": "아카이브 추이",
+    "last12Months": "최근 12개월",
+    "archiveCoverage": "아카이브 커버리지",
+    "manageSync": "동기화 관리",
+    "needsAttention": "미읽음 및 활성",
+    "viewAllChats": "전체 보기",
+    "quickPrompts": "빠른 시작",
+    "promptRecentSummary": "최근 주요 논의 요약",
+    "promptDecisions": "최근 결정 및 할 일 찾기",
+    "promptPhotos": "최근 사진 둘러보기"
   },
   "login": {
     "code": "인증 코드",

@@ -150,7 +150,17 @@
     "syncSingle": "同步",
     "clearSelection": "取消选择",
     "unsavedChanges": "有未保存的更改",
-    "discard": "还原"
+    "discard": "还原",
+    "dashboardActivity": "归档趋势",
+    "last12Months": "近 12 个月",
+    "archiveCoverage": "归档覆盖率",
+    "manageSync": "管理同步",
+    "needsAttention": "待关注会话",
+    "viewAllChats": "查看全部",
+    "quickPrompts": "快捷开始",
+    "promptRecentSummary": "总结最近的重要讨论",
+    "promptDecisions": "查找最近的决定和待办",
+    "promptPhotos": "浏览最近的图片"
   },
   "login": {
     "code": "验证码",

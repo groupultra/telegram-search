@@ -17,8 +17,12 @@ import ArchiveStatusStrip from '../components/home/ArchiveStatusStrip.vue'
 import AskAiStream from '../components/home/AskAiStream.vue'
 import SearchResultsStream from '../components/home/SearchResultsStream.vue'
 import UnifiedOmnibox from '../components/home/UnifiedOmnibox.vue'
+import AccountSwitcher from '../components/layout/AccountSwitcher.vue'
 import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
+import { BrandMark } from '../components/ui/BrandMark'
+import { Button } from '../components/ui/Button'
+import { Separator } from '../components/ui/Separator'
 import { useSearchDialogResults } from '../composables/use-search-dialog-results'
 import { useArchiveStatusStore } from '../stores/archive-status'
 import { formatShortTime } from '../utils/format-short-time'
@@ -243,6 +247,19 @@ function openChat(chatId: number) {
   void router.push(`/chat/${chatId}`)
 }
 
+function triggerQuickAsk(promptText: string) {
+  mode.value = 'ask'
+  query.value = promptText
+  void nextTick(() => {
+    void askStreamRef.value?.ask(promptText)
+  })
+}
+
+function triggerQuickPhotos() {
+  mode.value = 'photos'
+  omniboxRef.value?.focus()
+}
+
 function formatRecentDate(date?: Date | string | number) {
   return formatShortTime(date, { locale: locale.value, yesterdayLabel: t('nav.yesterday') })
 }
@@ -289,11 +306,17 @@ onBeforeUnmount(() => {
       :class="isActiveView ? 'md:border-r md:border-[var(--border-subtle)]' : ''"
     >
       <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
-        <!-- Fixed left-column navigation (x=32 logo, x=96 text) -->
+        <!-- Mobile-only compact brand + multi-account switcher bar -->
+        <div class="h-14 flex shrink-0 items-center justify-between px-5 md:hidden">
+          <BrandMark size="sm" class="h-6 w-6 rounded-[6px] shadow-none" />
+          <AccountSwitcher compact />
+        </div>
+
+        <!-- Fixed left-column navigation (x=32 logo, x=96 text, right-aligned account switcher) -->
         <LeftNavLine />
 
-        <!-- Omnibox shifts smoothly from y≈280 (idle) to y=72 (active) -->
-        <div :class="isActiveView ? 'pt-2' : 'pt-16 md:pt-[216px]'">
+        <!-- Omnibox shifts smoothly from balanced idle height to top active dock -->
+        <div :class="isActiveView ? 'pt-2' : 'pt-8 md:pt-[116px]'">
           <UnifiedOmnibox
             ref="omniboxRef"
             v-model="displayedQuery"
@@ -307,20 +330,23 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <!-- IDLE LEFT: Up to 5 recent chats (pure text) + mobile inline status -->
+        <!-- IDLE LEFT: Recent chats + Quick start actions + mobile inline dashboard -->
         <div
           v-if="!isActiveView"
-          class="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-10 md:pl-[96px] md:pr-[64px]"
+          class="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-8 md:pl-[96px] md:pr-[64px]"
         >
           <div v-if="recentChats.length > 0" class="space-y-1">
+            <p class="pb-1.5 text-[12px] text-[var(--fg-tertiary)] font-medium">
+              {{ t('home.recentChats') }}
+            </p>
             <button
               v-for="chat in recentChats"
               :key="chat.id"
               type="button"
-              class="w-full flex cursor-pointer items-baseline justify-between gap-4 py-2 text-left transition-colors hover:text-[var(--fg-primary)]"
+              class="w-full flex cursor-pointer items-baseline justify-between gap-4 rounded-[6px] px-2 py-2 text-left transition-colors -mx-2 hover:bg-[var(--surface-subtle)]/70"
               @click="openChat(chat.id)"
             >
-              <span class="truncate text-[15px] text-[var(--fg-secondary)] transition-colors hover:text-[var(--fg-primary)]">
+              <span class="truncate text-[14.5px] text-[var(--fg-primary)]">
                 {{ chat.name }}
               </span>
               <span class="shrink-0 text-[12px] text-[var(--fg-quaternary)] tabular-nums">
@@ -329,7 +355,44 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <!-- Mobile-only archive status underneath recent chats -->
+          <!-- Quick start actions -->
+          <div class="mt-8 space-y-2.5">
+            <Separator />
+            <p class="pt-3 text-[12px] text-[var(--fg-tertiary)] font-medium">
+              {{ t('home.quickPrompts') }}
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-sparkles"
+                @click="triggerQuickAsk(t('home.promptRecentSummary'))"
+              >
+                {{ t('home.promptRecentSummary') }}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-list-checks"
+                @click="triggerQuickAsk(t('home.promptDecisions'))"
+              >
+                {{ t('home.promptDecisions') }}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="i-lucide-image"
+                @click="triggerQuickPhotos"
+              >
+                {{ t('home.promptPhotos') }}
+              </Button>
+            </div>
+          </div>
+
+          <!-- Mobile-only archive dashboard underneath recent chats -->
           <div class="mt-10 border-t border-[var(--border-subtle)] pt-8 md:hidden">
             <ArchiveStatusStrip />
           </div>
@@ -374,10 +437,10 @@ onBeforeUnmount(() => {
       :class="mobileContextOpen && activeTarget ? 'fixed inset-0 z-30 flex bg-[var(--surface-panel)] md:static' : 'hidden md:flex'"
     >
       <div class="mr-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
-        <!-- IDLE RIGHT: 2×2 40px Archive Telemetry on same seamless paper (x=840 & x=1120) -->
+        <!-- IDLE RIGHT: Card-free shadcn Archive Dashboard (KPIs, 12m activity chart, coverage, attention) -->
         <div
           v-if="!isActiveView"
-          class="flex-1 overflow-y-auto pl-[120px] pr-[64px] pt-[280px]"
+          class="flex-1 overflow-y-auto px-8 pb-12 pt-[64px] md:pl-[64px] md:pr-[64px]"
         >
           <ArchiveStatusStrip />
         </div>

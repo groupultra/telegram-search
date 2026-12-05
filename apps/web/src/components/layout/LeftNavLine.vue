@@ -5,7 +5,15 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import AccountSwitcher from './AccountSwitcher.vue'
+
 import { BrandMark } from '../ui/BrandMark'
+
+const props = withDefaults(defineProps<{
+  compactAccount?: boolean
+}>(), {
+  compactAccount: undefined,
+})
 
 const { t } = useI18n()
 const route = useRoute()
@@ -15,6 +23,12 @@ const { currentTask, currentTaskProgress } = storeToRefs(useSyncTaskStore())
 const isTaskInProgress = computed(() =>
   !!currentTask.value && currentTaskProgress.value >= 0 && currentTaskProgress.value < 100,
 )
+
+const isCompactAccount = computed(() => {
+  if (props.compactAccount !== undefined)
+    return props.compactAccount
+  return route.path === '/chats' || route.path.startsWith('/chat/') || route.path === '/settings'
+})
 
 const navItems = computed(() => [
   {
@@ -55,9 +69,10 @@ function navigate(path: string) {
 </script>
 
 <template>
-  <!-- Left-column-only navigation line: logo fixed at x=32, y=32; nav text strictly from x=96 across every page -->
+  <!-- Left-column-only navigation line: logo at x=32, nav from x=96, multi-account switcher right-aligned inside left column -->
   <nav
     class="relative h-16 shrink-0 items-center hidden md:flex"
+    :class="isCompactAccount ? 'pr-4' : 'pr-[64px]'"
     aria-label="Primary"
   >
     <button
@@ -69,7 +84,10 @@ function navigate(path: string) {
       <BrandMark size="sm" class="h-6 w-6 rounded-[6px] shadow-none" />
     </button>
 
-    <div class="flex items-center gap-6 pl-[96px]">
+    <div
+      class="flex items-center pl-[96px]"
+      :class="isCompactAccount ? 'gap-4' : 'gap-6'"
+    >
       <button
         v-for="item in navItems"
         :key="item.key"
@@ -86,6 +104,10 @@ function navigate(path: string) {
           class="h-1.5 w-1.5 rounded-full bg-[var(--accent-solid)]"
         />
       </button>
+    </div>
+
+    <div class="ml-auto flex items-center">
+      <AccountSwitcher :compact="isCompactAccount" />
     </div>
   </nav>
 </template>

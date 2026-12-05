@@ -150,7 +150,17 @@
     "syncSingle": "Sync",
     "clearSelection": "Clear",
     "unsavedChanges": "Unsaved changes",
-    "discard": "Discard"
+    "discard": "Discard",
+    "dashboardActivity": "Archive Activity",
+    "last12Months": "Last 12 months",
+    "archiveCoverage": "Archive Coverage",
+    "manageSync": "Manage sync",
+    "needsAttention": "Unread & Active",
+    "viewAllChats": "All chats",
+    "quickPrompts": "Quick start",
+    "promptRecentSummary": "Summarize recent discussions",
+    "promptDecisions": "Find recent decisions & action items",
+    "promptPhotos": "Browse recent photos"
   },
   "login": {
     "code": "Code",

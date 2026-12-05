@@ -8,6 +8,12 @@ export interface HealthSnapshot {
   uptimeSeconds?: number
 }
 
+export interface MonthlyActivityPoint {
+  key: string
+  label: string
+  count: number
+}
+
 export function formatDurationCompact(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0)
     return ''
@@ -44,6 +50,28 @@ export function formatArchiveSpan(firstTs: number | null, lastTs: number | null)
   return start === end ? start : `${start} — ${end}`
 }
 
+const SHORT_MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+export function buildLast12MonthsSeries(
+  countsByMonth: Record<string, number>,
+  referenceDate: Date = new Date(),
+): MonthlyActivityPoint[] {
+  const result: MonthlyActivityPoint[] = []
+  const year = referenceDate.getFullYear()
+  const month = referenceDate.getMonth()
+
+  for (let offset = 11; offset >= 0; offset -= 1) {
+    const d = new Date(year, month - offset, 1)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    result.push({
+      key,
+      label: SHORT_MONTH_LABELS[d.getMonth()],
+      count: countsByMonth[key] ?? 0,
+    })
+  }
+  return result
+}
+
 export const useArchiveStatusStore = defineStore('archive-status', () => {
   const bridge = useBridge()
   const accountStore = useAccountStore()
@@ -55,6 +83,7 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
 
   const totalIndexedMessages = ref<number | null>(null)
   const indexedCountByChatId = ref<Record<string, number>>({})
+  const monthlyCountByKey = ref<Record<string, number>>({})
   const firstMessageTimestamp = ref<number | null>(null)
   const lastMessageTimestamp = ref<number | null>(null)
   const isLoadingStats = ref(false)
@@ -66,6 +95,7 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     statsRequestSeq += 1
     totalIndexedMessages.value = null
     indexedCountByChatId.value = {}
+    monthlyCountByKey.value = {}
     firstMessageTimestamp.value = null
     lastMessageTimestamp.value = null
     hasLoadedStats.value = false
@@ -114,6 +144,30 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     return chats.value.reduce((sum, chat) => sum + (chat.messageCount ?? 0), 0)
   })
 
+  const monthlyActivity = computed<MonthlyActivityPoint[]>(() =>
+    buildLast12MonthsSeries(monthlyCountByKey.value),
+  )
+
+  const monthlyTotal = computed(() =>
+    monthlyActivity.value.reduce((sum, item) => sum + item.count, 0),
+  )
+
+  const overallCoveragePercent = computed<number | null>(() => {
+    let totalRemote = 0
+    let totalSynced = 0
+    for (const chat of chats.value) {
+      const remote = chat.messageCount ?? 0
+      if (remote <= 0)
+        continue
+      const synced = indexedCountByChatId.value[String(chat.id)] ?? 0
+      totalRemote += remote
+      totalSynced += Math.min(remote, synced)
+    }
+    if (totalRemote <= 0)
+      return null
+    return Math.max(0, Math.min(100, Math.round((totalSynced / totalRemote) * 100)))
+  })
+
   async function fetchHealth() {
     ensureTicker()
     try {
@@ -156,15 +210,23 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
     isLoadingStats.value = true
     try {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-      const result = await bridge.application.getLocalStats({ groupBy: 'chat', timeZone })
+      const now = new Date()
+      const twelveMonthsAgoSec = Math.floor(new Date(now.getFullYear(), now.getMonth() - 11, 1).getTime() / 1000)
+
+      const [chatResult, monthResult] = await Promise.all([
+        bridge.application.getLocalStats({ groupBy: 'chat', timeZone }),
+        bridge.application.getLocalStats({ groupBy: 'month', timeZone, from: twelveMonthsAgoSec }).catch(() => null),
+      ])
+
       if (requestSeq !== statsRequestSeq || (activeSessionId.value ?? null) !== currentSessionId)
         return
-      if (result.ok) {
-        totalIndexedMessages.value = result.data.total
+
+      if (chatResult.ok) {
+        totalIndexedMessages.value = chatResult.data.total
         const map: Record<string, number> = {}
         let minTs: number | null = null
         let maxTs: number | null = null
-        for (const bucket of result.data.buckets) {
+        for (const bucket of chatResult.data.buckets) {
           map[bucket.key] = bucket.count
           if (bucket.firstTimestamp > 0) {
             minTs = minTs == null ? bucket.firstTimestamp : Math.min(minTs, bucket.firstTimestamp)
@@ -178,6 +240,14 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
         lastMessageTimestamp.value = maxTs
         loadedForSessionId = currentSessionId
         hasLoadedStats.value = true
+      }
+
+      if (monthResult && monthResult.ok) {
+        const monthMap: Record<string, number> = {}
+        for (const bucket of monthResult.data.buckets) {
+          monthMap[bucket.key] = bucket.count
+        }
+        monthlyCountByKey.value = monthMap
       }
     }
     catch {
@@ -214,6 +284,10 @@ export const useArchiveStatusStore = defineStore('archive-status', () => {
   return {
     totalIndexedMessages,
     indexedCountByChatId,
+    monthlyCountByKey,
+    monthlyActivity,
+    monthlyTotal,
+    overallCoveragePercent,
     firstMessageTimestamp,
     lastMessageTimestamp,
     isLoadingStats,
