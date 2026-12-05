@@ -308,7 +308,7 @@ onBeforeUnmount(() => {
       <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
         <!-- Mobile-only compact brand + multi-account switcher bar -->
         <div class="h-14 flex shrink-0 items-center justify-between px-5 md:hidden">
-          <BrandMark size="sm" class="h-6 w-6 rounded-[6px] shadow-none" />
+          <BrandMark size="sm" />
           <AccountSwitcher compact />
         </div>
 

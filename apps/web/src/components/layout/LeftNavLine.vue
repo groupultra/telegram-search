@@ -81,7 +81,7 @@ function navigate(path: string) {
       title="Telegram Search"
       @click="navigate('/')"
     >
-      <BrandMark size="sm" class="h-6 w-6 rounded-[6px] shadow-none" />
+      <BrandMark size="sm" />
     </button>
 
     <div
