@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 
 import { useTheme } from '../../composables/use-theme'
 import { BrandMark } from '../ui/BrandMark'
-import { Button } from '../ui/Button'
 
 defineProps<{
   icon?: string
@@ -26,8 +25,8 @@ const languages = [
   { value: 'ko', label: '한국어' },
 ]
 
-function toggleTheme() {
-  setColorMode(isDark.value ? 'light' : 'dark')
+function toggleTheme(event: Event) {
+  setColorMode(isDark.value ? 'light' : 'dark', event)
 }
 
 function setLanguage(lang: string) {
@@ -37,50 +36,53 @@ function setLanguage(lang: string) {
 </script>
 
 <template>
-  <div class="relative flex flex-col bg-[var(--surface-panel)] min-h-dvh">
-    <!-- Minimal hanging brand mark (x=32, y=32) + shadcn ghost utility controls -->
-    <header class="h-16 flex shrink-0 items-center justify-between px-5 md:px-[32px]">
-      <BrandMark size="sm" />
+  <!-- Standalone entry routes share the ambient canvas; the form sits on a single glass sheet -->
+  <div class="relative h-full flex flex-col overflow-y-auto">
+    <header class="h-16 flex shrink-0 items-center justify-between px-5">
+      <div class="glass-island h-11 flex items-center gap-2 pl-3 pr-4">
+        <BrandMark size="sm" class="h-[17px] w-[17px]" />
+        <span class="text-[13px] text-[var(--fg-primary)] font-semibold tracking-[-0.01em]">Telegram Search</span>
+      </div>
 
-      <div class="flex items-center gap-1">
-        <Button
+      <div class="glass-island h-11 flex items-center gap-0.5 px-1.5">
+        <button
           v-for="lang in languages"
           :key="lang.value"
           type="button"
-          :variant="language === lang.value ? 'secondary' : 'ghost'"
-          size="sm"
-          class="h-7 px-2 text-[12px]"
+          class="spring-press h-8 cursor-pointer rounded-full px-3 text-[12px] font-medium"
+          :class="language === lang.value
+            ? 'bg-[var(--surface-active)] text-[var(--fg-primary)]'
+            : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]'"
           @click="setLanguage(lang.value)"
         >
           {{ lang.label }}
-        </Button>
+        </button>
 
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
-          :icon="isDark ? 'i-lucide-sun' : 'i-lucide-moon'"
-          class="ml-1 h-7 w-7 text-[var(--fg-secondary)]"
+          class="spring-press h-8 w-8 inline-flex cursor-pointer items-center justify-center rounded-full text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
           :title="isDark ? t('appearance.light') : t('appearance.dark')"
+          :aria-label="isDark ? t('appearance.light') : t('appearance.dark')"
           @click="toggleTheme"
-        />
+        >
+          <span class="h-4 w-4" :class="isDark ? 'i-lucide-moon' : 'i-lucide-sun'" />
+        </button>
       </div>
     </header>
 
-    <!-- Card-free centered shadcn editorial column on pure paper -->
     <main
-      :class="wide ? 'pt-6 md:pt-8' : 'pt-12 md:pt-24'"
-      class="flex flex-1 items-start justify-center px-5 pb-12"
+      :class="wide ? 'pt-4 md:pt-6' : 'pt-8 md:pt-[10vh]'"
+      class="flex flex-1 items-start justify-center px-4 pb-12"
     >
       <div
-        :class="wide ? 'max-w-[520px]' : 'max-w-[380px]'"
-        class="w-full"
+        :class="wide ? 'max-w-[560px]' : 'max-w-[420px]'"
+        class="glass-sheet anim-rise w-full px-6 py-7 md:px-8 md:py-9"
       >
         <div :class="wide ? 'mb-5' : 'mb-7'">
-          <h1 class="text-[22px] text-[var(--fg-primary)] font-semibold leading-[30px] tracking-[-0.02em]">
+          <h1 class="text-[26px] text-[var(--fg-primary)] font-semibold leading-[34px] tracking-[-0.03em]">
             {{ title }}
           </h1>
-          <p v-if="description" class="mt-1.5 text-[13px] text-[var(--fg-tertiary)] leading-[20px]">
+          <p v-if="description" class="mt-2 text-[13.5px] text-[var(--fg-tertiary)] leading-[21px]">
             {{ description }}
           </p>
         </div>

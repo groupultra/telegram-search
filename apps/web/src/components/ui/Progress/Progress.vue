@@ -23,7 +23,7 @@ const fillClass = computed(() => {
     case 'danger':
       return 'bg-[var(--status-danger)]'
     default:
-      return 'bg-[var(--accent-solid)]'
+      return 'bg-gradient-accent'
   }
 })
 </script>

@@ -12,7 +12,6 @@ import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import AuthorizedAppsCard from '../components/auth/AuthorizedAppsCard.vue'
-import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -444,22 +443,21 @@ function logout() {
 </script>
 
 <template>
-  <!-- TRIPTYCH GEOMETRY (360 | 720 | 360 at 1440px, single hairline between Left & Center only) -->
-  <div class="h-full w-full overflow-hidden bg-[var(--surface-panel)]">
-    <div class="grid grid-cols-1 mx-auto h-full max-w-[1680px] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)_360px]">
-      <!-- LEFT 360: Warm linen section nav + Account & Version anchored at bottom -->
-      <aside class="flex flex-col overflow-hidden bg-[var(--surface-canvas)] md:border-r md:border-[var(--border-subtle)]">
-        <LeftNavLine />
+  <!-- Three regions on the open canvas: section index, one glass settings sheet, contextual side column -->
+  <div class="h-full w-full overflow-hidden">
+    <div class="grid grid-cols-1 mx-auto h-full max-w-[1680px] overflow-hidden md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px] md:gap-5 md:px-5 md:pb-5">
+      <!-- LEFT: section index + account & version anchored at the bottom -->
+      <aside class="flex flex-col overflow-hidden">
 
         <!-- Section index (horizontal on mobile, clean shadcn sidebar nav on desktop) -->
-        <div class="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border-subtle)] px-5 py-2.5 md:flex-1 md:flex-col md:items-stretch md:gap-1 md:border-b-0 md:pl-[84px] md:pr-6 md:pt-7">
+        <div class="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto px-4 py-2.5 md:flex-1 md:flex-col md:items-stretch md:gap-1 md:px-0 md:pt-1">
           <Button
             v-for="item in sections"
             :key="item.id"
             type="button"
             :variant="activeSection === item.id ? 'secondary' : 'ghost'"
             size="sm"
-            class="shrink-0 justify-start px-3 text-[13.5px]"
+            class="h-9 shrink-0 justify-start px-4 text-[13.5px]"
             @click="activeSection = item.id"
           >
             {{ item.label }}
@@ -467,7 +465,7 @@ function logout() {
         </div>
 
         <!-- Account & Build Version quietly anchored at bottom of Left 360 (desktop) -->
-        <div class="mt-auto shrink-0 pb-6 pl-[96px] pr-6 pt-4 hidden md:block space-y-3">
+        <div class="mt-auto shrink-0 px-4 pb-2 pt-4 hidden md:block space-y-3">
           <Separator />
           <div class="pt-1 space-y-2">
             <p class="truncate text-[13px] text-[var(--fg-primary)] font-medium">
@@ -502,8 +500,8 @@ function logout() {
         </div>
       </aside>
 
-      <!-- CENTER 720: Warm paper 64px hairline-divided shadcn setting rows -->
-      <section class="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-panel)] px-5 pb-20 pt-4 md:px-[40px] md:pt-[72px]">
+      <!-- CENTER: hairline-divided setting rows on one glass sheet -->
+      <section class="sheet-md no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-20 pt-4 md:px-10 md:pt-8">
         <div class="mx-auto max-w-[640px]">
           <!-- SECTION 1: Appearance -->
           <div v-if="activeSection === 'appearance'" class="divide-y divide-[var(--border-subtle)]">
@@ -539,7 +537,7 @@ function logout() {
                   :key="accent.id"
                   type="button"
                   class="h-6 w-6 inline-flex cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110"
-                  :class="accentTheme === accent.id ? 'ring-2 ring-offset-2 ring-[var(--fg-primary)] ring-offset-[var(--surface-panel)]' : ''"
+                  :class="accentTheme === accent.id ? 'ring-2 ring-offset-2 ring-[var(--fg-primary)] ring-offset-[var(--surface-canvas)]' : ''"
                   :style="{ backgroundColor: isDark ? accent.swatchDark : accent.swatchLight }"
                   :title="t(`appearance.accents.${accent.id}`)"
                   @click="setAccentTheme(accent.id)"
@@ -705,7 +703,7 @@ function logout() {
               v-for="cap in capabilityDefinitions"
               :key="cap.key"
               class="flex flex-col cursor-pointer gap-3 rounded-[8px] px-4 py-4 transition-colors -mx-4 sm:flex-row sm:items-center sm:justify-between"
-              :class="selectedCapabilityKey === cap.key ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/50'"
+              :class="selectedCapabilityKey === cap.key ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-hover)]'"
               @click="selectedCapabilityKey = cap.key"
             >
               <div class="min-w-0 flex-1">
@@ -773,7 +771,7 @@ function logout() {
       </section>
 
       <!-- RIGHT 360: Warm linen Margin Column (Contextual Save + shadcn Capability Scope Editor) -->
-      <aside class="min-h-0 flex-col overflow-y-auto bg-[var(--surface-canvas)] px-5 pb-12 pt-4 xl:flex xl:border-l xl:border-[var(--border-subtle)] xl:pl-[40px] xl:pr-8 xl:pt-[22px]">
+      <aside class="no-scrollbar min-h-0 flex-col overflow-y-auto px-5 pb-12 pt-4 xl:flex xl:px-1.5 xl:pt-1.5">
         <!-- Contextual Save / Discard (ONLY shown when dirty!) -->
         <div
           v-if="isDirty"

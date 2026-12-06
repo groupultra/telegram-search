@@ -25,9 +25,9 @@ const emit = defineEmits<{
 }>()
 
 const itemHeightClass = {
-  sm: 'h-6 px-2.5 text-xs gap-1 rounded-[5px]',
-  md: 'h-7 px-3 text-[13px] gap-1.5 rounded-[6px]',
-  lg: 'h-8.5 px-3.5 text-sm gap-1.5 rounded-[7px]',
+  sm: 'h-7 px-3 text-xs gap-1 rounded-full',
+  md: 'h-8 px-3.5 text-[13px] gap-1.5 rounded-full',
+  lg: 'h-9 px-4 text-sm gap-1.5 rounded-full',
 }
 
 function handleClick(option: SegmentedOption<T>, event: MouseEvent) {
@@ -43,7 +43,7 @@ function handleClick(option: SegmentedOption<T>, event: MouseEvent) {
   <div
     role="tablist"
     :class="cn(
-      'inline-flex items-center gap-0.5 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-0.5',
+      'inline-flex items-center gap-0.5 rounded-full bg-[var(--surface-subtle)] p-[3px]',
       block && 'flex w-full',
       props.class,
     )"
@@ -56,11 +56,11 @@ function handleClick(option: SegmentedOption<T>, event: MouseEvent) {
       :aria-selected="modelValue === option.value"
       :disabled="disabled || option.disabled"
       :class="cn(
-        'inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-45',
+        'spring-press inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap font-medium disabled:pointer-events-none disabled:opacity-45',
         itemHeightClass[size],
         block && 'flex-1',
         modelValue === option.value
-          ? 'bg-[var(--surface-elevated)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-subtle)]'
+          ? 'bg-[var(--surface-elevated)] text-[var(--fg-primary)] shadow-[var(--shadow-sm)]'
           : 'text-[var(--fg-tertiary)] hover:text-[var(--fg-primary)]',
       )"
       @click="handleClick(option, $event)"

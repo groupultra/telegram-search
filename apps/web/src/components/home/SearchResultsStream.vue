@@ -6,10 +6,10 @@ import type { HomeMode } from './UnifiedOmnibox.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import EntityAvatar from '../avatar/EntityAvatar.vue'
 import PhotoSearchResults from '../PhotoSearchResults.vue'
 
 import { formatShortTime } from '../../utils/format-short-time'
-import { Button } from '../ui/Button'
 
 export interface SearchSelectionTarget {
   chatId: string
@@ -91,93 +91,147 @@ function splitHighlight(text: string): { text: string, match: boolean }[] {
 </script>
 
 <template>
-  <div class="pb-12 pt-2">
+  <div class="px-1 pb-12 pt-1">
     <!-- Minimal in-place loading -->
     <div
       v-if="props.isLoading && !hasAnyResults"
-      class="px-5 py-8 text-[13px] text-[var(--fg-tertiary)] md:pl-[96px] md:pr-[64px]"
+      class="flex items-center gap-2 px-3 py-8 text-[13px] text-[var(--fg-tertiary)]"
     >
-      {{ t('common.loading') }}
+      <span class="i-lucide-loader-2 h-3.5 w-3.5 animate-spin" />
+      <span>{{ t('common.loading') }}</span>
     </div>
 
-    <!-- Minimal empty message -->
+    <!-- Empty: offer the semantic route instead of a dead end -->
     <div
       v-else-if="!props.isLoading && !hasAnyResults"
-      class="px-5 py-10 space-y-2 md:pl-[96px] md:pr-[64px]"
+      class="anim-rise px-3 py-10 space-y-3"
     >
-      <p class="text-[15px] text-[var(--fg-secondary)]">
+      <p class="text-[17px] text-[var(--fg-primary)] font-medium tracking-[-0.01em]">
         {{ t('home.noResultsTitle') }}
       </p>
-      <Button
+      <p class="text-[13.5px] text-[var(--fg-tertiary)] leading-[22px]">
+        {{ t('home.noResultsDescription') }}
+      </p>
+      <button
         type="button"
-        variant="outline"
-        size="sm"
-        icon="i-lucide-sparkles"
+        class="spring-press bg-gradient-accent h-9 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] text-white font-medium"
         @click="emit('escalateToAi')"
       >
-        {{ t('home.askAboutResults') }}
-      </Button>
+        <span class="i-lucide-sparkles h-3.5 w-3.5" />
+        <span>{{ t('home.askAboutResults') }}</span>
+      </button>
     </div>
 
     <!-- Results Feed -->
-    <div v-else class="space-y-6">
-      <!-- Photos 4-col clean square grid -->
+    <div v-else class="space-y-5">
+      <!-- Photos: masonry wall -->
       <div
         v-if="showPhotos && props.photos.length > 0"
-        class="px-5 md:pl-[96px] md:pr-[64px]"
+        class="px-2"
       >
         <PhotoSearchResults
           :photos="props.photos"
           :has-more="props.photosHasMore"
           :is-loading-more="props.isLoadingMorePhotos"
+          layout="grid"
           inline-select
           @select="selectPhoto"
           @load-more="emit('loadMorePhotos')"
         />
       </div>
 
-      <!-- Messages: 2-line minimal rows, zero avatars, zero scores, sharp full-bleed active band -->
+      <!-- Messages: avatar rows that stagger in; the selected one is a glass row with an accent bar -->
       <div v-if="showMessages && props.messages.length > 0">
         <button
-          v-for="item in props.messages"
+          v-for="(item, index) in props.messages"
           :key="`${item.chatId}-${item.platformMessageId}-${item.uuid}`"
           type="button"
-          class="w-full cursor-pointer px-5 py-3.5 text-left transition-colors md:pl-[96px] md:pr-[64px]"
-          :class="isSelected(item)
-            ? 'bg-[var(--surface-subtle)]'
-            : 'hover:bg-[var(--surface-subtle)]/60'"
+          class="hit-row anim-rise"
+          :class="isSelected(item) ? 'is-selected' : ''"
+          :style="{ '--i': index }"
           @click="selectMessage(item)"
         >
-          <p class="truncate text-[12px] text-[var(--fg-tertiary)] tabular-nums">
-            <span>{{ item.chatName || `Chat ${item.chatId}` }}</span>
-            <template v-if="item.fromName">
-              <span> · {{ item.fromName }}</span>
-            </template>
-            <span> · {{ formatTime(item.platformTimestamp) }}</span>
-          </p>
-          <p class="line-clamp-2 mt-1 text-[15px] text-[var(--fg-primary)] leading-[24px]">
-            <template v-for="(seg, idx) in splitHighlight(item.content || '[Media]')" :key="idx">
-              <span v-if="seg.match" class="text-[var(--accent-soft-fg)] font-medium">{{ seg.text }}</span>
-              <span v-else>{{ seg.text }}</span>
-            </template>
-          </p>
+          <EntityAvatar
+            :id="item.chatId"
+            entity="other"
+            entity-type="chat"
+            :name="item.chatName || String(item.chatId)"
+            size="md"
+            class="h-[38px] w-[38px] shrink-0 text-[15px]"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="flex items-baseline gap-2 text-[12.5px] text-[var(--fg-tertiary)]">
+              <span class="max-w-[46%] shrink-0 truncate text-[14px] text-[var(--fg-primary)] font-semibold">
+                {{ item.fromName || item.chatName || `Chat ${item.chatId}` }}
+              </span>
+              <span v-if="item.fromName" class="min-w-0 truncate">
+                {{ item.chatName || `Chat ${item.chatId}` }}
+              </span>
+              <span class="ml-auto shrink-0 tabular-nums">{{ formatTime(item.platformTimestamp) }}</span>
+            </span>
+            <span class="line-clamp-2 mt-0.5 block text-[14px] text-[var(--fg-secondary)] leading-[22px]">
+              <template v-for="(seg, idx) in splitHighlight(item.content || '[Media]')" :key="idx">
+                <mark v-if="seg.match" class="search-mark">{{ seg.text }}</mark>
+                <span v-else>{{ seg.text }}</span>
+              </template>
+            </span>
+          </span>
         </button>
 
         <div
           v-if="props.messagesHasMore"
-          class="px-5 pt-4 md:pl-[96px] md:pr-[64px]"
+          class="flex justify-center pt-3"
         >
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="sm"
-            :loading="props.isLoadingMoreMessages"
+            class="spring-press h-8 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--surface-subtle)] px-3.5 text-[12.5px] text-[var(--fg-secondary)] font-medium hover:bg-[var(--surface-active)] hover:text-[var(--fg-primary)]"
+            :disabled="props.isLoadingMoreMessages"
             @click="emit('loadMoreMessages')"
           >
-            {{ props.isLoadingMoreMessages ? t('common.loading') : t('common.loadMore') }}
-          </Button>
+            <span v-if="props.isLoadingMoreMessages" class="i-lucide-loader-2 h-3.5 w-3.5 animate-spin" />
+            <span>{{ props.isLoadingMoreMessages ? t('common.loading') : t('common.loadMore') }}</span>
+          </button>
         </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.hit-row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 16px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.45s var(--spring);
+}
+
+.hit-row:hover {
+  background: var(--surface-hover);
+  transform: translateX(3px);
+}
+
+.hit-row.is-selected {
+  background: var(--surface-panel);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.hit-row.is-selected::before {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: -1px;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent-solid), var(--accent-2));
+  content: '';
+  animation: lumen-pop 0.4s var(--spring);
+}
+</style>

@@ -38,10 +38,157 @@ html.dark {
   outline-offset: 2px;
 }
 
-/* Calm minimal backdrop for standalone auth routes */
-.bg-auth-grid {
-  background-color: var(--surface-panel);
-  background-image: radial-gradient(circle at 50% -10%, var(--accent-soft), transparent 52%);
+/* ---------------------------------------------------------------------------
+ * Materials: everything that sits on the ambient canvas is one of these two.
+ * ------------------------------------------------------------------------- */
+.glass-island {
+  border: 1px solid var(--border-subtle);
+  border-radius: 9999px;
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-md);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+.glass-sheet {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-overlay);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Full-bleed on mobile, a glass sheet from md up. */
+@media (min-width: 768px) {
+  .sheet-md {
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--surface-panel);
+    box-shadow: var(--shadow-overlay);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+}
+
+.text-gradient {
+  background: var(--accent-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-gradient-accent {
+  background: var(--accent-gradient);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.search-mark {
+  border-radius: 4px;
+  background: var(--mark-bg);
+  padding: 0 2px;
+  color: inherit;
+}
+
+.bubble-own {
+  background: var(--bubble-own-fill);
+  color: var(--bubble-own-fg);
+}
+
+.dot-grid {
+  background-image: radial-gradient(var(--fg-quaternary) 0.7px, transparent 0.7px);
+  background-position: 11px 11px;
+  background-size: 22px 22px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Motion: staggered entrances driven by a `--i` index on the element.
+ * ------------------------------------------------------------------------- */
+@keyframes lumen-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+@keyframes lumen-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes lumen-sheet-in {
+  from {
+    opacity: 0.2;
+    transform: translateX(32px) scale(0.975);
+  }
+}
+
+@keyframes lumen-focus {
+  0% {
+    transform: scale(0.94);
+  }
+  55% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.anim-rise {
+  animation: lumen-rise 0.6s var(--spring) both;
+  animation-delay: calc(min(var(--i, 0), 14) * 45ms);
+}
+
+.anim-pop {
+  animation: lumen-pop 0.5s var(--spring) both;
+}
+
+.anim-sheet-in {
+  animation: lumen-sheet-in 0.65s var(--spring);
+}
+
+.anim-focus {
+  animation: lumen-focus 0.9s var(--spring) 0.2s both;
+}
+
+.spring-press {
+  transition:
+    transform 0.45s var(--spring),
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.3s;
+}
+
+.spring-press:active {
+  transform: scale(0.96);
+}
+
+.stage-enter-active,
+.stage-leave-active {
+  transition:
+    opacity 0.3s,
+    transform 0.6s var(--ease-out);
+}
+
+.stage-enter-from,
+.stage-leave-to {
+  opacity: 0;
+  transform: translateY(12px) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise,
+  .anim-pop,
+  .anim-sheet-in,
+  .anim-focus {
+    animation: none;
+  }
 }
 
 /* Refined scrollbars */

@@ -18,7 +18,7 @@ export const DEFAULT_ACCENT_THEME: AccentTheme = 'blue'
 export const VALID_ACCENT_THEMES: readonly AccentTheme[] = ['blue', 'terracotta', 'emerald', 'violet', 'amber', 'rose', 'mono']
 
 export const ACCENT_THEMES: readonly AccentThemeOption[] = [
-  { id: 'blue', labelKey: 'appearance.accents.blue', swatchLight: '#2481cc', swatchDark: '#4da3e8' },
+  { id: 'blue', labelKey: 'appearance.accents.blue', swatchLight: '#1f8fe6', swatchDark: '#4db2ff' },
   { id: 'emerald', labelKey: 'appearance.accents.emerald', swatchLight: '#169873', swatchDark: '#2cc498' },
   { id: 'violet', labelKey: 'appearance.accents.violet', swatchLight: '#5b5bd6', swatchDark: '#8486ff' },
   { id: 'terracotta', labelKey: 'appearance.accents.terracotta', swatchLight: '#b85836', swatchDark: '#d97757' },
@@ -64,6 +64,8 @@ function applyAccentAttribute(accent: AccentTheme) {
 export function useTheme() {
   const mode = useColorMode({
     emitAuto: true,
+    // Dark is the designed-for default; anyone who already picked a mode keeps it.
+    initialValue: 'dark',
     storageKey: 'vueuse-color-scheme',
   })
 

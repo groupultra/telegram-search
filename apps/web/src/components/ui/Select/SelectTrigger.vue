@@ -21,7 +21,7 @@ const forwarded = useForwardProps(delegatedProps)
   <SelectTrigger
     v-bind="forwarded"
     :class="cn(
-      'flex h-8.5 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] border border-[var(--border-default)] bg-[var(--surface-panel)] px-3 text-[13px] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] transition-all duration-150 placeholder:text-[var(--fg-quaternary)] hover:border-[var(--border-strong)] focus:border-[var(--accent-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45 [&>span]:line-clamp-1',
+      'flex h-8.5 w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-3 text-[13px] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] transition-all duration-150 placeholder:text-[var(--fg-quaternary)] hover:border-[var(--border-strong)] focus:border-[var(--accent-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45 [&>span]:line-clamp-1',
       props.class,
     )"
   >

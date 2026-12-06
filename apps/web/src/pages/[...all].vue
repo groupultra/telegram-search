@@ -10,7 +10,7 @@ const router = useRouter()
 </script>
 
 <template>
-  <div class="bg-auth-grid flex items-center justify-center p-6 min-h-dvh">
+  <div class="flex items-center justify-center bg-[var(--surface-canvas)] p-6 min-h-dvh">
     <Empty
       icon="i-lucide-compass"
       title="404 — Page not found"

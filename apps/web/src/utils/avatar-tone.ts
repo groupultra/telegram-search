@@ -1,8 +1,8 @@
 const AVATAR_TONE_COUNT = 8
 
 /**
- * Deterministically maps an entity ID or display name into one of 8 warm
- * editorial pastel avatar tones (`--avatar-0-bg/fg` .. `--avatar-7-bg/fg`).
+ * Deterministically maps an entity ID or display name into one of 8 gradient
+ * avatar tones (`--avatar-0-bg/fg` .. `--avatar-7-bg/fg`).
  */
 export function getAvatarToneIndex(seed: string | number | undefined): number {
   const input = String(seed ?? '').trim()
@@ -19,12 +19,13 @@ export function getAvatarToneIndex(seed: string | number | undefined): number {
 }
 
 export function getAvatarToneStyle(seed: string | number | undefined): {
-  backgroundColor: string
+  background: string
   color: string
 } {
   const idx = getAvatarToneIndex(seed)
   return {
-    backgroundColor: `var(--avatar-${idx}-bg)`,
+    // `background`, not `backgroundColor`: the tone tokens are gradients.
+    background: `var(--avatar-${idx}-bg)`,
     color: `var(--avatar-${idx}-fg)`,
   }
 }

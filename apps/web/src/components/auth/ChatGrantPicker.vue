@@ -171,7 +171,7 @@ function clearSelection() {
           <label
             class="h-11 w-full flex cursor-pointer items-center gap-3 px-2 text-left transition-colors"
             :class="[
-              selectedSet.has(chat.id) ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-subtle)]/60',
+              selectedSet.has(chat.id) ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-hover)]',
               disabled ? 'pointer-events-none opacity-45' : '',
             ]"
           >

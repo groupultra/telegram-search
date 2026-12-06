@@ -7,12 +7,13 @@ import MarkdownRender from 'markstream-vue'
 
 import { useAccountStore, useBridge } from '@tg-search/client'
 import { CoreEventType } from '@tg-search/core'
-import { useDark, useDateFormat } from '@vueuse/core'
+import { useDateFormat } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { useTheme } from '../composables/use-theme'
 import { useAIChatLogic } from '../composables/useAIChat'
 import { useSummarizeStore } from '../stores/summarize'
 import { Button } from './ui/Button'
@@ -33,7 +34,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const isDark = useDark()
+const { isDark } = useTheme()
 const router = useRouter()
 
 const isOpen = ref(false)
@@ -226,7 +227,7 @@ const canMarkRead = computed(() => {
         </div>
 
         <!-- Sources Column -->
-        <div class="w-full flex shrink-0 flex-col overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/40 md:w-76 md:border-l md:border-t-0">
+        <div class="w-full flex shrink-0 flex-col overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] md:w-76 md:border-l md:border-t-0">
           <div class="shrink-0 border-b border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--fg-tertiary)] font-semibold">
             {{ t('summaryDialog.sources') }} ({{ session.sourceMessages.length }})
           </div>
@@ -253,7 +254,7 @@ const canMarkRead = computed(() => {
         </div>
       </div>
 
-      <DialogFooter class="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/40 px-5 py-3">
+      <DialogFooter class="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-5 py-3">
         <Button variant="outline" @click="isOpen = false">
           {{ t('summaryDialog.close') }}
         </Button>

@@ -378,7 +378,7 @@ watch(isOpen, (open) => {
               <div v-if="showMessagesPanel && filteredMessages.length > 0">
                 <div
                   v-if="activeMode === 'all'"
-                  class="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/90 px-4 py-1.5 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.05em] uppercase backdrop-blur"
+                  class="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--surface-solid)] px-4 py-1.5 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.05em] uppercase backdrop-blur"
                 >
                   {{ t('searchDialog.messages') }} ({{ filteredMessages.length }}{{ messagesHasMore ? '+' : '' }})
                 </div>
@@ -395,7 +395,7 @@ watch(isOpen, (open) => {
               <div v-if="showPhotosPanel && filteredPhotos.length > 0">
                 <div
                   v-if="activeMode === 'all'"
-                  class="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--surface-elevated)]/90 px-4 py-1.5 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.05em] uppercase backdrop-blur"
+                  class="sticky top-0 z-10 border-b border-[var(--border-subtle)] bg-[var(--surface-solid)] px-4 py-1.5 text-[11px] text-[var(--fg-tertiary)] font-semibold tracking-[0.05em] uppercase backdrop-blur"
                 >
                   {{ t('searchDialog.photos') }} ({{ filteredPhotos.length }}{{ photosHasMore ? '+' : '' }})
                 </div>
@@ -463,7 +463,7 @@ watch(isOpen, (open) => {
         <!-- Subtle Command Palette Footer -->
         <div
           v-if="!isMobile"
-          class="h-9 flex shrink-0 items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/40 px-4 text-[11px] text-[var(--fg-tertiary)]"
+          class="h-9 flex shrink-0 items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4 text-[11px] text-[var(--fg-tertiary)]"
         >
           <span>{{ t('searchDialog.startTyping') }}</span>
           <div class="flex items-center gap-3">

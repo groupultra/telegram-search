@@ -31,7 +31,6 @@ import { useRoute } from 'vue-router'
 import { toast } from 'vue-sonner'
 
 import EntityAvatar from '../components/avatar/EntityAvatar.vue'
-import LeftNavLine from '../components/layout/LeftNavLine.vue'
 
 import { Button } from '../components/ui/Button'
 import { Checkbox } from '../components/ui/Checkbox'
@@ -418,18 +417,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <!-- FOLIO GEOMETRY (720 | 720): Left = 3-element Archive Ledger, Right = Direct Run Column -->
-  <div class="grid grid-cols-1 h-full overflow-hidden bg-[var(--surface-panel)] md:grid-cols-2">
-    <!-- LEFT FOLIO: Archive Ledger (720px, crisp white + subtle sky glow, single 1px right seam) -->
-    <div
-      class="min-h-0 flex flex-col overflow-hidden bg-[var(--surface-panel)] md:border-r md:border-[var(--border-subtle)]"
-      style="background-image: var(--ambient-glow)"
-    >
-      <div class="ml-auto h-full max-w-[720px] min-h-0 w-full flex flex-col overflow-hidden">
-        <LeftNavLine />
-
-        <!-- Filter shadcn Input + Folder buttons + Select all -->
-        <div class="shrink-0 px-5 pt-4 md:pl-[96px] md:pr-[64px]">
+  <!-- Two regions on the open canvas: the archive ledger on the left, one glass run sheet on the right -->
+  <div class="grid grid-cols-1 mx-auto h-full max-w-[1680px] overflow-hidden md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-5 md:px-5 md:pb-5">
+    <!-- LEFT: archive ledger, directly on the canvas -->
+    <div class="min-h-0 flex flex-col overflow-hidden">
+      <div class="h-full min-h-0 w-full flex flex-col overflow-hidden">
+        <!-- Filter + folder chips + select all -->
+        <div class="shrink-0 px-4 pt-3 md:px-1 md:pt-0">
           <div class="relative flex items-center">
             <span class="i-lucide-search pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--fg-tertiary)]" />
             <Input
@@ -479,11 +473,11 @@ onMounted(() => {
           </div>
         </div>
 
-        <!-- 48px Archive Ledger rows: shadcn Checkbox + Name + shadcn Progress (when incomplete) + % -->
-        <div class="min-h-0 flex-1 overflow-hidden border-t border-[var(--border-subtle)]">
+        <!-- 52px ledger rows: checkbox + avatar + name + progress (when incomplete) + % -->
+        <div class="min-h-0 flex-1 overflow-hidden">
           <p
             v-if="filteredChats.length === 0"
-            class="px-5 py-10 text-[13px] text-[var(--fg-tertiary)] md:pl-[96px]"
+            class="px-5 py-10 text-[13px] text-[var(--fg-tertiary)]"
           >
             {{ t('chatSelector.noChatsFound') }}
           </p>
@@ -492,17 +486,17 @@ onMounted(() => {
             <template #default="{ item: chat }">
               <div
                 :key="`${chat.id}-${selectedSet.has(chat.id) ? '1' : '0'}`"
-                class="relative h-12 flex cursor-pointer select-none items-center border-b border-[var(--border-subtle)] transition-colors"
+                class="spring-press relative mx-2 my-[2px] h-12 flex cursor-pointer select-none items-center rounded-[14px] md:mx-0"
                 :class="selectedSet.has(chat.id)
-                  ? 'bg-[var(--surface-subtle)]'
-                  : 'hover:bg-[var(--surface-subtle)]/60'"
+                  ? 'bg-[var(--surface-panel)] shadow-[inset_0_0_0_1px_var(--border-subtle)]'
+                  : 'hover:bg-[var(--surface-hover)]'"
                 role="button"
                 tabindex="0"
                 @click="toggleChatSelection(chat.id)"
                 @keydown.enter.prevent="toggleChatSelection(chat.id)"
                 @keydown.space.prevent="toggleChatSelection(chat.id)"
               >
-                <div class="min-w-0 w-full flex items-center gap-3.5 px-5 md:pl-[60px] md:pr-[64px]">
+                <div class="min-w-0 w-full flex items-center gap-3.5 px-3.5">
                   <Checkbox
                     :model-value="selectedSet.has(chat.id)"
                     class="pointer-events-none shrink-0"
@@ -514,9 +508,9 @@ onMounted(() => {
                     entity-type="chat"
                     :file-id="chat.avatarFileId"
                     :name="chat.name"
-                    size="xs"
+                    size="sm"
                     :ensure-on-mount="false"
-                    class="shrink-0"
+                    class="h-7 w-7 shrink-0"
                   />
 
                   <span
@@ -559,14 +553,14 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- RIGHT FOLIO: Sky-mist Run Column (y=0 full height, text from x=760, 640px measure) -->
-    <div class="min-h-0 flex flex-col overflow-y-auto border-t border-[var(--border-subtle)] bg-[var(--surface-canvas)] md:border-t-0">
-      <div class="mr-auto max-w-[720px] w-full px-5 py-8 md:px-[56px] md:pt-[72px]">
+    <!-- RIGHT: run sheet (live progress while syncing, otherwise selection summary + options) -->
+    <div class="sheet-md no-scrollbar min-h-0 flex flex-col overflow-y-auto border-t border-[var(--border-subtle)] md:border-t-0">
+      <div class="w-full px-5 py-7 md:px-10 md:py-9">
         <!-- STATE A: Active Sync Running -->
         <div v-if="isTaskInProgress" class="space-y-8">
           <div>
-            <p class="text-[52px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
-              {{ activeProgressPercent }}%
+            <p class="font-display text-gradient w-fit text-[84px] leading-none tabular-nums">
+              {{ activeProgressPercent }}<span class="text-[40px]">%</span>
             </p>
             <Progress
               :model-value="activeProgressPercent"
@@ -641,7 +635,7 @@ onMounted(() => {
           <div>
             <template v-if="selectedChats.length > 0">
               <div class="flex items-center justify-between gap-4">
-                <p class="text-[22px] text-[var(--fg-primary)] font-medium tracking-[-0.02em] tabular-nums">
+                <p class="text-[24px] text-[var(--fg-primary)] font-semibold tracking-[-0.02em] tabular-nums">
                   {{ t('sync.selectedChats', { count: selectedChats.length }) }}
                 </p>
                 <Button
@@ -664,7 +658,7 @@ onMounted(() => {
                   v-for="chat in selectedChatItems.slice(0, 6)"
                   :key="chat.id"
                   type="button"
-                  class="h-7 max-w-[200px] inline-flex cursor-pointer items-center gap-1.5 border border-[var(--border-default)] rounded-[7px] bg-[var(--surface-elevated)] pl-1.5 pr-2 text-[12px] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--border-strong)]"
+                  class="spring-press h-7 max-w-[200px] inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--surface-subtle)] pl-1.5 pr-2.5 text-[12px] text-[var(--fg-primary)] hover:bg-[var(--surface-active)]"
                   @click="toggleChatSelection(chat.id)"
                 >
                   <EntityAvatar
@@ -692,7 +686,7 @@ onMounted(() => {
             <template v-else>
               <div class="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
                 <div>
-                  <p class="text-[28px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
+                  <p class="font-display text-[40px] text-[var(--fg-primary)] leading-none tabular-nums">
                     {{ effectiveTotalMessages.toLocaleString() }}
                   </p>
                   <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
@@ -701,7 +695,7 @@ onMounted(() => {
                 </div>
 
                 <div>
-                  <p class="text-[28px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
+                  <p class="font-display text-[40px] text-[var(--fg-primary)] leading-none tabular-nums">
                     {{ indexedChatCount > 0 ? `${indexedChatCount} / ${chats.length}` : chats.length }}
                   </p>
                   <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
@@ -710,7 +704,7 @@ onMounted(() => {
                 </div>
 
                 <div v-if="overallCoveragePercent !== null">
-                  <p class="text-[28px] text-[var(--fg-primary)] font-medium leading-none tracking-[-0.03em] tabular-nums">
+                  <p class="font-display text-[40px] text-[var(--fg-primary)] leading-none tabular-nums">
                     {{ overallCoveragePercent }}%
                   </p>
                   <p class="mt-2 text-[12px] text-[var(--fg-tertiary)]">
@@ -776,17 +770,17 @@ onMounted(() => {
                     {{ timeRange?.start ? formattedRangeLabel : t('sync.selectDateRange') }}
                   </Button>
                 </DateRangePickerTrigger>
-                <DateRangePickerContent class="z-50 w-auto border border-[var(--border-default)] rounded-[8px] bg-[var(--surface-elevated)] p-0" align="end">
+                <DateRangePickerContent class="z-50 w-auto border border-[var(--border-default)] rounded-[16px] bg-[var(--surface-elevated)] p-0 shadow-[var(--shadow-overlay)] backdrop-blur-2xl" align="end">
                   <DateRangePickerCalendar v-slot="{ weekDays, grid }" class="p-3">
                     <DateRangePickerHeader class="flex items-center justify-between">
                       <DateRangePickerPrev>
-                        <div class="h-7 w-7 flex cursor-pointer items-center justify-center hover:bg-[var(--surface-subtle)]">
+                        <div class="h-7 w-7 flex cursor-pointer items-center justify-center rounded-full hover:bg-[var(--surface-hover)]">
                           <span class="i-lucide-chevron-left h-4 w-4" />
                         </div>
                       </DateRangePickerPrev>
                       <DateRangePickerHeading class="text-[13px] font-medium" />
                       <DateRangePickerNext>
-                        <div class="h-7 w-7 flex cursor-pointer items-center justify-center hover:bg-[var(--surface-subtle)]">
+                        <div class="h-7 w-7 flex cursor-pointer items-center justify-center rounded-full hover:bg-[var(--surface-hover)]">
                           <span class="i-lucide-chevron-right h-4 w-4" />
                         </div>
                       </DateRangePickerNext>
@@ -817,7 +811,7 @@ onMounted(() => {
                             <DateRangePickerCellTrigger
                               :day="weekDate"
                               :month="weekDate"
-                              class="relative h-8 w-8 flex cursor-pointer items-center justify-center text-[12px] transition-colors data-[selected]:bg-[var(--accent-solid)] data-[today]:bg-[var(--surface-subtle)] hover:bg-[var(--surface-subtle)] data-[selected]:text-[var(--accent-fg)]"
+                              class="relative h-8 w-8 flex cursor-pointer items-center justify-center rounded-full text-[12px] transition-colors data-[selected]:bg-[var(--accent-solid)] data-[today]:bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] data-[selected]:text-[var(--accent-fg)]"
                             />
                           </DateRangePickerCell>
                         </DateRangePickerGridRow>

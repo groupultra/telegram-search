@@ -53,24 +53,28 @@ function navigate(path: string) {
 </script>
 
 <template>
-  <!-- Mobile 390px: 4 clean words, 49px + safe area, zero icon clutter -->
+  <!-- Mobile: a floating glass capsule above the safe area instead of a docked tab bar -->
   <nav
-    class="z-30 flex shrink-0 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--surface-panel)] px-4 pb-[env(safe-area-inset-bottom)] md:hidden"
+    class="relative z-30 shrink-0 px-4 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-1.5 md:hidden"
     aria-label="Mobile Navigation"
   >
-    <button
-      v-for="item in navItems"
-      :key="item.key"
-      type="button"
-      class="relative h-[49px] flex flex-1 cursor-pointer items-center justify-center gap-1 text-[13px] transition-colors"
-      :class="item.active ? 'text-[var(--fg-primary)] font-medium' : 'text-[var(--fg-tertiary)]'"
-      @click="navigate(item.to)"
-    >
-      <span>{{ item.label }}</span>
-      <span
-        v-if="item.pulse"
-        class="h-1.5 w-1.5 rounded-full bg-[var(--accent-solid)]"
-      />
-    </button>
+    <div class="glass-island h-[52px] flex items-center justify-around px-1.5">
+      <button
+        v-for="item in navItems"
+        :key="item.key"
+        type="button"
+        class="spring-press relative h-10 flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full text-[13px] font-medium"
+        :class="item.active
+          ? 'bg-[var(--surface-active)] text-[var(--fg-primary)]'
+          : 'text-[var(--fg-tertiary)]'"
+        @click="navigate(item.to)"
+      >
+        <span>{{ item.label }}</span>
+        <span
+          v-if="item.pulse"
+          class="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-solid)]"
+        />
+      </button>
+    </div>
   </nav>
 </template>
