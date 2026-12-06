@@ -17,6 +17,9 @@ export function registerServerEventHandlers(
     if (data.accountReady) {
       useAccountStore().markReady()
     }
+    else if (data.restoring) {
+      useAccountStore().markServerRestoring()
+    }
     else {
       useAccountStore().resetReady()
       useAccountStore().init()

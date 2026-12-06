@@ -205,7 +205,10 @@
     "verificationCode": "Verification Code",
     "enterCodePlaceholder": "Enter code",
     "passwordPlaceholder": "Password",
-    "verify": "Verify"
+    "verify": "Verify",
+    "restoringServerSession": "Reusing server Telegram session...",
+    "restoringServerSessionDescription": "Your Telegram account is already signed in on the server. Reconnecting automatically.",
+    "useAnotherAccount": "Sign in with another Telegram account"
   },
   "loginPromptBanner": {
     "login": "Login",

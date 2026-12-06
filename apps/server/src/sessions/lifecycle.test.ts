@@ -9,7 +9,7 @@ vi.mock('@tg-search/core', async original => ({ ...await original<typeof import(
 const logger = { withFields: () => ({ log: vi.fn(), warn: vi.fn(), withError: () => ({ warn: vi.fn(), error: vi.fn() }) }) } as never
 
 function sessions() {
-  return { save: vi.fn(async () => {}), remove: vi.fn(async () => {}), loadAll: vi.fn(async () => []) }
+  return { save: vi.fn(async () => {}), remove: vi.fn(async () => {}), load: vi.fn(async () => undefined), loadAll: vi.fn(async () => []) }
 }
 
 describe('stored Telegram session lifecycle', () => {

@@ -36,6 +36,8 @@ export interface StoredTelegramSession {
 export interface TelegramSessionStore {
   save: (session: StoredTelegramSession) => Promise<void>
   remove: (accountId: string) => Promise<void>
+  /** Returns one account's session when stored and decryptable; undecryptable rows are skipped and logged. */
+  load: (accountId: string) => Promise<StoredTelegramSession | undefined>
   /** Returns every session that decrypts; rows sealed with another secret are skipped and logged. */
   loadAll: () => Promise<StoredTelegramSession[]>
 }
@@ -78,6 +80,20 @@ export function createTelegramSessionStore(options: { db: CoreDB, secret: string
 
     async remove(accountId) {
       (await sessionModels.deleteSession(db, accountId)).expect('Failed to delete the stored Telegram session')
+    },
+
+    async load(accountId) {
+      const row = (await sessionModels.getSession(db, accountId)).expect('Failed to read the stored Telegram session')
+      if (!row)
+        return undefined
+      try {
+        return { accountId: row.accountId, ...open(row.accountId, row.ciphertext) }
+      }
+      catch (error) {
+        // Kept, not deleted: a rotated secret can be rolled back. The next login on this account overwrites the row.
+        logger.withFields({ accountId: row.accountId }).withError(error).warn('Skipping a stored Telegram session that does not decrypt')
+        return undefined
+      }
     },
 
     async loadAll() {

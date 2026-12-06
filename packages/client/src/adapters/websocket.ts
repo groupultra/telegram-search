@@ -32,7 +32,8 @@ export const useWebsocketAdapter = defineStore('websocket-adapter', () => {
     // Don't connect if no session ID
     if (!sessionId)
       return undefined
-    return `${protocol}//${host}${WS_API_BASE}?sessionId=${sessionId}`
+    const modeQuery = sessionStore.isFreshLogin(sessionId) ? '&mode=new' : ''
+    return `${protocol}//${host}${WS_API_BASE}?sessionId=${sessionId}${modeQuery}`
   })
 
   const eventHandlers: ClientEventHandlerMap = new Map()
