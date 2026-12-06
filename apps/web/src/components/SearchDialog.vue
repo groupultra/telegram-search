@@ -266,13 +266,13 @@ watch(isOpen, (open) => {
         </div>
 
         <!-- Filter & Mode Bar -->
-        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50 px-3.5 py-2">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2">
           <div class="no-scrollbar min-w-0 flex items-center gap-1 overflow-x-auto">
             <button
               v-for="mode in activeModeMeta"
               :key="mode.key"
               type="button"
-              class="h-7 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 text-xs font-medium transition-colors"
+              class="h-7 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors"
               :class="activeMode === mode.key
                 ? 'bg-[var(--surface-panel)] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] ring-1 ring-[var(--border-subtle)]'
                 : 'text-[var(--fg-tertiary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]'"
@@ -295,7 +295,7 @@ watch(isOpen, (open) => {
               <DropdownMenuTrigger as-child>
                 <button
                   type="button"
-                  class="h-7 inline-flex shrink-0 cursor-pointer items-center gap-1.5 border rounded-[7px] px-2.5 text-xs font-medium transition-colors"
+                  class="h-7 inline-flex shrink-0 cursor-pointer items-center gap-1.5 border rounded-full px-3 text-xs font-medium transition-colors"
                   :class="hasCustomChatTypeFilter
                     ? 'border-[var(--accent-solid)] bg-[var(--accent-soft)] text-[var(--accent-soft-fg)]'
                     : 'border-[var(--border-default)] bg-[var(--surface-panel)] text-[var(--fg-secondary)] hover:text-[var(--fg-primary)]'"
