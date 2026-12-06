@@ -124,16 +124,16 @@ function splitHighlight(text: string): { text: string, match: boolean }[] {
 
     <!-- Results Feed -->
     <div v-else class="space-y-5">
-      <!-- Photos: masonry wall -->
+      <!-- Photos: a full masonry wall in Photos mode, one compact strip above the messages otherwise -->
       <div
         v-if="showPhotos && props.photos.length > 0"
         class="px-2"
       >
         <PhotoSearchResults
           :photos="props.photos"
-          :has-more="props.photosHasMore"
+          :has-more="props.mode === 'photos' && props.photosHasMore"
           :is-loading-more="props.isLoadingMorePhotos"
-          layout="grid"
+          :layout="props.mode === 'photos' ? 'grid' : 'strip'"
           inline-select
           @select="selectPhoto"
           @load-more="emit('loadMorePhotos')"

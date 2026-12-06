@@ -14,8 +14,9 @@ const props = withDefaults(defineProps<{
   hasMore?: boolean
   isLoadingMore?: boolean
   inlineSelect?: boolean
-  // `list` scrolls on its own (search dialog); `grid` is a masonry wall that grows inside the caller's scroller.
-  layout?: 'list' | 'grid'
+  // `list` scrolls on its own (search dialog); `grid` is a masonry wall that grows inside the caller's scroller;
+  // `strip` is one horizontal row of thumbnails for mixed results.
+  layout?: 'list' | 'grid' | 'strip'
 }>(), {
   hasMore: false,
   isLoadingMore: false,
@@ -116,7 +117,30 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="props.layout === 'grid'">
+  <div v-if="props.layout === 'strip'" class="no-scrollbar flex gap-2 overflow-x-auto">
+    <button
+      v-for="(photo, index) in processedPhotos"
+      :key="photo.id"
+      type="button"
+      class="photo-tile anim-rise group h-[104px] !mb-0 w-[138px] shrink-0"
+      :style="{ '--i': index }"
+      :title="photo.chatName || undefined"
+      @click="navigateToPhoto(photo)"
+    >
+      <img
+        v-if="photo.blobUrl"
+        :src="photo.blobUrl"
+        :alt="photo.description || photo.chatName || ''"
+        class="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
+        loading="lazy"
+      >
+      <span v-else class="h-full w-full flex items-center justify-center text-[var(--fg-tertiary)]">
+        <span class="i-lucide-image h-5 w-5" />
+      </span>
+    </button>
+  </div>
+
+  <div v-else-if="props.layout === 'grid'">
     <div class="columns-2 gap-2 sm:columns-3">
       <button
         v-for="(photo, index) in processedPhotos"

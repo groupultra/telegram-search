@@ -244,7 +244,7 @@ defineExpose({ focus })
     class="omni-modes"
     :class="{ 'is-docked': props.active }"
   >
-    <div class="flex items-center gap-1" role="tablist">
+    <div class="flex shrink-0 items-center gap-1" role="tablist">
       <button
         v-for="option in modeOptions"
         :key="option.value"
