@@ -34,6 +34,7 @@ import {
 import { inspectProfile } from './profile-inspection'
 import { initialOutputFormat, readOutputArgs, readOutputOptions } from './read-output'
 import { bindReadOperations } from './read-runtime'
+import { createReadWatchdog } from './read-watchdog'
 import { createRemoteRuntime } from './remote'
 import { deleteRemoteToken, loginRemote, remoteAccessToken } from './remote-auth'
 import { CLI_TELEGRAM_CLIENT_OPTIONS } from './telegram-client-options'
@@ -93,8 +94,10 @@ async function withRuntime<T>(command: { args: object }, remote: boolean, operat
   process.once('SIGINT', cancel)
   process.once('SIGTERM', cancel)
   const options = { signal: controller.signal, deadlineAt: Date.now() + timeoutMs }
-  const run = (runtime: CommandRuntime) => operation(bindReadOperations(runtime, options))
+  const watchdog = createReadWatchdog()
+  const run = (runtime: CommandRuntime) => operation(bindReadOperations(runtime, options, watchdog))
   const cleanup = () => {
+    watchdog.disarm()
     process.off('SIGINT', cancel)
     process.off('SIGTERM', cancel)
   }
