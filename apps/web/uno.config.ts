@@ -12,6 +12,17 @@ import {
 import { presetScrollbar } from 'unocss-preset-scrollbar'
 
 export default defineConfig({
+  content: {
+    pipeline: {
+      // NOTICE: the defaults skip plain .ts files, so utilities that only appear in
+      // shared class constants (src/components/ui/styles.ts) were never generated
+      // unless a .vue file happened to use the same class.
+      include: [
+        /\.(vue|svelte|[jt]sx|vine\.ts|mdx?|astro|elm|php|phtml|html)($|\?)/,
+        /components\/ui\/styles\.ts($|\?)/,
+      ],
+    },
+  },
   presets: [
     presetWind3(),
     presetAttributify(),

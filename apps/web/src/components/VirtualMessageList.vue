@@ -398,7 +398,7 @@ defineExpose({
           v-if="shouldShowDateDivider(index)"
           class="mx-auto my-5 max-w-[640px] flex items-center justify-center"
         >
-          <span class="text-[12px] text-[var(--fg-quaternary)]">
+          <span class="border border-[var(--border-subtle)] rounded-full bg-[var(--surface-elevated)] px-3 py-0.5 text-[11.5px] text-[var(--fg-secondary)]">
             {{ formatDateDivider(message.platformTimestamp) }}
           </span>
         </div>
@@ -426,7 +426,7 @@ defineExpose({
       <button
         v-if="!isAtBottom && !isScrolling"
         type="button"
-        class="absolute bottom-22 right-5 z-20 h-9 w-9 flex cursor-pointer items-center justify-center border border-[var(--border-default)] rounded-full bg-[var(--surface-elevated)] text-[var(--fg-primary)] shadow-[var(--shadow-md)] transition-transform active:scale-95 hover:scale-105"
+        class="glass-island spring-press absolute bottom-5 right-5 z-20 h-9 w-9 flex cursor-pointer items-center justify-center text-[var(--fg-primary)] hover:scale-108"
         @click="scrollToBottom"
       >
         <span class="i-lucide-chevron-down h-4 w-4" />

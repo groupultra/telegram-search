@@ -2,7 +2,6 @@
 import { ref } from 'vue'
 
 import AppearanceControls from '../../components/appearance/AppearanceControls.vue'
-import LeftNavLine from '../../components/layout/LeftNavLine.vue'
 
 import { ActionIcon } from '../../components/ui/ActionIcon'
 import { Badge } from '../../components/ui/Badge'
@@ -30,9 +29,7 @@ const segOptions = [
 </script>
 
 <template>
-  <div class="h-full flex flex-col overflow-hidden bg-[var(--surface-panel)]">
-    <LeftNavLine />
-
+  <div class="h-full flex flex-col overflow-hidden">
     <div class="flex-1 overflow-y-auto px-6 py-2">
       <div class="mx-auto max-w-3xl divide-y divide-[var(--border-subtle)]">
         <div class="flex items-center gap-3 pb-6 pt-3">

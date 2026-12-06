@@ -22,7 +22,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
   <CheckboxRoot
     v-bind="forwarded"
     :class="cn(
-      'peer h-4 w-4 shrink-0 cursor-pointer rounded-[5px] border border-[var(--border-strong)] bg-[var(--surface-panel)] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45 data-[state=checked]:border-[var(--accent-solid)] data-[state=checked]:bg-[var(--accent-solid)] data-[state=checked]:text-[var(--accent-fg)]',
+      'peer h-4 w-4 shrink-0 cursor-pointer rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45 data-[state=checked]:border-[var(--accent-solid)] data-[state=checked]:bg-[var(--accent-solid)] data-[state=checked]:text-[var(--accent-fg)]',
       props.class,
     )"
   >

@@ -8,7 +8,6 @@ import MarkdownRender from 'markstream-vue'
 
 import { useLogger } from '@guiiai/logg'
 import { useAccountStore, useAIChatStore } from '@tg-search/client'
-import { useDark } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -18,12 +17,10 @@ import { toast } from 'vue-sonner'
 import PhotoSearchResults from '../PhotoSearchResults.vue'
 
 import { useAIChatToolExecutors } from '../../composables/use-ai-chat-tool-executors'
+import { useTheme } from '../../composables/use-theme'
 import { useAIChatLogic } from '../../composables/useAIChat'
 import { formatShortTime } from '../../utils/format-short-time'
-import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
-import { Input } from '../ui/Input'
-import { Separator } from '../ui/Separator'
 
 const props = withDefaults(defineProps<{
   selectedChatIds: number[]
@@ -38,7 +35,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, locale } = useI18n()
-const isDark = useDark()
+const { isDark } = useTheme()
 const router = useRouter()
 
 const aiChatStore = useAIChatStore()
@@ -261,14 +258,14 @@ defineExpose({ ask })
 
 <template>
   <div class="min-h-0 flex flex-1 flex-col overflow-hidden">
-    <!-- Editorial Q&A scroll column -->
-    <div ref="scrollContainer" class="min-h-0 flex-1 overflow-y-auto pb-8 pt-6">
+    <!-- Answer column: large reading type, sources as numbered rows underneath -->
+    <div ref="scrollContainer" class="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1 pb-8 pt-2">
       <div class="space-y-8">
         <template v-for="(message, index) in messages" :key="message.id">
           <!-- First question is already shown in the top search input; only show subsequent follow-up questions -->
           <h2
             v-if="message.role === 'user' && index > 0"
-            class="px-5 pt-4 text-[15px] text-[var(--fg-primary)] font-medium leading-[24px] md:pl-[96px] md:pr-[64px]"
+            class="anim-rise px-3 pt-2 text-[17px] text-[var(--fg-primary)] font-semibold leading-[26px] tracking-[-0.01em]"
           >
             {{ message.content }}
           </h2>
@@ -278,15 +275,16 @@ defineExpose({ ask })
             v-else-if="message.role === 'assistant'"
             class="group space-y-5"
           >
-            <div class="px-5 md:pl-[96px] md:pr-[64px]">
+            <div class="px-3">
               <p
                 v-if="(isSearching || isLoading) && message.isStreaming && !message.content"
-                class="text-[13px] text-[var(--fg-tertiary)]"
+                class="flex items-center gap-2 text-[13.5px] text-[var(--fg-tertiary)]"
               >
-                {{ isSearching ? (searchStage || t('aiChat.searchingContext')) : t('aiChat.aiThinking') }}
+                <span class="thinking-dot" />
+                <span>{{ isSearching ? (searchStage || t('aiChat.searchingContext')) : t('aiChat.aiThinking') }}</span>
               </p>
 
-              <div class="assistant-message max-w-none overflow-x-auto text-[15px] text-[var(--fg-primary)] leading-[24px]">
+              <div class="assistant-message max-w-none overflow-x-auto text-[16.5px] text-[var(--fg-primary)] leading-[29px] tracking-[-0.005em]">
                 <MarkdownRender
                   :custom-id="`ask-folio-${message.id}`"
                   :content="message.content"
@@ -296,10 +294,10 @@ defineExpose({ ask })
                 />
               </div>
 
-              <!-- Hover-only shadcn ghost actions (Copy / Retry) -->
+              <!-- Hover-only ghost actions (Copy / Retry) -->
               <div
                 v-if="message.content.length > 0 && !message.isStreaming"
-                class="mt-2.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100"
+                class="mt-2.5 flex items-center gap-1 opacity-0 transition-opacity -ml-2 group-hover:opacity-100"
               >
                 <Button
                   type="button"
@@ -322,31 +320,38 @@ defineExpose({ ask })
               </div>
             </div>
 
-            <!-- Compact 1-line sources with shadcn Badge index -->
-            <div v-if="message.retrievedMessages && message.retrievedMessages.length > 0" class="space-y-1">
-              <div class="px-5 md:pl-[96px] md:pr-[64px]">
-                <Separator class="mb-3" />
-                <p class="pb-1 text-[12px] text-[var(--fg-tertiary)] font-medium">
-                  {{ t('summaryDialog.sources') }}
-                </p>
-              </div>
+            <!-- Sources: the same numbers hang on the cited messages in the conversation sheet -->
+            <div v-if="message.retrievedMessages && message.retrievedMessages.length > 0">
+              <p class="px-3 pb-2 text-[11.5px] text-[var(--fg-tertiary)] font-medium tracking-[0.06em]">
+                {{ t('summaryDialog.sources') }} · {{ message.retrievedMessages.length }}
+              </p>
 
               <button
                 v-for="(retrieved, idx) in message.retrievedMessages"
                 :key="`${message.id}-src-${idx}`"
                 type="button"
-                class="w-full flex cursor-pointer items-center gap-2.5 px-5 py-2 text-left text-[13px] transition-colors md:pl-[96px] md:pr-[64px]"
-                :class="isSourceActive(retrieved)
-                  ? 'bg-[var(--surface-subtle)] text-[var(--fg-primary)]'
-                  : 'text-[var(--fg-secondary)] hover:bg-[var(--surface-subtle)]/60 hover:text-[var(--fg-primary)]'"
+                class="source-row anim-rise"
+                :class="isSourceActive(retrieved) ? 'is-selected' : ''"
+                :style="{ '--i': idx }"
                 @click="selectSource(retrieved)"
               >
-                <Badge :variant="isSourceActive(retrieved) ? 'default' : 'secondary'">
-                  {{ idx + 1 }}
-                </Badge>
-                <span class="min-w-0 flex-1 truncate">
-                  <span class="font-medium">{{ retrieved.chatName || `Chat ${retrieved.chatId}` }}</span>
-                  <span class="text-[var(--fg-tertiary)]"> · {{ formatTime(retrieved.platformTimestamp) }}</span>
+                <span class="source-index">{{ idx + 1 }}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="flex items-baseline gap-2 text-[12.5px] text-[var(--fg-tertiary)]">
+                    <span class="min-w-0 truncate text-[13.5px] text-[var(--fg-primary)] font-semibold">
+                      {{ retrieved.fromName || retrieved.chatName || `Chat ${retrieved.chatId}` }}
+                    </span>
+                    <span v-if="retrieved.fromName" class="min-w-0 truncate">
+                      {{ retrieved.chatName || `Chat ${retrieved.chatId}` }}
+                    </span>
+                    <span class="ml-auto shrink-0 tabular-nums">{{ formatTime(retrieved.platformTimestamp) }}</span>
+                  </span>
+                  <span
+                    v-if="retrieved.content"
+                    class="line-clamp-1 mt-0.5 block text-[13px] text-[var(--fg-secondary)]"
+                  >
+                    {{ retrieved.content }}
+                  </span>
                 </span>
               </button>
             </div>
@@ -354,10 +359,11 @@ defineExpose({ ask })
             <!-- Retrieved Photos -->
             <div
               v-if="message.retrievedPhotos && message.retrievedPhotos.length > 0"
-              class="px-5 md:pl-[96px] md:pr-[64px]"
+              class="px-2"
             >
               <PhotoSearchResults
                 :photos="message.retrievedPhotos"
+                layout="grid"
                 inline-select
                 @select="selectPhoto"
               />
@@ -367,35 +373,126 @@ defineExpose({ ask })
 
         <p
           v-if="error"
-          class="px-5 text-[13px] text-[var(--status-danger-fg)] md:pl-[96px] md:pr-[64px]"
+          class="px-3 text-[13px] text-[var(--status-danger-fg)]"
         >
           {{ error }}
         </p>
       </div>
     </div>
 
-    <!-- Bottom follow-up shadcn Input + primary icon Button -->
-    <div class="shrink-0 px-5 pb-5 pt-2 md:pl-[96px] md:pr-[64px]">
-      <div class="flex items-center gap-2">
-        <Input
+    <!-- Follow-up capsule -->
+    <div class="shrink-0 px-2 pb-1 pt-2">
+      <div class="follow-up">
+        <span class="i-lucide-corner-down-right h-4 w-4 shrink-0 text-[var(--fg-tertiary)]" />
+        <input
           v-model="followUpInput"
           type="text"
-          size="md"
           :placeholder="t('home.askPlaceholder')"
+          :aria-label="t('home.askPlaceholder')"
           :disabled="isLoading"
-          class="min-w-0 flex-1"
+          class="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-[var(--fg-primary)] outline-none placeholder:text-[var(--fg-tertiary)]"
           @keydown.enter.prevent="submitFollowUp"
-        />
-        <Button
+        >
+        <button
           type="button"
-          variant="primary"
-          size="icon"
-          icon="i-lucide-arrow-up"
+          class="spring-press bg-gradient-accent h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-white disabled:cursor-default disabled:opacity-35"
           :disabled="followUpInput.trim().length === 0 || isLoading"
-          class="h-9 w-9 shrink-0"
+          :aria-label="t('home.askAction')"
           @click="submitFollowUp"
-        />
+        >
+          <span class="i-lucide-arrow-up h-4 w-4" />
+        </button>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.source-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.45s var(--spring);
+}
+
+.source-row:hover {
+  background: var(--surface-hover);
+  transform: translateX(3px);
+}
+
+.source-row.is-selected {
+  background: var(--surface-panel);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.source-index {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent-2) 16%, transparent);
+  color: var(--accent-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.4s var(--spring);
+}
+
+.source-row.is-selected .source-index,
+.source-row:hover .source-index {
+  background: var(--accent-2);
+  color: #fff;
+  transform: scale(1.12);
+}
+
+.follow-up {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 7px 0 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9999px;
+  background: var(--surface-panel);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.3s;
+}
+
+.follow-up:focus-within {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-2) 16%, transparent);
+}
+
+.thinking-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--accent-gradient);
+  animation: thinking-pulse 1.1s ease-in-out infinite;
+}
+
+@keyframes thinking-pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.6);
+  }
+}
+</style>

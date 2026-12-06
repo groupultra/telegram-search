@@ -34,7 +34,7 @@ const toneClass = computed(() => {
 <template>
   <span
     :class="cn(
-      'inline-flex shrink-0 items-center gap-1 rounded-[6px] border font-medium leading-none',
+      'inline-flex shrink-0 items-center gap-1 rounded-full border font-medium leading-none',
       size === 'sm' ? 'h-5 px-1.5 text-[11px]' : 'h-6 px-2 text-xs',
       toneClass,
       props.class,

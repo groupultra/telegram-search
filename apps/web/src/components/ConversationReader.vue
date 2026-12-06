@@ -9,10 +9,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import EntityAvatar from './avatar/EntityAvatar.vue'
 import VirtualMessageList from './VirtualMessageList.vue'
-
-import { Button } from './ui/Button'
-import { Input } from './ui/Input'
 
 const props = withDefaults(defineProps<{
   chatId: string
@@ -233,63 +231,101 @@ function handleReplyKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="h-full min-h-0 flex flex-col overflow-hidden bg-[var(--surface-panel)]">
-    <!-- Right-pane single-line chat title (Search / Ask AI mode only; aligned to y=32 baseline, zero subtitle/buttons) -->
+  <!-- Transparent by design: the caller decides whether this sits in a glass sheet or fills a mobile layer -->
+  <div class="h-full min-h-0 flex flex-col overflow-hidden">
+    <!-- Context header (Search / Ask AI): who this conversation is, and a way into the full chat -->
     <div
       v-if="props.showChatLinkHeader"
-      class="h-16 flex shrink-0 items-center justify-between px-5 md:px-[40px]"
+      class="h-16 flex shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] pl-4 pr-3 md:pl-5"
     >
-      <div class="min-w-0 flex items-center gap-3">
-        <button
-          type="button"
-          class="inline-flex cursor-pointer items-center justify-center text-[var(--fg-secondary)] hover:text-[var(--fg-primary)] md:hidden"
-          @click="emit('closeMobile')"
-        >
-          <span class="i-lucide-arrow-left h-4.5 w-4.5" />
-        </button>
+      <button
+        type="button"
+        class="spring-press h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] md:hidden"
+        :aria-label="t('home.closeContext')"
+        @click="emit('closeMobile')"
+      >
+        <span class="i-lucide-arrow-left h-4.5 w-4.5" />
+      </button>
 
-        <button
-          type="button"
-          class="cursor-pointer truncate text-[15px] text-[var(--fg-primary)] font-medium transition-opacity hover:opacity-70"
-          @click="openInChats"
-        >
+      <EntityAvatar
+        :id="props.chatId"
+        :key="props.chatId"
+        entity="other"
+        entity-type="chat"
+        :file-id="chatInfo?.avatarFileId"
+        :name="displayTitle"
+        size="md"
+        class="h-[38px] w-[38px] shrink-0 text-[15px]"
+      />
+
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[15px] text-[var(--fg-primary)] font-semibold leading-[20px] tracking-[-0.01em]">
           {{ displayTitle }}
-        </button>
+        </p>
+        <p class="truncate text-[12px] text-[var(--fg-tertiary)]">
+          {{ t('home.contextTitle') }}
+        </p>
       </div>
+
+      <button
+        type="button"
+        class="spring-press h-8.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 text-[12.5px] text-[var(--accent-soft-fg)] font-medium hover:bg-[var(--accent-soft-hover)]"
+        @click="openInChats"
+      >
+        <span>{{ t('home.openFullChat') }}</span>
+        <span class="i-lucide-arrow-right h-3.5 w-3.5" />
+      </button>
     </div>
 
-    <!-- Compact bar for mobile (<md) and tablet margin-drawer opener (md..xl); zero bar on xl desktop -->
+    <!-- Chat header (Chats page): always shows who you are reading; the inspector button appears below xl -->
     <div
       v-else-if="props.showMobileHeader"
-      class="h-12 flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 md:border-b-0 md:px-[40px] xl:hidden"
+      class="h-16 flex shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] pl-3 pr-3 md:pl-5"
     >
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="icon"
-        icon="i-lucide-arrow-left"
-        class="md:hidden"
+        class="spring-press h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] md:hidden"
+        :aria-label="t('nav.chats')"
         @click="emit('closeMobile')"
+      >
+        <span class="i-lucide-arrow-left h-4.5 w-4.5" />
+      </button>
+
+      <EntityAvatar
+        :id="props.chatId"
+        :key="props.chatId"
+        entity="other"
+        entity-type="chat"
+        :file-id="chatInfo?.avatarFileId"
+        :name="displayTitle"
+        size="md"
+        class="h-[38px] w-[38px] shrink-0 text-[15px]"
       />
-      <span class="truncate px-3 text-[15px] text-[var(--fg-primary)] font-medium md:px-0">
-        {{ displayTitle }}
-      </span>
-      <Button
+
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[15px] text-[var(--fg-primary)] font-semibold leading-[20px] tracking-[-0.01em]">
+          {{ displayTitle }}
+        </p>
+      </div>
+
+      <button
         type="button"
-        variant="ghost"
-        size="icon"
-        icon="i-lucide-panel-right"
+        class="spring-press h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)] xl:hidden"
+        :aria-label="t('chat.chatActions')"
         @click="emit('openMobileMeta')"
-      />
+      >
+        <span class="i-lucide-panel-right h-4 w-4" />
+      </button>
     </div>
 
-    <!-- Unified Message Stream (fixed 640px inner measure) -->
-    <div class="relative min-h-0 flex-1 overflow-hidden">
+    <!-- Message stream on a faint dot grid (fixed 640px inner measure) -->
+    <div class="dot-grid relative min-h-0 flex-1 overflow-hidden">
       <div
         v-if="isLoading && renderedMessages.length === 0"
-        class="h-full flex items-center justify-center text-[13px] text-[var(--fg-tertiary)]"
+        class="h-full flex items-center justify-center gap-2 text-[13px] text-[var(--fg-tertiary)]"
       >
-        {{ t('home.loadingContext') }}
+        <span class="i-lucide-loader-2 h-3.5 w-3.5 animate-spin" />
+        <span>{{ t('home.loadingContext') }}</span>
       </div>
 
       <VirtualMessageList
@@ -301,34 +337,61 @@ function handleReplyKeydown(event: KeyboardEvent) {
         :auto-scroll-to-bottom="!isContextMode"
         :citation-map="props.citationMap"
         :highlighted-message-id="props.targetMessageId"
-        :content-padding-class="props.showComposer ? 'px-5 pb-16 pt-6 md:px-[40px]' : 'px-5 pb-10 pt-2 md:px-[40px]'"
+        :content-padding-class="props.showComposer ? 'px-4 pb-6 pt-4 md:px-6' : 'px-4 pb-8 pt-3 md:px-6'"
       />
     </div>
 
-    <!-- shadcn Reply Bar (Chats only) -->
+    <!-- Reply capsule (Chats only) -->
     <div
       v-if="props.showComposer"
-      class="shrink-0 px-5 pb-5 pt-2 md:px-[40px]"
+      class="shrink-0 border-t border-[var(--border-subtle)] px-3.5 py-3"
     >
       <div class="mx-auto max-w-[640px] flex items-center gap-2">
-        <Input
+        <input
           v-model="replyInput"
           type="text"
-          size="md"
           :placeholder="t('chat.typeAMessage')"
-          class="min-w-0 flex-1"
+          :aria-label="t('chat.typeAMessage')"
+          class="reply-input"
           @keydown="handleReplyKeydown"
-        />
-        <Button
+        >
+        <button
           type="button"
-          variant="primary"
-          size="icon"
-          icon="i-lucide-arrow-up"
+          class="spring-press bubble-own h-10 w-10 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-default disabled:opacity-35"
           :disabled="replyInput.trim().length === 0"
-          class="h-9 w-9 shrink-0"
+          :aria-label="t('chat.send')"
           @click="sendReply"
-        />
+        >
+          <span class="i-lucide-arrow-up h-4 w-4" />
+        </button>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.reply-input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9999px;
+  outline: 0;
+  background: var(--surface-subtle);
+  color: var(--fg-primary);
+  font-size: 14px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.3s;
+}
+
+.reply-input::placeholder {
+  color: var(--fg-tertiary);
+}
+
+.reply-input:focus {
+  border-color: var(--accent-solid);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+</style>

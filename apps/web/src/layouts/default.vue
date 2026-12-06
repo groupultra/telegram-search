@@ -1,12 +1,17 @@
 <script lang="ts" setup>
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
+import AmbientCanvas from '../components/layout/AmbientCanvas.vue'
+import IslandNav from '../components/layout/IslandNav.vue'
+import IslandSearch from '../components/layout/IslandSearch.vue'
+import IslandStatus from '../components/layout/IslandStatus.vue'
 import MobileNav from '../components/layout/MobileNav.vue'
 import SearchDialog from '../components/SearchDialog.vue'
 
 import { TooltipProvider } from '../components/ui/Tooltip'
+import { useAmbientMode } from '../composables/use-ambient-mode'
 import { useGlobalSearchDialog } from '../composables/use-global-search-dialog'
 import { useTheme } from '../composables/use-theme'
 
@@ -21,6 +26,17 @@ const isMobile = breakpoints.smaller('md')
 const isStandaloneAuthRoute = computed(() => {
   return route.path === '/login' || route.path.startsWith('/auth/')
 })
+
+// The Search page owns the centre of the top strip: its omnibox docks there.
+const isSearchRoute = computed(() => route.path === '/' || route.path === '/ai-chat')
+
+const { setAmbient } = useAmbientMode()
+watch(isSearchRoute, (onSearch) => {
+  // Every page except Search keeps the aurora calm and in the default hue;
+  // the Search page drives it itself while it is mounted.
+  if (!onSearch)
+    setAmbient('search', !isStandaloneAuthRoute.value)
+}, { immediate: true })
 
 const showMobileNav = computed(() => {
   return isMobile.value
@@ -86,9 +102,26 @@ onBeforeUnmount(() => {
 
 <template>
   <TooltipProvider :delay-duration="220">
-    <!-- Pure freeform full-viewport shell: every page owns 100% of its layout and header -->
-    <div class="h-[100dvh] w-screen flex flex-col overflow-hidden bg-[var(--surface-panel)] text-[var(--fg-primary)]">
-      <main class="min-h-0 min-w-0 flex-1 overflow-hidden">
+    <!-- Full-viewport canvas: one ambient background, floating islands on top, every page owns the rest -->
+    <div class="relative h-[100dvh] w-screen flex flex-col overflow-hidden bg-[var(--surface-canvas)] text-[var(--fg-primary)]">
+      <AmbientCanvas />
+
+      <!-- Desktop islands: there is no header bar, only three capsules floating over the page -->
+      <template v-if="!isStandaloneAuthRoute">
+        <IslandNav class="absolute left-5 top-4 z-30 hidden md:flex" />
+        <IslandStatus class="absolute right-5 top-4 z-30 hidden md:flex" />
+        <div
+          v-if="!isSearchRoute"
+          class="absolute left-1/2 top-4 z-30 w-[min(520px,calc(100vw-720px))] hidden min-[1100px]:block -translate-x-1/2"
+        >
+          <IslandSearch @open="openGlobalSearch()" />
+        </div>
+      </template>
+
+      <main
+        class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+        :class="isStandaloneAuthRoute || isSearchRoute ? '' : 'md:pt-[76px]'"
+      >
         <RouterView />
       </main>
 

@@ -18,6 +18,8 @@ import { i18n } from './modules/i18n'
 import { initPosthog } from './modules/posthog'
 import { createPGliteDevtoolsPlugin } from './plugins/pglite-devtools'
 
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@unocss/reset/tailwind.css'
 import 'nprogress/nprogress.css'
 import 'uno.css'

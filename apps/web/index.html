@@ -9,7 +9,7 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('vueuse-color-scheme') || 'auto'
+          var mode = localStorage.getItem('vueuse-color-scheme') || 'dark'
           var isDark = mode === 'dark' || (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
           if (isDark)
             document.documentElement.classList.add('dark')

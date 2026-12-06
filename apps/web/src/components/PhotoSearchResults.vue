@@ -14,10 +14,14 @@ const props = withDefaults(defineProps<{
   hasMore?: boolean
   isLoadingMore?: boolean
   inlineSelect?: boolean
+  // `list` scrolls on its own (search dialog); `grid` is a masonry wall that grows inside the caller's scroller;
+  // `strip` is one horizontal row of thumbnails for mixed results.
+  layout?: 'list' | 'grid' | 'strip'
 }>(), {
   hasMore: false,
   isLoadingMore: false,
   inlineSelect: false,
+  layout: 'list',
 })
 
 const emit = defineEmits<{
@@ -113,7 +117,70 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="scrollRef" class="h-full overflow-y-auto p-1.5">
+  <div v-if="props.layout === 'strip'" class="no-scrollbar flex gap-2 overflow-x-auto">
+    <button
+      v-for="(photo, index) in processedPhotos"
+      :key="photo.id"
+      type="button"
+      class="photo-tile is-strip anim-rise group"
+      :style="{ '--i': index }"
+      :title="photo.chatName || undefined"
+      @click="navigateToPhoto(photo)"
+    >
+      <img
+        v-if="photo.blobUrl"
+        :src="photo.blobUrl"
+        :alt="photo.description || photo.chatName || ''"
+        class="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
+        loading="lazy"
+      >
+      <span v-else class="h-full w-full flex items-center justify-center text-[var(--fg-tertiary)]">
+        <span class="i-lucide-image h-5 w-5" />
+      </span>
+    </button>
+  </div>
+
+  <div v-else-if="props.layout === 'grid'">
+    <div class="columns-2 gap-2 sm:columns-3">
+      <button
+        v-for="(photo, index) in processedPhotos"
+        :key="photo.id"
+        type="button"
+        class="photo-tile anim-rise group"
+        :style="{ '--i': index }"
+        @click="navigateToPhoto(photo)"
+      >
+        <img
+          v-if="photo.blobUrl"
+          :src="photo.blobUrl"
+          :alt="photo.description || photo.chatName || ''"
+          class="block w-full transition-transform duration-700 ease-out group-hover:scale-108"
+          loading="lazy"
+        >
+        <span v-else class="aspect-[4/3] w-full flex items-center justify-center bg-[var(--surface-subtle)] text-[var(--fg-tertiary)]">
+          <span class="i-lucide-image h-5 w-5" />
+        </span>
+        <span class="photo-caption">
+          <span class="block truncate font-medium">{{ photo.chatName || t('common.unknownChat') }}</span>
+          <span class="block truncate opacity-80">{{ getPhotoTimestamp(photo) }}</span>
+        </span>
+      </button>
+    </div>
+
+    <div v-if="props.hasMore" class="flex justify-center pt-3">
+      <button
+        type="button"
+        class="spring-press h-8 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--surface-subtle)] px-3.5 text-[12.5px] text-[var(--fg-secondary)] font-medium hover:bg-[var(--surface-active)] hover:text-[var(--fg-primary)]"
+        :disabled="props.isLoadingMore"
+        @click="emit('loadMore')"
+      >
+        <span v-if="props.isLoadingMore" class="i-lucide-loader-2 h-3.5 w-3.5 animate-spin" />
+        <span>{{ props.isLoadingMore ? t('common.loading') : t('common.loadMore') }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div v-else ref="scrollRef" class="h-full overflow-y-auto p-1.5">
     <ul class="flex flex-col">
       <li
         v-for="photo in processedPhotos"
@@ -169,3 +236,56 @@ onUnmounted(() => {
     </ul>
   </div>
 </template>
+
+<style scoped>
+.photo-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  break-inside: avoid;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    transform 0.5s var(--spring),
+    box-shadow 0.3s;
+}
+
+.photo-tile.is-strip {
+  flex: none;
+  width: 138px;
+  height: 104px;
+  margin-bottom: 0;
+}
+
+.photo-tile:hover {
+  z-index: 2;
+  box-shadow: 0 18px 40px -14px rgba(0, 0, 0, 0.55);
+  transform: scale(1.03);
+}
+
+.photo-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 22px 10px 8px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.62));
+  color: #fff;
+  font-size: 11.5px;
+  line-height: 1.4;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s var(--ease-out),
+    transform 0.3s var(--ease-out);
+}
+
+.photo-tile:hover .photo-caption,
+.photo-tile:focus-visible .photo-caption {
+  opacity: 1;
+  transform: none;
+}
+</style>

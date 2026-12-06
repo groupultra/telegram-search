@@ -9,6 +9,7 @@ import { toast } from 'vue-sonner'
 import EntityAvatar from '../avatar/EntityAvatar.vue'
 import MediaRenderer from './media/MediaRenderer.vue'
 
+import { getAvatarToneIndex } from '../../utils/avatar-tone'
 import { getChatLink, getMessageLink, getMessageWebLink, getUserLink } from '../../utils/telegram-links'
 import {
   ContextMenu,
@@ -64,7 +65,11 @@ const isGroupedWithNext = computed(() => isGroupedMessage(props.message, props.n
 const showSenderName = computed(() => !isOwnMessage.value && !isGroupedWithPrevious.value && !!props.message.fromName)
 const showAvatar = computed(() => !isOwnMessage.value && !isGroupedWithNext.value)
 
-const senderToneClass = 'text-[var(--fg-primary)] font-medium'
+// Sender names carry a stable per-person colour so a group conversation can be followed at a glance.
+const SENDER_TONES = ['#ff8a4d', '#2fb79a', '#8f7dff', '#f0679d', '#3a9df2', '#d99a1c', '#3bb478', '#b877f0']
+const senderToneStyle = computed(() => ({
+  color: SENDER_TONES[getAvatarToneIndex(props.message.fromId || props.message.fromName)],
+}))
 
 const primaryMediaType = computed(() => props.message.media?.[0]?.type)
 const isMediaOnlyMessage = computed(() => {
@@ -102,16 +107,16 @@ const messageSpacingClass = computed(() => {
 const bubbleShapeClass = computed(() => {
   if (isOwnMessage.value) {
     return [
-      'rounded-l-[14px]',
-      isGroupedWithPrevious.value ? 'rounded-tr-[6px]' : 'rounded-tr-[14px]',
-      isGroupedWithNext.value ? 'rounded-br-[6px]' : 'rounded-br-[4px]',
+      'rounded-l-[18px]',
+      isGroupedWithPrevious.value ? 'rounded-tr-[7px]' : 'rounded-tr-[18px]',
+      isGroupedWithNext.value ? 'rounded-br-[7px]' : 'rounded-br-[6px]',
     ]
   }
 
   return [
-    'rounded-r-[14px]',
-    isGroupedWithPrevious.value ? 'rounded-tl-[6px]' : 'rounded-tl-[14px]',
-    isGroupedWithNext.value ? 'rounded-bl-[6px]' : 'rounded-bl-[4px]',
+    'rounded-r-[18px]',
+    isGroupedWithPrevious.value ? 'rounded-tl-[7px]' : 'rounded-tl-[18px]',
+    isGroupedWithNext.value ? 'rounded-bl-[7px]' : 'rounded-bl-[6px]',
   ]
 })
 
@@ -224,20 +229,6 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
           isDeletingMessage ? 'pointer-events-none opacity-0 scale-[0.97] transition-all duration-200 ease-out' : '',
         ]"
       >
-        <!-- Hanging citation marker in gutter (for Search / AI context) -->
-        <div
-          v-if="props.citationNumber != null || props.highlighted"
-          class="pointer-events-none absolute bottom-0 top-0 flex items-start gap-1.5 pt-2 -left-6"
-        >
-          <span
-            v-if="props.citationNumber != null"
-            class="text-[11px] text-[var(--accent-soft-fg)] font-medium leading-none tabular-nums"
-          >
-            {{ props.citationNumber }}
-          </span>
-          <span class="h-full min-h-6 w-[2px] rounded-full bg-[var(--accent-solid)]" />
-        </div>
-
         <!-- Incoming Sender Avatar (only shown on last message of a group) -->
         <div
           v-if="!isOwnMessage"
@@ -268,25 +259,35 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
           :class="isOwnMessage ? 'items-end' : 'items-start'"
         >
           <div
-            class="relative max-w-full min-w-0 w-fit transition-colors duration-150"
+            class="bubble relative max-w-full min-w-0 w-fit"
             :class="[
               usesBubbleShell
                 ? [
                   'px-3.5 py-2',
                   bubbleShapeClass,
                   isOwnMessage
-                    ? 'bg-[var(--bubble-own-bg)] text-[var(--bubble-own-fg)]'
-                    : 'bg-[var(--bubble-incoming-bg)] text-[var(--bubble-incoming-fg)]',
+                    ? 'bubble-own'
+                    : 'bg-[var(--bubble-incoming-bg)] text-[var(--bubble-incoming-fg)] shadow-[var(--shadow-xs)]',
                 ]
                 : 'p-0',
+              props.highlighted ? 'is-highlighted anim-focus' : '',
+              props.citationNumber != null && !props.highlighted ? 'is-cited' : '',
             ]"
           >
+            <!-- Citation badge pinned to the bubble corner (Ask AI context) -->
+            <span
+              v-if="props.citationNumber != null"
+              class="citation-badge anim-pop"
+            >
+              {{ props.citationNumber }}
+            </span>
+
             <!-- Sender Name (monochrome, first message in group) -->
             <div
               v-if="showSenderName && usesBubbleShell"
               class="mb-0.5 text-[12px] leading-tight"
             >
-              <span class="truncate" :class="senderToneClass">{{ message.fromName }}</span>
+              <span class="truncate font-semibold" :style="senderToneStyle">{{ message.fromName }}</span>
             </div>
 
             <!-- Message Body + Inline Compact Meta -->
@@ -338,3 +339,43 @@ const contextMenuItems = computed<ContextMenuActionItem[]>(() => {
     </ContextMenuContent>
   </ContextMenu>
 </template>
+
+<style scoped>
+.bubble {
+  transition:
+    box-shadow 0.4s,
+    transform 0.5s var(--spring);
+}
+
+/* The message a search hit or citation points at: lit, not just marked in the gutter. */
+.bubble.is-highlighted {
+  box-shadow:
+    0 0 0 2px var(--accent-solid),
+    0 0 0 7px var(--accent-soft),
+    0 12px 30px -10px var(--accent-solid);
+}
+
+.bubble.is-cited {
+  box-shadow:
+    0 0 0 1.5px var(--accent-2),
+    0 0 0 6px color-mix(in srgb, var(--accent-2) 16%, transparent);
+}
+
+.citation-badge {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  background: var(--accent-2);
+  box-shadow: 0 0 0 2px var(--surface-canvas);
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+</style>

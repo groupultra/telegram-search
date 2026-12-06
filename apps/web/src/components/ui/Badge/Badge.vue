@@ -38,7 +38,7 @@ const styleClass = computed(() => {
 <template>
   <span
     :class="cn(
-      'inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-[6px] border px-1.5 text-[11px] font-medium leading-none tabular-nums transition-colors',
+      'inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1 rounded-full border px-1.5 text-[11px] font-medium leading-none tabular-nums transition-colors',
       styleClass,
       props.class,
     )"

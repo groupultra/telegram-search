@@ -22,7 +22,7 @@ describe('avatar-tone', () => {
   it('builds CSS variable pairs for background and foreground', () => {
     const style = getAvatarToneStyle('RainbowBird')
 
-    expect(style.backgroundColor).toMatch(/^var\(--avatar-[0-7]-bg\)$/)
+    expect(style.background).toMatch(/^var\(--avatar-[0-7]-bg\)$/)
     expect(style.color).toMatch(/^var\(--avatar-[0-7]-fg\)$/)
   })
 })

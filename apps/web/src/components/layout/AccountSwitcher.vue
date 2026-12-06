@@ -7,6 +7,8 @@ import { useRouter } from 'vue-router'
 
 import { getAvatarToneStyle } from '@/utils/avatar-tone'
 
+import EntityAvatar from '../avatar/EntityAvatar.vue'
+
 import { Button } from '../ui/Button'
 import {
   DropdownMenu,
@@ -74,21 +76,30 @@ function logout() {
 <template>
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
-      <Button
+      <button
         v-if="compact"
         type="button"
-        variant="ghost"
-        size="icon"
-        class="h-8 w-8 rounded-full"
+        class="spring-press h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full hover:ring-2 hover:ring-[var(--accent-ring)]"
         :title="displayName"
+        :aria-label="t('settings.switchAccount')"
       >
+        <EntityAvatar
+          v-if="activeSession?.me?.id"
+          :id="activeSession.me.id"
+          :key="activeSession.me.id"
+          entity="self"
+          :name="displayName"
+          size="sm"
+          class="h-8 w-8"
+        />
         <span
-          class="h-6 w-6 inline-flex items-center justify-center rounded-full text-[11px] font-medium"
+          v-else
+          class="h-8 w-8 inline-flex items-center justify-center rounded-full text-[12px] font-semibold"
           :style="getAvatarToneStyle(displayName)"
         >
           {{ initialLetter }}
         </span>
-      </Button>
+      </button>
 
       <Button
         v-else

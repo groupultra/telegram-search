@@ -17,5 +17,5 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="h-full bg-[var(--surface-panel)]" />
+  <div class="h-full" />
 </template>
