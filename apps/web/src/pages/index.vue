@@ -720,7 +720,8 @@ onBeforeUnmount(() => {
     position: absolute;
     inset: var(--active-top) 20px 20px;
     display: grid;
-    grid-template-columns: minmax(340px, 600px) minmax(0, 1fr);
+    /* Capped for reading on wide screens, proportional on tablets so the conversation sheet keeps a usable width. */
+    grid-template-columns: minmax(0, min(600px, 46%)) minmax(0, 1fr);
     gap: 24px;
     padding: 0;
   }
