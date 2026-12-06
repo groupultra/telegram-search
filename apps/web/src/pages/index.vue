@@ -119,7 +119,7 @@ const displayedQuery = computed({
   },
 })
 
-// Citation number map (platformMessageId -> 1-based index) for hanging gutter markers in Right Folio
+// Citation number map (platformMessageId -> 1-based index) for the citation badges on bubbles in the conversation sheet
 const activeCitationMap = computed<Record<string, number>>(() => {
   if (mode.value !== 'ask' || !activeTarget.value)
     return {}

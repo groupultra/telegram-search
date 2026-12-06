@@ -166,7 +166,7 @@ const currentSyncingChatName = computed(() => {
   return chats.value.find(c => String(c.id) === String(rawId))?.name || `Chat ${rawId}`
 })
 
-// Left Folio filter & ledger
+// Ledger filter (left region)
 const filterOptions = computed(() => {
   const options = [{ value: 'all', label: t('home.modeAll') }]
   for (const folder of folders.value) {
@@ -240,7 +240,7 @@ function getRowPercent(chatId: number, fallbackTotal?: number): number | null {
   return null
 }
 
-// Right Folio run-column summary
+// Run sheet summary (right region)
 const incompleteChatIds = computed(() =>
   filteredChats.value
     .filter((chat) => {
