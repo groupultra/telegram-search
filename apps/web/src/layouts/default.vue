@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
         <IslandStatus class="absolute right-5 top-4 z-30 hidden md:flex" />
         <div
           v-if="!isSearchRoute"
-          class="absolute left-1/2 top-4 z-30 hidden w-[min(520px,calc(100vw-720px))] -translate-x-1/2 min-[1100px]:block"
+          class="absolute left-1/2 top-4 z-30 w-[min(520px,calc(100vw-720px))] hidden min-[1100px]:block -translate-x-1/2"
         >
           <IslandSearch @open="openGlobalSearch()" />
         </div>

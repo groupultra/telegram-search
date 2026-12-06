@@ -310,7 +310,7 @@ function handleReplyKeydown(event: KeyboardEvent) {
 
       <button
         type="button"
-        class="spring-press h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--fg-secondary)] xl:hidden hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)]"
+        class="spring-press h-8 w-8 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--fg-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--fg-primary)] xl:hidden"
         :aria-label="t('chat.chatActions')"
         @click="emit('openMobileMeta')"
       >

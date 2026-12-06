@@ -28,9 +28,6 @@ import { Segmented } from '../ui/Segmented'
 
 type SummaryMode = 'unread' | 'today' | 'last24h'
 
-// Circumference of the r=32 coverage ring in the inspector.
-const COVERAGE_RING_LENGTH = 201
-
 const props = withDefaults(defineProps<{
   routeChatId?: string
   targetMessageId?: string
@@ -40,6 +37,9 @@ const props = withDefaults(defineProps<{
   targetMessageId: undefined,
   targetMessageUuid: undefined,
 })
+
+// Circumference of the r=32 coverage ring in the inspector.
+const COVERAGE_RING_LENGTH = 201
 
 const { t, locale } = useI18n()
 const router = useRouter()

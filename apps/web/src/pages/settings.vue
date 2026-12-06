@@ -448,7 +448,6 @@ function logout() {
     <div class="grid grid-cols-1 mx-auto h-full max-w-[1680px] overflow-hidden md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px] md:gap-5 md:px-5 md:pb-5">
       <!-- LEFT: section index + account & version anchored at the bottom -->
       <aside class="flex flex-col overflow-hidden">
-
         <!-- Section index (horizontal on mobile, clean shadcn sidebar nav on desktop) -->
         <div class="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto px-4 py-2.5 md:flex-1 md:flex-col md:items-stretch md:gap-1 md:px-0 md:pt-1">
           <Button

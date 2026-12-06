@@ -30,7 +30,6 @@ const segOptions = [
 
 <template>
   <div class="h-full flex flex-col overflow-hidden">
-
     <div class="flex-1 overflow-y-auto px-6 py-2">
       <div class="mx-auto max-w-3xl divide-y divide-[var(--border-subtle)]">
         <div class="flex items-center gap-3 pb-6 pt-3">

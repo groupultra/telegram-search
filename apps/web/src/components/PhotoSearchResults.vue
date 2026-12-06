@@ -122,7 +122,7 @@ onUnmounted(() => {
       v-for="(photo, index) in processedPhotos"
       :key="photo.id"
       type="button"
-      class="photo-tile anim-rise group h-[104px] !mb-0 w-[138px] shrink-0"
+      class="photo-tile is-strip anim-rise group"
       :style="{ '--i': index }"
       :title="photo.chatName || undefined"
       @click="navigateToPhoto(photo)"
@@ -252,6 +252,13 @@ onUnmounted(() => {
   transition:
     transform 0.5s var(--spring),
     box-shadow 0.3s;
+}
+
+.photo-tile.is-strip {
+  flex: none;
+  width: 138px;
+  height: 104px;
+  margin-bottom: 0;
 }
 
 .photo-tile:hover {
