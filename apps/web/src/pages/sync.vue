@@ -579,6 +579,12 @@ onMounted(() => {
             <p class="mt-1 text-[13px] text-[var(--fg-tertiary)] tabular-nums">
               {{ liveProcessedMessages.toLocaleString() }} / {{ selectedTotalMessages.toLocaleString() }}
             </p>
+            <p class="mt-3 max-w-md text-[13px] text-[var(--fg-tertiary)]">
+              {{ t('sync.cancelPreservesProgress') }}
+            </p>
+            <p class="mt-1 max-w-md text-[13px] text-[var(--fg-tertiary)]">
+              {{ t('sync.backgroundContinues') }}
+            </p>
           </div>
 
           <Button

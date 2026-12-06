@@ -363,6 +363,8 @@
   },
   "sync": {
     "cancel": "Cancel",
+    "cancelPreservesProgress": "Cancelling keeps messages already saved and preserves their progress.",
+    "backgroundContinues": "You can close this page; syncing continues in the background.",
     "chatSyncCompleted": "Sync for this chat is completed",
     "chatSyncingWithProgress": "Syncing this chat... {progress}%",
     "chatTaskCancelled": "Sync for this chat was cancelled",

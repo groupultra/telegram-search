@@ -363,6 +363,8 @@
   },
   "sync": {
     "cancel": "취소",
+    "cancelPreservesProgress": "동기화를 취소해도 이미 저장된 메시지와 진행 상황은 유지됩니다.",
+    "backgroundContinues": "이 페이지를 닫아도 동기화는 백그라운드에서 계속됩니다.",
     "chatSyncCompleted": "이 채팅의 동기화가 완료되었습니다",
     "chatSyncingWithProgress": "이 채팅을 동기화하는 중... {progress}%",
     "chatTaskCancelled": "이 채팅의 동기화가 취소되었습니다",
