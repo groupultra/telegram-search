@@ -1,5 +1,4 @@
 import type { ReadMessageMediaInput } from '@tg-search/protocol'
-import type { TelegramClient } from 'teleproto'
 
 import type { CoreDB } from '../db'
 import type { Models } from '../models'
@@ -46,7 +45,7 @@ describe('telegram attachment source', () => {
     const bytes = Buffer.from(Array.from({ length: size }, (_, index) => index % 251))
     const f = fixture('42', size)
     const requests: Array<{ offset: number, limit: number }> = []
-    const realClient = new TelegramClient(new StringSession(''), 1, 'hash')
+    const realClient = new TelegramClient(new StringSession(''), 1, 'hash', {})
     const client = Object.assign(realClient, {
       getMessages: f.getMessages,
       iterDownload(

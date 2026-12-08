@@ -131,7 +131,7 @@ describe('application raw media boundaries', () => {
     const runtime = createTelegramApplicationRuntime(harness)
     expect(await runtime.downloadMessageMedia({ ...input, maxBytes: harness.bytes.length })).toEqual({ ok: true, data: { fileId: '10', type: 'document', size: harness.bytes.length, mimeType: 'application/octet-stream', fileName: 'fixture.bin', bytes: new Uint8Array(harness.bytes) } })
     expect(harness.getMessages).toHaveBeenCalledOnce()
-    expect(harness.iterDownload.mock.calls.map(([range]) => [range.offset!.toJSNumber(), range.chunkSize])).toEqual([[0, MEDIA_CHUNK_BYTES], [MEDIA_CHUNK_BYTES, 13]])
+    expect(harness.iterDownload.mock.calls.map(([, range]) => [typeof range?.offset === 'number' ? range.offset : range?.offset?.toJSNumber(), range?.limit])).toEqual([[0, MEDIA_CHUNK_BYTES], [MEDIA_CHUNK_BYTES, 13]])
     expect(harness.close).toHaveBeenCalledTimes(2)
   })
 
