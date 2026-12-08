@@ -2,12 +2,12 @@ import type { Logger } from '@guiiai/logg'
 
 import type { CoreContext } from '../context'
 
-import { Api } from 'telegram'
-import { DeletedMessage, DeletedMessageEvent } from 'telegram/events/DeletedMessage'
-import { EditedMessage, EditedMessageEvent } from 'telegram/events/EditedMessage'
-import { NewMessage, NewMessageEvent } from 'telegram/events/NewMessage'
-import { Raw } from 'telegram/events/Raw'
-import { UpdateConnectionState } from 'telegram/network'
+import { Api } from 'teleproto'
+import { DeletedMessage, DeletedMessageEvent } from 'teleproto/events/DeletedMessage'
+import { EditedMessage, EditedMessageEvent } from 'teleproto/events/EditedMessage'
+import { NewMessage, NewMessageEvent } from 'teleproto/events/NewMessage'
+import { Raw } from 'teleproto/events/Raw'
+import { UpdateConnectionState } from 'teleproto/network'
 
 import { CoreEventType } from '../types/events'
 

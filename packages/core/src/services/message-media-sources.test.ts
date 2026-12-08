@@ -1,5 +1,5 @@
 import type { ReadMessageMediaInput } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { CoreDB } from '../db'
 import type { Models } from '../models'
@@ -9,8 +9,8 @@ import { Buffer } from 'node:buffer'
 import bigInt from 'big-integer'
 
 import { Ok } from '@unbird/result'
-import { Api } from 'telegram'
-import { iterDownload } from 'telegram/client/downloads.js'
+import { Api } from 'teleproto'
+import { iterDownload } from 'teleproto/client/downloads.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { withReadOperation } from '../application/read-operation'
@@ -130,6 +130,24 @@ describe('telegram attachment source', () => {
     f.getMessages.mockResolvedValue([message])
     await expect(f.resolve(input)).rejects.toThrow('Attachment size cannot be verified')
     expect(f.iterDownload).not.toHaveBeenCalled()
+  })
+
+  it('resolves photos and documents embedded inside a Telegram rich message by mediaIndex', async () => {
+    const f = fixture()
+    const photo = new Api.Photo({ id: bigInt(301), accessHash: bigInt(302), fileReference: Buffer.alloc(0), date: 1, dcId: 1, sizes: [new Api.PhotoSize({ type: 'x', w: 10, h: 10, size: 42 })] })
+    const document = new Api.Document({ id: bigInt(401), accessHash: bigInt(402), fileReference: Buffer.alloc(0), date: 1, mimeType: 'application/pdf', size: bigInt(88), dcId: 1, attributes: [new Api.DocumentAttributeFilename({ fileName: 'report.pdf' })] })
+    const message = new Api.Message({
+      id: 7,
+      peerId: new Api.PeerChannel({ channelId: bigInt(42) }),
+      date: 1,
+      message: '',
+      richMessage: new Api.RichMessage({ blocks: [], photos: [photo], documents: [document] }),
+    })
+    f.getMessages.mockResolvedValue([message])
+
+    expect(await f.resolve({ ...input, mediaIndex: 0 })).toMatchObject({ fileId: '301', type: 'photo', size: 42, mimeType: 'image/jpeg' })
+    expect(await f.resolve({ ...input, mediaIndex: 1 })).toMatchObject({ fileId: '401', type: 'document', size: 88, fileName: 'report.pdf', mimeType: 'application/pdf' })
+    expect(await f.resolve({ ...input, mediaIndex: 2 })).toBeUndefined()
   })
 })
 

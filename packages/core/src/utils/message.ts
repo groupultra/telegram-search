@@ -6,10 +6,11 @@ import type { CoreMessage, CoreMessageForward, CoreMessageReply } from '../types
 import bigInt from 'big-integer'
 
 import { Err, Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { v4 as uuidv4 } from 'uuid'
 
 import { parseMediaId, parseMediaType } from './media'
+import { extractMessageContent, extractRichMessageMedia, extractRichQuoteText } from './rich-message'
 
 /**
  * Chat ID used by `CoreMessage.chatId` for a Telegram peer.
@@ -55,7 +56,6 @@ export function convertToCoreMessage(message: Api.Message): Result<CoreMessage> 
 
   const messageId = String(message.id)
   const fromId = String(senderId?.toJSNumber())
-  const content = message.message
 
   // Get forward info
   const forward: CoreMessageForward = {
@@ -71,22 +71,34 @@ export function convertToCoreMessage(message: Api.Message): Result<CoreMessage> 
     postAuthor: message.fwdFrom?.postAuthor,
   }
 
+  const replyHeader = message.replyTo instanceof Api.MessageReplyHeader ? message.replyTo : undefined
+  const replyStoryHeader = message.replyTo instanceof Api.MessageReplyStoryHeader ? message.replyTo : undefined
+
   // Get reply info
   const reply: CoreMessageReply = {
     isReply: !!message.replyTo,
-    replyToId: message.replyTo?.replyToMsgId?.toString(),
+    replyToId: replyHeader?.replyToMsgId?.toString(),
     replyToName: undefined, // Needs async user lookup
   }
 
   // Waiting for media resolver to fetch media (no raw Telegram types attached)
   const media: CoreMessageMedia[] = []
+  const seenMediaIds = new Set<string>()
   if (message.media) {
+    const platformId = parseMediaId(message.media)
+    if (platformId)
+      seenMediaIds.add(platformId)
     media.push({
       messageUUID,
       type: parseMediaType(message.media),
-      platformId: parseMediaId(message.media),
+      platformId,
     } as CoreMessageMedia)
   }
+  media.push(...extractRichMessageMedia(message.richMessage, messageUUID, seenMediaIds))
+
+  const content = extractMessageContent(message, media.length > 0)
+  const quoteText = replyHeader?.quoteText ?? extractRichQuoteText(replyHeader?.quoteRich)
+  const replyPeer = replyHeader?.replyToPeerId ?? replyStoryHeader?.peer
 
   return Ok(
     {
@@ -100,21 +112,21 @@ export function convertToCoreMessage(message: Api.Message): Result<CoreMessage> 
       media,
       reply,
       telegramMetadata: {
-        replyToChatId: message.replyTo?.replyToPeerId instanceof Api.PeerChannel
-          ? message.replyTo.replyToPeerId.channelId.toString()
-          : message.replyTo?.replyToPeerId instanceof Api.PeerChat
-            ? message.replyTo.replyToPeerId.chatId.toString()
-            : message.replyTo?.replyToPeerId instanceof Api.PeerUser
-              ? message.replyTo.replyToPeerId.userId.toString()
+        replyToChatId: replyPeer instanceof Api.PeerChannel
+          ? replyPeer.channelId.toString()
+          : replyPeer instanceof Api.PeerChat
+            ? replyPeer.chatId.toString()
+            : replyPeer instanceof Api.PeerUser
+              ? replyPeer.userId.toString()
               : undefined,
-        replyToTopId: message.replyTo?.replyToTopId?.toString(),
-        forumTopic: message.replyTo?.forumTopic,
-        quote: message.replyTo?.quoteText === undefined
+        replyToTopId: replyHeader?.replyToTopId?.toString(),
+        forumTopic: replyHeader?.forumTopic,
+        quote: quoteText === undefined
           ? undefined
           : {
-              text: message.replyTo.quoteText,
-              offset: message.replyTo.quoteOffset,
-              manual: message.replyTo.quote,
+              text: quoteText,
+              offset: replyHeader?.quoteOffset,
+              manual: replyHeader?.quote,
             },
         groupedId: message.groupedId?.toString(),
         editedAt: message.editDate,

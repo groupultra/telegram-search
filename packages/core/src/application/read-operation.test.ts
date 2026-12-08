@@ -1,5 +1,5 @@
-import { Api } from 'telegram'
-import { invoke as invokeGramJs } from 'telegram/client/users'
+import { Api } from 'teleproto'
+import { invoke as invokeGramJs } from 'teleproto/client/users'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { withReadOperation } from './read-operation'

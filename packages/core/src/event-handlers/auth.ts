@@ -3,7 +3,7 @@ import type { Logger } from '@guiiai/logg'
 import type { CoreContext } from '../context'
 import type { ConnectionService } from '../services'
 
-import { StringSession } from 'telegram/sessions'
+import { StringSession } from 'teleproto/sessions'
 
 import { CoreEventType } from '../types/events'
 

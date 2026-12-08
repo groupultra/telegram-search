@@ -1,16 +1,16 @@
 import type { Logger } from '@guiiai/logg'
 import type { ProxyConfig } from '@tg-search/common'
 import type { Result } from '@unbird/result'
-import type { ProxyInterface } from 'telegram/network/connection/TCPMTProxy'
+import type { ProxyInterface } from 'teleproto/network/connection/TCPMTProxy'
 
 import type { CoreContext } from '../context'
 
 import { isBrowser, parseProxyUrl } from '@tg-search/common'
 import { Err, Ok } from '@unbird/result'
-import { Api, TelegramClient } from 'telegram'
-import { RPCError } from 'telegram/errors'
-import { ConnectionTCPObfuscated } from 'telegram/network'
-import { StringSession } from 'telegram/sessions'
+import { Api, TelegramClient } from 'teleproto'
+import { RPCError } from 'teleproto/errors'
+import { ConnectionTCPObfuscated } from 'teleproto/network'
+import { StringSession } from 'teleproto/sessions'
 
 import { CoreEventType } from '../types/events'
 import { waitForEvent } from '../utils/promise'
@@ -79,13 +79,6 @@ export function createConnectionService(ctx: CoreContext, logger: Logger, option
       logger.withFields({ proxy: toProxyLogSummary(proxy) }).verbose('Using proxy')
     }
 
-    let useWSS = true
-
-    // Use node and proxy
-    if (!isBrowser() && proxy) {
-      useWSS = false
-    }
-
     if (!session) {
       session = new StringSession()
     }
@@ -101,7 +94,6 @@ export function createConnectionService(ctx: CoreContext, logger: Logger, option
       {
         connectionRetries: 3,
         retryDelay: 10000,
-        useWSS,
         proxy: isBrowser() ? undefined : proxy,
         connection: ConnectionTCPObfuscated,
       },

@@ -1,7 +1,7 @@
 import type { Logger } from '@guiiai/logg'
 import type { ReadMessageMediaInput } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
-import type { Dialog } from 'telegram/tl/custom/dialog'
+import type { TelegramClient } from 'teleproto'
+import type { Dialog } from 'teleproto/tl/custom/dialog'
 
 import type { CoreContext } from '../context'
 import type { Models } from '../models'
@@ -14,7 +14,7 @@ import bigInt from 'big-integer'
 
 import { MEDIA_CHUNK_BYTES, remoteMethods, remoteResultSchema } from '@tg-search/protocol'
 import { Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { safeParse } from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 

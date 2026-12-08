@@ -4,7 +4,7 @@ import type { CoreContext } from '../context'
 import type { MessageService } from '../services'
 import type { CoreMessage } from '../types/message'
 
-import { Api } from 'telegram/tl'
+import { Api } from 'teleproto/tl'
 import { v4 as uuidv4 } from 'uuid'
 
 import { CoreEventType } from '../types/events'

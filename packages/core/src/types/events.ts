@@ -1,6 +1,6 @@
 import type { CorePagination } from '@tg-search/common'
 import type { EventEmitter } from 'eventemitter3'
-import type { Api } from 'telegram'
+import type { Api } from 'teleproto'
 
 import type { AccountSettings, MessageProcessSource } from './account-settings'
 import type { CoreChatFolder, CoreDialog, DialogType } from './dialog'

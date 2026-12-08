@@ -1,5 +1,5 @@
 import type { ReadMessageMediaInput } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { ReadOperationScope } from '../application/read-operation'
 import type { CoreDB } from '../db'
@@ -9,8 +9,9 @@ import type { ResolvedMessageMedia } from './message-media'
 
 import bigInt from 'big-integer'
 
-import { Api, utils } from 'telegram'
+import { Api, utils } from 'teleproto'
 
+import { extractMessageMediaTargets } from '../utils/rich-message'
 import { MessageMediaError } from './message-media'
 
 /** Fetches one message before downloading, so callers cannot supply arbitrary Telegram file references. */
@@ -21,7 +22,7 @@ export function createTelegramMessageMediaSource(
 ) {
   return async (input: ReadMessageMediaInput, signal?: AbortSignal): Promise<ResolvedMessageMedia | undefined> => {
     signal?.throwIfAborted()
-    if (input.mediaIndex !== 0)
+    if (input.mediaIndex < 0)
       return undefined
     const peer = await (scope ? scope.telegram(client, () => getInputPeer(input.chatId)) : getInputPeer(input.chatId))
     signal?.throwIfAborted()
@@ -38,7 +39,9 @@ export function createTelegramMessageMediaSource(
     if (actualChatId !== input.chatId || message.id.toString() !== input.messageId)
       return undefined
 
-    const media = message.media
+    const media = extractMessageMediaTargets(message)[input.mediaIndex]
+    if (!media)
+      return undefined
     if (!(media instanceof Api.MessageMediaDocument) && !(media instanceof Api.MessageMediaPhoto))
       throw new MessageMediaError('MEDIA_UNSUPPORTED', 'Only photo and document attachments can be downloaded')
     let fileId: string

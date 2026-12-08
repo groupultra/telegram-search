@@ -1,4 +1,4 @@
-import type { Api } from 'telegram'
+import type { Api } from 'teleproto'
 
 import type { JoinedChatType } from '../schemas/joined-chats'
 import type { CapabilitiesConfig, CapabilityPolicy, MessageProcessSource } from '../types/account-settings'

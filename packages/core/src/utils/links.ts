@@ -1,6 +1,6 @@
 import type { ProcessedCoreMessage } from '../types/message'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 // Keep crawl cost and embedding input bounded for link-heavy messages.
 export const MAX_LINKS_PER_MESSAGE = 3

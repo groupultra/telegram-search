@@ -6,7 +6,7 @@ import type { EntityService } from './entity'
 
 import { withSpan } from '@tg-search/observability'
 import { Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 export type MessageService = ReturnType<typeof createMessageService>
 
