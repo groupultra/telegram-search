@@ -1,4 +1,4 @@
-import { LogLevel } from 'telegram/extensions/Logger.js'
+import { LogLevel } from 'teleproto/extensions/Logger.js'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createGramJsStderrLogger } from './gramjs-logger'

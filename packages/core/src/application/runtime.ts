@@ -27,7 +27,7 @@ import type {
   SyncInput,
   SyncUpdate,
 } from '@tg-search/protocol'
-import type { Dialog } from 'telegram/tl/custom/dialog'
+import type { Dialog } from 'teleproto/tl/custom/dialog'
 
 import type { CoreContext } from '../context'
 import type { Models } from '../models'
@@ -40,7 +40,7 @@ import type { ReadOperationOptions, ReadOperationScope } from './read-operation'
 
 import { useLogger } from '@guiiai/logg'
 import { isBrowser } from '@tg-search/common'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { v4 as uuidv4 } from 'uuid'
 
 import { createJiebaResolver } from '../message-resolvers/jieba-resolver'

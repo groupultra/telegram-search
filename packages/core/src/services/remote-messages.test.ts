@@ -1,8 +1,8 @@
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import bigInt from 'big-integer'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createRemoteMessagesService } from './remote-messages'

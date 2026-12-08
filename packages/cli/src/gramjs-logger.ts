@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { Logger, LogLevel } from 'telegram/extensions/Logger.js'
+import { Logger, LogLevel } from 'teleproto/extensions/Logger.js'
 
 interface TextWriter {
   write: (text: string) => unknown

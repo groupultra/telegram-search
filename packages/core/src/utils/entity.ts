@@ -1,10 +1,10 @@
 import type { Result } from '@unbird/result'
-import type { Entity } from 'telegram/define'
+import type { Entity } from 'teleproto/define'
 
 import type { CoreEntity } from '../types/events'
 
 import { Err, Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 export function resolveEntity(entity: Entity): Result<CoreEntity> {
   if (entity instanceof Api.User) {

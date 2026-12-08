@@ -1,7 +1,7 @@
 import type { Logger } from '@guiiai/logg'
 import type { ReadMessageMediaInput } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
-import type { Dialog } from 'telegram/tl/custom/dialog'
+import type { TelegramClient } from 'teleproto'
+import type { Dialog } from 'teleproto/tl/custom/dialog'
 
 import type { CoreContext } from '../context'
 import type { Models } from '../models'
@@ -14,7 +14,7 @@ import bigInt from 'big-integer'
 
 import { MEDIA_CHUNK_BYTES, remoteMethods, remoteResultSchema } from '@tg-search/protocol'
 import { Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { safeParse } from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -102,11 +102,13 @@ function createMediaHarness(size = 8) {
   const message = new Api.Message({ id: 7, peerId: new Api.PeerChannel({ channelId: bigInt(42) }), date: 1, message: '', media: new Api.MessageMediaDocument({ document }) })
   const harness = createHarness([message])
   const close = vi.fn(async () => {})
-  const iterDownload = vi.fn((parameters: Parameters<TelegramClient['iterDownload']>[0]) => ({
+  const iterDownload = vi.fn((_file: Parameters<TelegramClient['iterDownload']>[0], parameters?: Parameters<TelegramClient['iterDownload']>[1]) => ({
     close,
     async* [Symbol.asyncIterator]() {
-      const offset = parameters.offset!.toJSNumber()
-      yield bytes.subarray(offset, offset + parameters.chunkSize!)
+      const rawOffset = parameters?.offset ?? 0
+      const offset = typeof rawOffset === 'number' ? rawOffset : rawOffset.toJSNumber()
+      const limit = parameters?.limit ?? bytes.byteLength
+      yield bytes.subarray(offset, offset + limit)
     },
   }))
   Object.assign(harness.client, { iterDownload })
@@ -129,7 +131,7 @@ describe('application raw media boundaries', () => {
     const runtime = createTelegramApplicationRuntime(harness)
     expect(await runtime.downloadMessageMedia({ ...input, maxBytes: harness.bytes.length })).toEqual({ ok: true, data: { fileId: '10', type: 'document', size: harness.bytes.length, mimeType: 'application/octet-stream', fileName: 'fixture.bin', bytes: new Uint8Array(harness.bytes) } })
     expect(harness.getMessages).toHaveBeenCalledOnce()
-    expect(harness.iterDownload.mock.calls.map(([range]) => [range.offset!.toJSNumber(), range.chunkSize])).toEqual([[0, MEDIA_CHUNK_BYTES], [MEDIA_CHUNK_BYTES, 13]])
+    expect(harness.iterDownload.mock.calls.map(([, range]) => [typeof range?.offset === 'number' ? range.offset : range?.offset?.toJSNumber(), range?.limit])).toEqual([[0, MEDIA_CHUNK_BYTES], [MEDIA_CHUNK_BYTES, 13]])
     expect(harness.close).toHaveBeenCalledTimes(2)
   })
 

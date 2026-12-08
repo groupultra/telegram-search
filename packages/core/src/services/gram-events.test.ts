@@ -1,6 +1,6 @@
 import { EventEmitter } from 'eventemitter3'
-import { Raw } from 'telegram/events/Raw'
-import { UpdateConnectionState } from 'telegram/network'
+import { Raw } from 'teleproto/events/Raw'
+import { UpdateConnectionState } from 'teleproto/network'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CoreEventType } from '../types/events'

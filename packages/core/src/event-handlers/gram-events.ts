@@ -6,7 +6,7 @@ import type { ChatMessageModels } from '../models/chat-message'
 import type { ChatModels } from '../models/chats'
 import type { GramEventsService } from '../services/gram-events'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 import { CoreEventType } from '../types/events'
 

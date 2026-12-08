@@ -1,6 +1,6 @@
 import type { Logger } from '@guiiai/logg'
 import type { Result } from '@unbird/result'
-import type { EntityLike } from 'telegram/define'
+import type { EntityLike } from 'teleproto/define'
 
 import type { CoreContext } from '../context'
 import type { ChatMessageStatsModels, ChatModels } from '../models'
@@ -12,7 +12,7 @@ import bigInt from 'big-integer'
 import { usePagination } from '@tg-search/common'
 import { withSpan } from '@tg-search/observability'
 import { Err, Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 import { MESSAGE_PROCESS_BATCH_SIZE, TELEGRAM_HISTORY_INTERVAL_MS } from '../constants'
 import { CoreEventType } from '../types/events'

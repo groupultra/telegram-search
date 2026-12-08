@@ -1,5 +1,5 @@
 import type { Logger } from '@guiiai/logg'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { MessageResolver, MessageResolverOpts } from '.'
 import type { CoreContext } from '../context'
@@ -14,7 +14,7 @@ import { Buffer } from 'buffer'
 
 import { newQueue } from '@henrygd/queue'
 import { fileTypeFromBuffer } from 'file-type'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { v4 as uuidv4 } from 'uuid'
 
 import { MEDIA_DOWNLOAD_CONCURRENCY } from '../constants'

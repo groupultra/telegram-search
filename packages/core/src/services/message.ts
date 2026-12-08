@@ -6,7 +6,7 @@ import type { EntityService } from './entity'
 
 import { withSpan } from '@tg-search/observability'
 import { Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 export type MessageService = ReturnType<typeof createMessageService>
 
@@ -115,7 +115,7 @@ export function createMessageService(ctx: CoreContext, logger: Logger, entitySer
 
       const peerDialogs = await ctx.getClient().invoke(
         new Api.messages.GetPeerDialogs({
-          peers: [new Api.InputDialogPeer({ peer })],
+          peers: [new Api.InputDialogPeer({ peer }) as unknown as Api.TypeEntityLike],
         }),
       )
 
@@ -269,7 +269,7 @@ export function createMessageService(ctx: CoreContext, logger: Logger, entitySer
         if (!maxId) {
           const peerDialogs = await ctx.getClient().invoke(
             new Api.messages.GetPeerDialogs({
-              peers: [new Api.InputDialogPeer({ peer })],
+              peers: [new Api.InputDialogPeer({ peer }) as unknown as Api.TypeEntityLike],
             }),
           )
 

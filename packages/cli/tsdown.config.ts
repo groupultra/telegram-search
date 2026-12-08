@@ -15,7 +15,7 @@ export default defineConfig({
   ],
   noExternal: [
     /^@tg-search\//,
-    /^telegram(?:\/|$)/,
+    /^teleproto(?:\/|$)/,
   ],
   // NOTICE: GramJS bundles store2, which probes browser storage globals at import
   // time. Mark them unavailable in this Node-only bundle so Node 25+ does not

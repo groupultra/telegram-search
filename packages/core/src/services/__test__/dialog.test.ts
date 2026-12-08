@@ -6,7 +6,7 @@ import bigInt from 'big-integer'
 
 import { useLogger } from '@guiiai/logg'
 import { Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createDialogService } from '../dialog'
@@ -66,6 +66,7 @@ function makeDialog(userId: number, msgId: number) {
     unreadCount: 0,
     unreadMentionsCount: 0,
     unreadReactionsCount: 0,
+    unreadPollVotesCount: 0,
     notifySettings: new Api.PeerNotifySettings({}),
   })
 }

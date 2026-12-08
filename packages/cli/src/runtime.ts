@@ -1,5 +1,5 @@
 import type { Logger } from '@guiiai/logg'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { ProfilePaths } from './profile'
 
@@ -29,8 +29,8 @@ import {
   statsContracts,
   syncContracts,
 } from '@tg-search/protocol'
-import { TelegramClient as GramJsClient } from 'telegram'
-import { StringSession } from 'telegram/sessions/index.js'
+import { TelegramClient as GramJsClient } from 'teleproto'
+import { StringSession } from 'teleproto/sessions/index.js'
 
 import { closeOwnedTelegramClient } from './auth-support'
 import { runtimeBuildInfo } from './build-info'

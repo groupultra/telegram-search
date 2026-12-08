@@ -4,7 +4,7 @@ import type { CoreUserEntity, FromCoreEvent, ToCoreEvent } from '../../types/eve
 import bigInt from 'big-integer'
 
 import { useLogger } from '@guiiai/logg'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createMessageService } from '../message'

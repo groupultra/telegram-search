@@ -1,5 +1,5 @@
-import { Api } from 'telegram'
-import { invoke as invokeGramJs } from 'telegram/client/users'
+import { Api } from 'teleproto'
+import { invoke as invokeGramJs } from 'teleproto/client/users'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { withReadOperation } from './read-operation'
@@ -19,6 +19,7 @@ describe('read operation lifetime (issue #682)', () => {
       _sender: { userDisconnected: false, addStateToQueue: (state: typeof pending) => { pending = state } },
       _connectedDeferred: { promise: Promise.resolve() },
       _requestRetries: 1,
+      updates: { authorizationError: undefined },
     } as unknown as Parameters<typeof invokeGramJs>[0]
     const controller = new AbortController()
     const sdk = invokeGramJs(fakeClient, new Api.updates.GetState())
