@@ -71,8 +71,9 @@ export function convertToCoreMessage(message: Api.Message): Result<CoreMessage> 
     postAuthor: message.fwdFrom?.postAuthor,
   }
 
-  const replyHeader = message.replyTo instanceof Api.MessageReplyHeader ? message.replyTo : undefined
-  const replyStoryHeader = message.replyTo instanceof Api.MessageReplyStoryHeader ? message.replyTo : undefined
+  const rawReplyTo: unknown = message.replyTo
+  const replyHeader = rawReplyTo instanceof Api.MessageReplyHeader ? rawReplyTo : undefined
+  const replyStoryHeader = rawReplyTo instanceof Api.MessageReplyStoryHeader ? rawReplyTo : undefined
 
   // Get reply info
   const reply: CoreMessageReply = {

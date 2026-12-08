@@ -275,7 +275,7 @@ export function createDialogService(ctx: CoreContext, logger: Logger, userModels
       }
 
       for (const dialog of result.dialogs) {
-        if (dialog instanceof Api.DialogFolder) {
+        if (!(dialog instanceof Api.Dialog)) {
           continue
         }
         const peerId = utils.getPeerId(dialog.peer)
@@ -313,7 +313,7 @@ export function createDialogService(ctx: CoreContext, logger: Logger, userModels
       let nextOffsetDate: number | undefined
       let nextOffsetPeer: Api.TypeInputPeer | undefined
       for (const dialog of [...result.dialogs].reverse()) {
-        if (dialog instanceof Api.DialogFolder) {
+        if (!(dialog instanceof Api.Dialog)) {
           continue
         }
         const message = messages.get(dialogMessageKey(dialog.peer, dialog.topMessage))

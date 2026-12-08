@@ -26,12 +26,12 @@ export function createConnectionService(ctx: CoreContext, logger: Logger, option
 
   function toProxyLogSummary(proxy: ProxyInterface) {
     return {
-      ip: proxy.ip,
-      port: proxy.port,
+      ip: 'ip' in proxy ? proxy.ip : undefined,
+      port: 'port' in proxy ? proxy.port : undefined,
       socksType: 'socksType' in proxy ? proxy.socksType : undefined,
       isMTProxy: !!('MTProxy' in proxy && proxy.MTProxy),
       hasAuth: !!(('username' in proxy && proxy.username) || ('password' in proxy && proxy.password) || ('secret' in proxy && proxy.secret)),
-      timeout: proxy.timeout,
+      timeout: 'timeout' in proxy ? proxy.timeout : undefined,
     }
   }
 

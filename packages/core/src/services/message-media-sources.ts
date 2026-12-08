@@ -72,26 +72,47 @@ export function createTelegramMessageMediaSource(
       size: file.size.toJSNumber(),
       async read(offset, length, readSignal) {
         readSignal?.throwIfAborted()
-        const iterator = client.iterDownload({
-          file: file.location,
+        // Telegram limits must divide 1 MiB. Keeping requestSize a power of two
+        // up to 1 MiB keeps each upstream request within one Telegram block.
+        const requestSize = Math.max(4096, Math.min(1024 * 1024, 2 ** Math.ceil(Math.log2(Math.max(1, length)))))
+        const iterator = client.iterDownload(file.location, {
           dcId: file.dcId,
-          fileSize: file.size,
           offset: bigInt(offset),
-          limit: 1,
-          chunkSize: length,
-          // Telegram limits must divide 1 MiB. GramJS aligns offsets to this size,
-          // so a power of two also keeps each upstream request within one 1 MiB block.
-          requestSize: Math.max(4096, 2 ** Math.ceil(Math.log2(length))),
-          msgData: [peer, message.id],
+          limit: length,
+          requestSize,
+          signal: readSignal,
         })
         try {
-          const next = () => iterator[Symbol.asyncIterator]().next()
-          const result = await (scope ? scope.telegram(client, next) : next())
-          readSignal?.throwIfAborted()
-          return result.done ? new Uint8Array() : new Uint8Array(result.value).subarray(0, length)
+          const chunks: Uint8Array[] = []
+          let received = 0
+          while (received < length) {
+            const next = () => iterator[Symbol.asyncIterator]().next()
+            const result = await (scope ? scope.telegram(client, next) : next())
+            readSignal?.throwIfAborted()
+            if (result.done)
+              break
+            const remaining = length - received
+            const slice = new Uint8Array(result.value).subarray(0, remaining)
+            chunks.push(slice)
+            received += slice.byteLength
+          }
+          if (chunks.length === 0)
+            return new Uint8Array()
+          if (chunks.length === 1)
+            return chunks[0]!
+          const merged = new Uint8Array(received)
+          let cursor = 0
+          for (const chunk of chunks) {
+            merged.set(chunk, cursor)
+            cursor += chunk.byteLength
+          }
+          return merged
         }
         finally {
-          await iterator.close()
+          if ('close' in iterator && typeof iterator.close === 'function')
+            await iterator.close()
+          else
+            await iterator.return?.()
         }
       },
     }

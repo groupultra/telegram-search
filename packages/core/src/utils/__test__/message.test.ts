@@ -7,8 +7,11 @@ import { describe, expect, it } from 'vitest'
 
 import { convertToCoreMessage } from '../message'
 
-function createBaseMessage(overrides: Partial<ConstructorParameters<typeof Api.Message>[0]> = {}) {
-  return new Api.Message({
+function createBaseMessage(
+  overrides: Partial<ConstructorParameters<typeof Api.Message>[0]> = {},
+  richMessage?: Api.TypeRichMessage,
+) {
+  const message = new Api.Message({
     id: 10,
     peerId: new Api.PeerChannel({ channelId: bigInt(42) }),
     fromId: new Api.PeerUser({ userId: bigInt(8) }),
@@ -16,6 +19,9 @@ function createBaseMessage(overrides: Partial<ConstructorParameters<typeof Api.M
     message: '',
     ...overrides,
   })
+  if (richMessage)
+    message.richMessage = richMessage
+  return message
 }
 
 describe('convertToCoreMessage rich message support', () => {
@@ -56,7 +62,7 @@ describe('convertToCoreMessage rich message support', () => {
       documents: [doc],
     })
 
-    const result = convertToCoreMessage(createBaseMessage({ richMessage })).unwrap()
+    const result = convertToCoreMessage(createBaseMessage({}, richMessage)).unwrap()
 
     expect(result.content).toContain('Daily Ops Report')
     expect(result.content).toContain('Reply success rate: 61.2%')
@@ -69,12 +75,12 @@ describe('convertToCoreMessage rich message support', () => {
   it('does not silently store empty content when a rich message has no extractable text or media', () => {
     // Regression: an unextractable rich message silently became an empty string.
     const richMessage = new Api.RichMessage({
-      blocks: [new Api.PageBlockDivider()],
+      blocks: [new Api.PageBlockUnsupported()],
       photos: [],
       documents: [],
     })
 
-    const result = convertToCoreMessage(createBaseMessage({ richMessage })).unwrap()
+    const result = convertToCoreMessage(createBaseMessage({}, richMessage)).unwrap()
 
     expect(result.content).toBe('[Rich message — text content could not be extracted]')
   })
@@ -102,6 +108,7 @@ describe('convertToCoreMessage rich message support', () => {
   it('extracts poll questions and options when message text is empty', () => {
     const poll = new Api.Poll({
       id: bigInt(77),
+      hash: bigInt(0),
       question: new Api.TextWithEntities({ text: 'Deploy today?', entities: [] }),
       answers: [
         new Api.PollAnswer({

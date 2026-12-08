@@ -102,11 +102,13 @@ function createMediaHarness(size = 8) {
   const message = new Api.Message({ id: 7, peerId: new Api.PeerChannel({ channelId: bigInt(42) }), date: 1, message: '', media: new Api.MessageMediaDocument({ document }) })
   const harness = createHarness([message])
   const close = vi.fn(async () => {})
-  const iterDownload = vi.fn((parameters: Parameters<TelegramClient['iterDownload']>[0]) => ({
+  const iterDownload = vi.fn((_file: Parameters<TelegramClient['iterDownload']>[0], parameters?: Parameters<TelegramClient['iterDownload']>[1]) => ({
     close,
     async* [Symbol.asyncIterator]() {
-      const offset = parameters.offset!.toJSNumber()
-      yield bytes.subarray(offset, offset + parameters.chunkSize!)
+      const rawOffset = parameters?.offset ?? 0
+      const offset = typeof rawOffset === 'number' ? rawOffset : rawOffset.toJSNumber()
+      const limit = parameters?.limit ?? bytes.byteLength
+      yield bytes.subarray(offset, offset + limit)
     },
   }))
   Object.assign(harness.client, { iterDownload })
