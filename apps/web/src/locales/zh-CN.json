@@ -369,6 +369,8 @@
   },
   "sync": {
     "cancel": "取消",
+    "cancelPreservesProgress": "取消同步不会删除已保存的消息，已有进度会保留。",
+    "backgroundContinues": "可以关闭此页面，同步会在后台继续。",
     "chatSyncCompleted": "当前对话的同步已完成",
     "chatSyncingWithProgress": "当前对话正在同步中… {progress}%",
     "chatTaskCancelled": "当前对话的同步任务已取消",
