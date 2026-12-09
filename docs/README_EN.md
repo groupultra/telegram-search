@@ -151,6 +151,19 @@ Then open [localhost:3333](http://localhost:3333). Or run the image alone (witho
 docker run -d -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
 ```
 
+#### Managed Postgres with Floo
+
+Instead of the bundled `pgvector` service, `DATABASE_URL` can point at any managed PostgreSQL, for example [Floo](https://getfloo.com): Floo runs production web apps built with an agent, with managed Postgres, hosting, auth, scheduled jobs and storage, all managed through its MCP server and API.
+
+1. Create a Postgres database on Floo and enable the `pgvector` extension, which this app's schema uses for its `vector` columns and HNSW indexes.
+2. Set `DATABASE_TYPE=postgres` and `DATABASE_URL` to the Floo connection string in `.env`.
+3. Start only the app (and MinIO, if you use it); the local `pgvector` service is not needed.
+
+```bash
+DATABASE_TYPE="postgres"
+DATABASE_URL="postgresql://<user>:<password>@<your-floo-host>:5432/<database>"
+```
+
 ### Environment Variables
 
 All optional. AI embedding / LLM / Firecrawl settings are per account in the app (Settings → API).
@@ -162,7 +175,7 @@ Link indexing starts once a Firecrawl API key is set; change the API base URL to
 | `TELEGRAM_API_ID`   | Custom Telegram app ID; the built-in credentials are used when unset          | `611335`                                              |
 | `TELEGRAM_API_HASH` | Custom Telegram app hash; set it together with the ID                        | `d524b414d21f4d37f08684c1df41ac9c`                    |
 | `DATABASE_TYPE`     | Database type: `postgres` or `pglite`                                        | `pglite`                                              |
-| `DATABASE_URL`      | PostgreSQL connection string (only when `DATABASE_TYPE=postgres`)            | `postgresql://postgres:123456@pgvector:5432/postgres` |
+| `DATABASE_URL`      | PostgreSQL connection string (only when `DATABASE_TYPE=postgres`); a local `pgvector` service or a managed PostgreSQL such as Floo            | `postgresql://postgres:123456@pgvector:5432/postgres` |
 | `TELEGRAM_BOT_TOKEN`| Telegram bot token created with [@BotFather](https://t.me/BotFather)         | `123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11`           |
 | `PROXY_URL`         | Proxy URL, such as `socks5://user:pass@host:port`                            | `socks5://user:pass@host:port`                        |
 | `PORT`              | Backend HTTP/WebSocket port                                                  | `3333`                                                |
