@@ -151,6 +151,19 @@ docker compose -f docker-compose.yml up -d
 docker run -d -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
 ```
 
+#### 使用 Floo 托管 Postgres
+
+`DATABASE_URL` 也可以指向托管 PostgreSQL，不必使用自带的 `pgvector` 服务，例如 [Floo](https://getfloo.com)：Floo 运行由 Agent 构建的生产级 Web 应用，提供托管 Postgres、托管、认证、定时任务和文件存储，全部通过其 MCP 服务器和 API 管理。
+
+1. 在 Floo 上创建 Postgres 数据库，并启用本项目 schema 所需的 `pgvector` 扩展（`vector` 列与 HNSW 索引依赖它）。
+2. 在 `.env` 中设置 `DATABASE_TYPE=postgres`，并将 `DATABASE_URL` 改为 Floo 的连接字符串。
+3. 只启动应用本身（以及按需启动 MinIO），本地 `pgvector` 服务不再需要。
+
+```bash
+DATABASE_TYPE="postgres"
+DATABASE_URL="postgresql://<user>:<password>@<your-floo-host>:5432/<database>"
+```
+
 ### 环境变量
 
 均为可选。AI Embedding / LLM / Firecrawl 在应用内按账户配置（设置 → API）。
@@ -162,7 +175,7 @@ docker run -d -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
 | `TELEGRAM_API_ID`   | 自定义 Telegram 应用 ID，不填则使用内置凭据                                  | `611335`                                              |
 | `TELEGRAM_API_HASH` | 自定义 Telegram 应用 Hash，需与 ID 成对填写                                  | `d524b414d21f4d37f08684c1df41ac9c`                    |
 | `DATABASE_TYPE`     | 数据库类型，可选 `postgres` 或 `pglite`                                      | `pglite`                                              |
-| `DATABASE_URL`      | PostgreSQL 连接字符串（仅在 `DATABASE_TYPE=postgres` 时填写）                | `postgresql://postgres:123456@pgvector:5432/postgres` |
+| `DATABASE_URL`      | PostgreSQL 连接字符串（仅在 `DATABASE_TYPE=postgres` 时填写），可使用本地 `pgvector` 服务或 Floo 等托管 PostgreSQL                | `postgresql://postgres:123456@pgvector:5432/postgres` |
 | `TELEGRAM_BOT_TOKEN`| 通过 [@BotFather](https://t.me/BotFather) 创建的 Telegram Bot Token          | `123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11`           |
 | `PROXY_URL`         | 代理地址（支持如 `socks5://user:pass@host:port` 等格式）                     | `socks5://user:pass@host:port`                        |
 | `PORT`              | 后端服务 HTTP/WebSocket 监听端口                                             | `3333`                                                |
