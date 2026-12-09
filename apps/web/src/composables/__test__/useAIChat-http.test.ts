@@ -10,7 +10,8 @@ const messages: LLMMessage[] = [{ role: 'user', content: 'Hello' }]
 const minimax = LLM_PROVIDERS.minimax
 const cases = [
   { name: 'MiniMax default', apiBase: minimax.apiBase, model: minimax.defaultModel },
-  { name: 'MiniMax alternative', apiBase: minimax.apiBase, model: minimax.models[1] },
+  { name: 'MiniMax M4', apiBase: minimax.apiBase, model: 'MiniMax-M4' },
+  { name: 'MiniMax M3', apiBase: minimax.apiBase, model: 'MiniMax-M3' },
   { name: 'saved legacy model', apiBase: minimax.apiBase, model: 'MiniMax-M2.7' },
   { name: 'custom model', apiBase: 'https://example.com/v1', model: 'custom-model' },
   { name: 'saved regional endpoint', apiBase: 'https://api.minimaxi.com/v1', model: minimax.defaultModel },
