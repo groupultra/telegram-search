@@ -153,7 +153,7 @@ docker run -d -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
 
 ### Environment Variables
 
-All optional. AI embedding / LLM / Firecrawl settings are per account in the app (Settings → API).
+All optional. Configure AI embedding, LLM, and Firecrawl per account under Settings → AI & Models. Select MiniMax to fill in its API endpoint, then choose `MiniMax-M4` from the model list. For a custom service, enter its endpoint and model ID directly.
 
 Link indexing starts once a Firecrawl API key is set; change the API base URL to use a self-hosted instance. Each URL is crawled once and cached in the `web_pages` table; failed links are retried after 24 hours. Turn off the link resolver under Message Processing if you do not need it.
 

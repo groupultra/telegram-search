@@ -153,7 +153,7 @@ docker run -d -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
 
 ### 环境变量
 
-均为可选。AI Embedding / LLM / Firecrawl 在应用内按账户配置（设置 → API）。
+均为可选。AI Embedding / LLM / Firecrawl 在应用内按账户配置（设置 → AI 与模型）。选择 MiniMax 以填入 API 地址，然后在模型列表中选择 `MiniMax-M4`。自定义服务也可直接填写地址和模型 ID。
 
 链接索引在填写 Firecrawl API Key 后开启，可改 API 基础 URL 指向自托管实例。同一链接只抓取一次，结果缓存在 `web_pages` 表；抓取失败的链接 24 小时后重试。不需要时可在「消息处理」中关闭链接解析器。
 
