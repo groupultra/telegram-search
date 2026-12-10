@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { describe, expect, it } from 'vitest'
 
 import { mockDB } from '../../db/mock'
+import { accountJoinedChatsTable } from '../../schemas/account-joined-chats'
 import { accountsTable } from '../../schemas/accounts'
 import { chatMessagesTable } from '../../schemas/chat-messages'
 import { joinedChatsTable } from '../../schemas/joined-chats'
@@ -20,6 +21,7 @@ import { photoModels } from '../photos'
 async function setupDb() {
   return mockDB({
     accountsTable,
+    accountJoinedChatsTable,
     joinedChatsTable,
     chatMessagesTable,
     photosTable,
@@ -48,6 +50,63 @@ function buildCoreMessage(overrides: Partial<CoreMessage> = {}): CoreMessage {
 }
 
 describe('models/chat-message', () => {
+  async function accountIsolationFixture() {
+    const db = await setupDb()
+    const [owner, other] = await db.insert(accountsTable).values([
+      { platform: 'telegram', platform_user_id: 'owner' },
+      { platform: 'telegram', platform_user_id: 'other' },
+    ]).returning()
+    const [visible, hidden] = await db.insert(joinedChatsTable).values([
+      { platform: 'telegram', chat_id: 'visible-group', chat_type: 'group' },
+      { platform: 'telegram', chat_id: 'hidden-group', chat_type: 'group' },
+    ]).returning()
+    await db.insert(accountJoinedChatsTable).values([
+      { account_id: owner.id, joined_chat_id: visible.id },
+      { account_id: other.id, joined_chat_id: hidden.id },
+    ])
+    await chatMessageModels.recordMessages(db, owner.id, [buildCoreMessage({ chatId: visible.chat_id, platformTimestamp: 10 })])
+    await chatMessageModels.recordMessages(db, other.id, [buildCoreMessage({ chatId: hidden.chat_id, platformTimestamp: 20 })])
+    return { db, owner, other, visible, hidden }
+  }
+
+  it('excludes another account group from time-range queries, including explicit chat filters', async () => {
+    const { db, owner, visible, hidden } = await accountIsolationFixture()
+    const result = (await chatMessageModels.fetchMessagesByTimeRange(db, owner.id, { start: 0, end: 100 })).unwrap()
+    expect(result.map(message => message.in_chat_id)).toEqual([visible.chat_id])
+    expect((await chatMessageModels.fetchMessagesByTimeRange(db, owner.id, { start: 0, end: 100 }, [hidden.chat_id])).unwrap()).toEqual([])
+  })
+
+  it('denies guessed batch references in another account group', async () => {
+    // Issue #682: reply point reads must use the same membership ACL as range reads.
+    const { db, owner, visible, hidden } = await accountIsolationFixture()
+    const result = (await chatMessageModels.fetchMessagesByChatAndPlatformIds(db, owner.id, [
+      { chatId: visible.chat_id, messageId: '1' },
+      { chatId: hidden.chat_id, messageId: '1' },
+    ])).unwrap()
+    expect(result.map(message => message.in_chat_id)).toEqual([visible.chat_id])
+  })
+
+  it('denies another account group point read even though the stored message has no owner', async () => {
+    // Shared group rows have NULL owner_account_id: the account/chat membership must gate this read.
+    const { db, owner, other, hidden } = await accountIsolationFixture()
+    const references = [{ chatId: hidden.chat_id, messageId: '1' }]
+
+    const memberRows = (await chatMessageModels.fetchMessagesByChatAndPlatformIds(db, other.id, references)).unwrap()
+    expect(memberRows.map(row => ({ chatId: row.in_chat_id, id: row.platform_message_id, owner: row.owner_account_id }))).toEqual([
+      { chatId: hidden.chat_id, id: '1', owner: null },
+    ])
+
+    const nonMemberRows = (await chatMessageModels.fetchMessagesByChatAndPlatformIds(db, owner.id, references)).unwrap()
+    expect(nonMemberRows).toEqual([])
+  })
+
+  it('denies guessed message context in another account group', async () => {
+    const { db, owner, visible, hidden } = await accountIsolationFixture()
+    const read = (chatId: string) => chatMessageModels.fetchMessageContextWithPhotos(db, photoModels, owner.id, { chatId, messageId: '1', before: 1, after: 1 })
+    expect((await read(hidden.chat_id)).unwrap()).toEqual([])
+    expect((await read(visible.chat_id)).unwrap().map(message => message.chatId)).toEqual([visible.chat_id])
+  })
+
   it('recordMessages scopes owner_account_id only for private (user) chats', async () => {
     const db = await setupDb()
 
@@ -256,6 +315,8 @@ describe('models/chat-message', () => {
       chat_type: 'user',
     }).returning()
 
+    await db.insert(accountJoinedChatsTable).values({ account_id: account.id, joined_chat_id: chat.id })
+
     const coreMessages: CoreMessage[] = [
       buildCoreMessage({
         uuid: uuidv4(),
@@ -311,5 +372,39 @@ describe('models/chat-message', () => {
       expect(message.media?.length).toBe(1)
       expect(message.media?.[0].type).toBe('photo')
     })
+  })
+
+  it('fetches reply targets by chat-scoped Telegram message ID', async () => {
+    // Telegram message IDs repeat across chats, so reply hydration must match
+    // both the chat and platform message ID.
+    const db = await setupDb()
+    const [account] = await db.insert(accountsTable).values({
+      platform: 'telegram',
+      platform_user_id: 'user-1',
+    }).returning()
+    const chats = await db.insert(joinedChatsTable).values([
+      { platform: 'telegram', chat_id: 'chat-a', chat_name: 'Chat A', chat_type: 'group' },
+      { platform: 'telegram', chat_id: 'chat-b', chat_name: 'Chat B', chat_type: 'group' },
+    ]).returning()
+    await db.insert(accountJoinedChatsTable).values(chats.map(chat => ({ account_id: account.id, joined_chat_id: chat.id })))
+    await db.insert(chatMessagesTable).values(chats.map((chat, index) => ({
+      platform: 'telegram',
+      platform_message_id: '7',
+      from_id: `sender-${index}`,
+      from_name: `Sender ${index}`,
+      in_chat_id: chat.chat_id,
+      in_chat_type: 'group' as const,
+      content: `content-${chat.chat_id}`,
+      platform_timestamp: index + 1,
+    })))
+
+    const result = (await chatMessageModels.fetchMessagesByChatAndPlatformIds(
+      db,
+      account.id,
+      [{ chatId: 'chat-a', messageId: '7' }],
+    )).unwrap()
+
+    expect(result).toHaveLength(1)
+    expect(result[0]).toMatchObject({ in_chat_id: 'chat-a', platform_message_id: '7', content: 'content-chat-a' })
   })
 })

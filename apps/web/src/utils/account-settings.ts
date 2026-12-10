@@ -1,15 +1,13 @@
-import type { AccountSettings, CoreEventType } from '@tg-search/core'
-import type { WsEventToClientData } from '@tg-search/server/types'
+import type { AccountSettings, CoreEventType, UiNotificationData } from '@tg-search/core'
 
 import { deepClone } from '@tg-search/common'
-import { normalizeAccountSettings } from '@tg-search/core'
+import { createDefaultCapabilitiesConfig, normalizeAccountSettings } from '@tg-search/core'
 
 export function buildDefaultMessageProcessing() {
   return {
     receiveMessages: { receiveAll: true, downloadMedia: true },
-    resolvers: { disabledResolvers: ['avatar'] },
+    capabilities: createDefaultCapabilitiesConfig(),
     defaults: { syncMedia: true, maxMediaSize: 0 },
-    enablePhotoEmbedding: false,
   }
 }
 
@@ -40,7 +38,7 @@ export function createAccountSettingsSavePayload(settings: AccountSettings): Acc
 }
 
 export function isMatchingAccountSettingsResponse(
-  response: WsEventToClientData<CoreEventType.ConfigData>,
+  response: UiNotificationData<CoreEventType.ConfigData>,
   expectedSettings: AccountSettings,
 ): boolean {
   return JSON.stringify(createAccountSettingsSavePayload(response.accountSettings))

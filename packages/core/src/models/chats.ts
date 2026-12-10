@@ -7,7 +7,7 @@ import type { CoreEntity } from '../types/events'
 import type { PromiseResult } from '../utils/result'
 import type { DBSelectChat, DBSelectChatWithAccount } from './utils/types'
 
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 
 import { accountJoinedChatsTable } from '../schemas/account-joined-chats'
 import { joinedChatsTable } from '../schemas/joined-chats'
@@ -64,6 +64,7 @@ async function recordChats(db: CoreDB, chats: CoreDialog[], accountId: string): 
             is_contact: originalChat?.isContact || false,
             folder_ids: originalChat?.folderIds || [],
             access_hash: originalChat?.accessHash,
+            pts: originalChat?.pts ?? 0,
           }
         }))
         .onConflictDoUpdate({
@@ -73,6 +74,7 @@ async function recordChats(db: CoreDB, chats: CoreDialog[], accountId: string): 
             is_contact: sql`excluded.is_contact`,
             ...(hasFolderData ? { folder_ids: sql`excluded.folder_ids` } : {}),
             access_hash: sql`excluded.access_hash`,
+            pts: sql`CASE WHEN ${accountJoinedChatsTable.pts} = 0 THEN excluded.pts ELSE ${accountJoinedChatsTable.pts} END`,
           },
         })
     }
@@ -112,6 +114,7 @@ async function fetchChatsByAccountId(db: CoreDB, accountId: string): PromiseResu
       is_pinned: accountJoinedChatsTable.is_pinned,
       is_contact: accountJoinedChatsTable.is_contact,
       folder_ids: accountJoinedChatsTable.folder_ids,
+      pts: accountJoinedChatsTable.pts,
       created_at: joinedChatsTable.created_at,
       updated_at: joinedChatsTable.updated_at,
     })
@@ -123,6 +126,80 @@ async function fetchChatsByAccountId(db: CoreDB, accountId: string): PromiseResu
     .where(eq(accountJoinedChatsTable.account_id, accountId))
     .orderBy(desc(accountJoinedChatsTable.is_pinned), desc(joinedChatsTable.dialog_date)),
   )
+}
+
+async function fetchAccountChatsPage(
+  db: CoreDB,
+  accountId: string,
+  chatIds: string[],
+  types: JoinedChatType[] | undefined,
+  offset: number,
+  limit: number,
+) {
+  if (chatIds.length === 0)
+    return withResult(async () => [])
+
+  return withResult(() => db
+    .select({
+      id: joinedChatsTable.chat_id,
+      name: joinedChatsTable.chat_name,
+      type: joinedChatsTable.chat_type,
+      username: joinedChatsTable.chat_username,
+      lastMessage: joinedChatsTable.last_message,
+      lastMessageAt: joinedChatsTable.dialog_date,
+    })
+    .from(joinedChatsTable)
+    .innerJoin(
+      accountJoinedChatsTable,
+      eq(joinedChatsTable.id, accountJoinedChatsTable.joined_chat_id),
+    )
+    .where(and(
+      eq(accountJoinedChatsTable.account_id, accountId),
+      inArray(joinedChatsTable.chat_id, chatIds),
+      types?.length ? inArray(joinedChatsTable.chat_type, types) : undefined,
+    ))
+    .orderBy(desc(accountJoinedChatsTable.is_pinned), desc(joinedChatsTable.dialog_date), asc(joinedChatsTable.chat_id))
+    .offset(offset)
+    .limit(limit),
+  )
+}
+
+/**
+ * Fetch chat type & folder membership for a batch of chat IDs belonging to an account.
+ * Used by the message resolver policy middleware to evaluate chatType and folderId rules.
+ */
+async function fetchChatScopesByAccountId(
+  db: CoreDB,
+  accountId: string,
+  chatIds: string[],
+): PromiseResult<Array<{ chatId: string, chatType: JoinedChatType, folderIds: number[] }>> {
+  if (chatIds.length === 0) {
+    return withResult(async () => [])
+  }
+
+  return withResult(async () => {
+    const rows = await db
+      .select({
+        chatId: joinedChatsTable.chat_id,
+        chatType: joinedChatsTable.chat_type,
+        folderIds: accountJoinedChatsTable.folder_ids,
+      })
+      .from(joinedChatsTable)
+      .innerJoin(
+        accountJoinedChatsTable,
+        and(
+          eq(joinedChatsTable.id, accountJoinedChatsTable.joined_chat_id),
+          eq(accountJoinedChatsTable.account_id, accountId),
+        ),
+      )
+      .where(inArray(joinedChatsTable.chat_id, chatIds))
+
+    return rows.map(row => ({
+      chatId: row.chatId,
+      chatType: row.chatType,
+      folderIds: row.folderIds ?? [],
+    }))
+  })
 }
 
 /**
@@ -182,6 +259,8 @@ export const chatModels = {
   recordChats,
   fetchChats,
   fetchChatsByAccountId,
+  fetchAccountChatsPage,
+  fetchChatScopesByAccountId,
   isChatAccessibleByAccount,
   updateChatPts,
   findChatAccessHash,

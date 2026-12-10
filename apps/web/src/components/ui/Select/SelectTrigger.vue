@@ -10,6 +10,7 @@ const props = defineProps<SelectTriggerProps & { class?: string }>()
 
 const delegatedProps = computed(() => {
   const { class: _, ...delegated } = props
+  void _
   return delegated
 })
 
@@ -20,11 +21,11 @@ const forwarded = useForwardProps(delegatedProps)
   <SelectTrigger
     v-bind="forwarded"
     :class="cn(
-      'flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1',
+      'flex h-8.5 w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--surface-subtle)] px-3 text-[13px] text-[var(--fg-primary)] shadow-[var(--shadow-xs)] transition-all duration-150 placeholder:text-[var(--fg-quaternary)] hover:border-[var(--border-strong)] focus:border-[var(--accent-solid)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] disabled:cursor-not-allowed disabled:opacity-45 [&>span]:line-clamp-1',
       props.class,
     )"
   >
     <slot />
-    <span class="i-lucide-chevron-down h-4 w-4 opacity-50" />
+    <span class="i-lucide-chevron-down h-3.5 w-3.5 shrink-0 text-[var(--fg-tertiary)]" />
   </SelectTrigger>
 </template>

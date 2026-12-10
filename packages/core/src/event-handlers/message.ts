@@ -7,7 +7,6 @@ import type { CoreMessage } from '../types/message'
 import { Api } from 'telegram/tl'
 import { v4 as uuidv4 } from 'uuid'
 
-import { MESSAGE_PROCESS_BATCH_SIZE } from '../constants'
 import { CoreEventType } from '../types/events'
 import { convertToCoreMessage } from '../utils/message'
 
@@ -20,35 +19,6 @@ export function registerMessageEventHandlers(ctx: CoreContext, logger: Logger) {
         .map(convertToCoreMessage)
         .map(result => result.unwrap())
     }
-
-    ctx.emitter.on(CoreEventType.MessageFetch, async (opts) => {
-      logger.withFields({ chatId: opts.chatId, minId: opts.minId, maxId: opts.maxId }).verbose('Fetching messages')
-
-      let messages: Api.Message[] = []
-      try {
-        for await (const message of messageService.fetchMessages(opts.chatId, opts)) {
-          messages.push(message)
-
-          const batchSize = MESSAGE_PROCESS_BATCH_SIZE
-          if (messages.length >= batchSize) {
-            logger.withFields({
-              total: messages.length,
-              batchSize,
-            }).debug('Processing message batch')
-
-            ctx.emitter.emit(CoreEventType.MessageProcess, { messages })
-            messages = []
-          }
-        }
-
-        if (messages.length > 0) {
-          ctx.emitter.emit(CoreEventType.MessageProcess, { messages })
-        }
-      }
-      catch (error) {
-        ctx.withError(error, 'Failed to fetch messages')
-      }
-    })
 
     ctx.emitter.on(CoreEventType.MessageFetchSpecific, async ({ chatId, messageIds }) => {
       logger.withFields({ chatId, count: messageIds.length }).verbose('Fetching specific messages for media')
@@ -125,16 +95,14 @@ export function registerMessageEventHandlers(ctx: CoreContext, logger: Logger) {
 
         logger.withFields({ count: messages.length, resolvers }).verbose('Fetched messages for re-processing')
 
-        // NOTE: The 'resolvers' parameter is currently not passed to message:process.
-        // The message:process event runs all enabled resolvers (not disabled in account settings).
-        // This is acceptable for the initial implementation since re-downloading media
-        // will also update other resolver outputs (embeddings, tokens, etc.) if enabled.
-        // Future enhancement: Add resolver filtering to message:process event to run only
-        // specific resolvers and avoid unnecessary work.
-        //
         // Force refetch to skip database cache and re-download from Telegram.
-        // This is necessary when media files are missing from storage (404 errors).
-        ctx.emitter.emit(CoreEventType.MessageProcess, { messages, forceRefetch: true })
+        // Forward optional `resolvers` so only the requested capabilities run.
+        ctx.emitter.emit(CoreEventType.MessageProcess, {
+          messages,
+          forceRefetch: true,
+          source: 'reprocess',
+          ...(resolvers && resolvers.length > 0 ? { resolvers } : {}),
+        })
       }
       catch (error) {
         logger.withError(error as Error).warn('Failed to re-process messages')

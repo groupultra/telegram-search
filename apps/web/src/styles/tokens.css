@@ -1,0 +1,424 @@
+/*
+ * Lumen Design System Tokens
+ *
+ * An immersive, dark-first canvas: one opaque base colour with a slow aurora behind
+ * everything, translucent glass sheets and floating islands on top, real content
+ * (avatars, photos, bubbles) as the only saturated colour, and spring motion tokens
+ * shared by every state change. Light mode keeps the same materials on a cool paper base.
+ */
+
+:root {
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist", "Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: "Instrument Serif", "Iowan Old Style", "Songti SC", "Noto Serif SC", Georgia, serif;
+
+  /* Motion */
+  --spring: linear(0, 0.19 5%, 0.56 12%, 0.83 19%, 0.98 26%, 1.045 33%, 1.06 40%, 1.045 48%, 1.02 57%, 1.004 68%, 0.998 80%, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Canvas + glass surfaces (Light) */
+  --surface-canvas: #f2f4f8;
+  --surface-panel: rgba(255, 255, 255, 0.64);
+  --surface-subtle: rgba(13, 20, 32, 0.04);
+  --surface-muted: rgba(13, 20, 32, 0.075);
+  --surface-elevated: rgba(255, 255, 255, 0.88);
+  --surface-hover: rgba(13, 20, 32, 0.045);
+  --surface-active: rgba(13, 20, 32, 0.07);
+  --surface-solid: #ffffff;
+  --glass-blur: blur(28px) saturate(1.6);
+  --aurora-opacity: 0.5;
+  --grain-opacity: 0.05;
+
+  /* Hairlines */
+  --border-subtle: rgba(13, 20, 32, 0.075);
+  --border-default: rgba(13, 20, 32, 0.12);
+  --border-strong: rgba(13, 20, 32, 0.2);
+
+  /* Text ladder */
+  --fg-primary: #0d1420;
+  --fg-secondary: rgba(13, 20, 32, 0.68);
+  --fg-tertiary: rgba(13, 20, 32, 0.48);
+  --fg-quaternary: rgba(13, 20, 32, 0.3);
+
+  /* Accent: Telegram sky, paired with a violet partner for gradients */
+  --accent-solid: #1f8fe6;
+  --accent-solid-hover: #177cce;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(31, 143, 230, 0.12);
+  --accent-soft-hover: rgba(31, 143, 230, 0.18);
+  --accent-soft-fg: #1877c4;
+  --accent-ring: rgba(31, 143, 230, 0.3);
+  --accent-2: #6d5df6;
+  --accent-gradient: linear-gradient(120deg, var(--accent-solid), var(--accent-2));
+  --mark-bg: rgba(255, 196, 61, 0.5);
+
+  /* Semantic Statuses */
+  --status-success: #169873;
+  --status-success-soft: rgba(22, 152, 115, 0.11);
+  --status-success-fg: #127d5e;
+  --status-warning: #d97706;
+  --status-warning-soft: rgba(217, 119, 6, 0.12);
+  --status-warning-fg: #b45309;
+  --status-danger: #dc2626;
+  --status-danger-hover: #b91c1c;
+  --status-danger-soft: rgba(220, 38, 38, 0.09);
+  --status-danger-fg: #b91c1c;
+  --status-info: #1f8fe6;
+  --status-info-soft: rgba(31, 143, 230, 0.12);
+  --status-info-fg: #1877c4;
+
+  /* Activity heatmap follows the accent so the horizon reads as one colour */
+  --heatmap-0: rgba(13, 20, 32, 0.06);
+  --heatmap-1: color-mix(in srgb, var(--accent-solid) 26%, transparent);
+  --heatmap-2: color-mix(in srgb, var(--accent-solid) 50%, transparent);
+  --heatmap-3: color-mix(in srgb, var(--accent-solid) 76%, transparent);
+  --heatmap-4: var(--accent-solid);
+  --heatmap-border: transparent;
+
+  /* Fallback avatars: saturated two-stop gradients instead of pastel letter chips */
+  --avatar-0-bg: linear-gradient(135deg, #ff9a6b, #ff5f8f);
+  --avatar-1-bg: linear-gradient(135deg, #5fe0b0, #2f9d8a);
+  --avatar-2-bg: linear-gradient(135deg, #5ab8ff, #3a7ef6);
+  --avatar-3-bg: linear-gradient(135deg, #ffc65c, #ff8a3d);
+  --avatar-4-bg: linear-gradient(135deg, #a48bff, #6d5df6);
+  --avatar-5-bg: linear-gradient(135deg, #5fd8e6, #2f8fd0);
+  --avatar-6-bg: linear-gradient(135deg, #ff8ab3, #c05df0);
+  --avatar-7-bg: linear-gradient(135deg, #8aa2ff, #5b6cff);
+  --avatar-0-fg: #ffffff;
+  --avatar-1-fg: #ffffff;
+  --avatar-2-fg: #ffffff;
+  --avatar-3-fg: #ffffff;
+  --avatar-4-fg: #ffffff;
+  --avatar-5-fg: #ffffff;
+  --avatar-6-fg: #ffffff;
+  --avatar-7-fg: #ffffff;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius: 0.75rem;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(13, 20, 32, 0.05);
+  --shadow-sm: 0 1px 3px rgba(13, 20, 32, 0.07), 0 1px 2px rgba(13, 20, 32, 0.04);
+  --shadow-md: 0 1px 1px rgba(13, 20, 32, 0.04), 0 8px 28px -8px rgba(13, 20, 32, 0.16);
+  --shadow-overlay: 0 1px 1px rgba(13, 20, 32, 0.04), 0 24px 60px -24px rgba(13, 20, 32, 0.24);
+  --shadow-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+
+  /* Compatibility mappings for shadcn / UnoCSS utilities */
+  --background: 220 30% 96%;
+  --foreground: 218 42% 9%;
+  --card: 0 0% 100%;
+  --card-foreground: 218 42% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 218 42% 9%;
+  --primary: 206 80% 51%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 24% 93%;
+  --secondary-foreground: 218 42% 11%;
+  --muted: 220 22% 91%;
+  --muted-foreground: 218 14% 46%;
+  --accent: 220 24% 93%;
+  --accent-foreground: 218 42% 11%;
+  --destructive: 0 74% 50%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 220 18% 89%;
+  --input: 220 16% 84%;
+  --ring: 206 80% 51%;
+
+  /* Chat bubbles */
+  --bubble-incoming-bg: rgba(255, 255, 255, 0.88);
+  --bubble-incoming-fg: #0d1420;
+  --bubble-incoming-border: transparent;
+  --bubble-incoming-meta: rgba(13, 20, 32, 0.44);
+  --bubble-own-bg: #2b8ae8;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.74);
+  --bubble-own-fill: linear-gradient(135deg, color-mix(in srgb, var(--bubble-own-bg) 82%, #ffffff), var(--bubble-own-bg) 60%, color-mix(in srgb, var(--bubble-own-bg) 78%, var(--accent-2)));
+
+  text-autospace: normal;
+}
+
+.dark {
+  /* Canvas + glass surfaces (Dark) */
+  --surface-canvas: #090b10;
+  --surface-panel: rgba(255, 255, 255, 0.05);
+  --surface-subtle: rgba(255, 255, 255, 0.05);
+  --surface-muted: rgba(255, 255, 255, 0.1);
+  --surface-elevated: rgba(24, 28, 38, 0.86);
+  --surface-hover: rgba(255, 255, 255, 0.055);
+  --surface-active: rgba(255, 255, 255, 0.09);
+  --surface-solid: #151922;
+  --aurora-opacity: 0.42;
+  --grain-opacity: 0.07;
+
+  --border-subtle: rgba(255, 255, 255, 0.085);
+  --border-default: rgba(255, 255, 255, 0.13);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  --fg-primary: #f1f4f9;
+  --fg-secondary: rgba(241, 244, 249, 0.68);
+  --fg-tertiary: rgba(241, 244, 249, 0.46);
+  --fg-quaternary: rgba(241, 244, 249, 0.26);
+
+  --accent-solid: #4db2ff;
+  --accent-solid-hover: #72c2ff;
+  --accent-fg: #06121f;
+  --accent-soft: rgba(77, 178, 255, 0.16);
+  --accent-soft-hover: rgba(77, 178, 255, 0.24);
+  --accent-soft-fg: #7cc7ff;
+  --accent-ring: rgba(77, 178, 255, 0.36);
+  --accent-2: #9d8cff;
+  --mark-bg: rgba(255, 204, 77, 0.3);
+
+  --status-success: #2cc498;
+  --status-success-soft: rgba(44, 196, 152, 0.15);
+  --status-success-fg: #5ae0b9;
+  --status-warning: #f59e0b;
+  --status-warning-soft: rgba(245, 158, 11, 0.15);
+  --status-warning-fg: #fbbf24;
+  --status-danger: #ef4444;
+  --status-danger-hover: #f87171;
+  --status-danger-soft: rgba(239, 68, 68, 0.15);
+  --status-danger-fg: #f87171;
+  --status-info: #4db2ff;
+  --status-info-soft: rgba(77, 178, 255, 0.16);
+  --status-info-fg: #7cc7ff;
+
+  --heatmap-0: rgba(255, 255, 255, 0.055);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.46);
+  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 36px -10px rgba(0, 0, 0, 0.6);
+  --shadow-overlay: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  --shadow-inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  --background: 223 28% 5%;
+  --foreground: 218 40% 96%;
+  --card: 222 22% 11%;
+  --card-foreground: 218 40% 96%;
+  --popover: 222 22% 11%;
+  --popover-foreground: 218 40% 96%;
+  --primary: 206 100% 65%;
+  --primary-foreground: 211 67% 7%;
+  --secondary: 222 20% 14%;
+  --secondary-foreground: 218 40% 96%;
+  --muted: 222 18% 17%;
+  --muted-foreground: 218 14% 58%;
+  --accent: 222 20% 15%;
+  --accent-foreground: 218 40% 96%;
+  --destructive: 0 72% 55%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 222 16% 17%;
+  --input: 222 16% 22%;
+  --ring: 206 100% 65%;
+
+  --bubble-incoming-bg: rgba(255, 255, 255, 0.08);
+  --bubble-incoming-fg: #f1f4f9;
+  --bubble-incoming-border: transparent;
+  --bubble-incoming-meta: rgba(241, 244, 249, 0.44);
+  --bubble-own-bg: #2f8fea;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.74);
+}
+
+/* Every non-default accent derives its gradient partner from its own hue. */
+:root[data-accent] {
+  --accent-2: color-mix(in oklab, var(--accent-solid) 58%, #8b7bff);
+}
+:root[data-accent="mono"] {
+  --accent-2: var(--fg-secondary);
+}
+
+/* ============================================================================
+ * Curated Accent Theme Overrides
+ * ============================================================================ */
+
+:root[data-accent="terracotta"] {
+  --accent-solid: #b85836;
+  --accent-solid-hover: #a24a2b;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(184, 88, 54, 0.11);
+  --accent-soft-hover: rgba(184, 88, 54, 0.17);
+  --accent-soft-fg: #a24a2b;
+  --accent-ring: rgba(184, 88, 54, 0.28);
+  --primary: 15 55% 47%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 15 55% 47%;
+  --bubble-own-bg: #b85836;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="terracotta"] {
+  --accent-solid: #d97757;
+  --accent-solid-hover: #e38a6c;
+  --accent-fg: #1a1310;
+  --accent-soft: rgba(217, 119, 87, 0.16);
+  --accent-soft-hover: rgba(217, 119, 87, 0.24);
+  --accent-soft-fg: #e69578;
+  --accent-ring: rgba(217, 119, 87, 0.34);
+  --primary: 15 63% 60%;
+  --primary-foreground: 20 24% 8%;
+  --ring: 15 63% 60%;
+  --bubble-own-bg: #b85836;
+  --bubble-own-fg: #faf8f5;
+  --bubble-own-meta: rgba(250, 248, 245, 0.72);
+}
+
+:root[data-accent="mono"] {
+  --accent-solid: #0f1c2e;
+  --accent-solid-hover: #213247;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(15, 28, 46, 0.07);
+  --accent-soft-hover: rgba(15, 28, 46, 0.12);
+  --accent-soft-fg: #0f1c2e;
+  --accent-ring: rgba(15, 28, 46, 0.2);
+  --primary: 215 51% 12%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 215 51% 18%;
+  --bubble-own-bg: #1b2838;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.62);
+}
+.dark[data-accent="mono"] {
+  --accent-solid: #edf4fc;
+  --accent-solid-hover: #ffffff;
+  --accent-fg: #0e131b;
+  --accent-soft: rgba(237, 244, 252, 0.11);
+  --accent-soft-hover: rgba(237, 244, 252, 0.17);
+  --accent-soft-fg: #edf4fc;
+  --accent-ring: rgba(237, 244, 252, 0.25);
+  --primary: 212 68% 96%;
+  --primary-foreground: 217 32% 8%;
+  --ring: 212 36% 78%;
+  --bubble-own-bg: #263447;
+  --bubble-own-fg: #edf4fc;
+  --bubble-own-meta: rgba(237, 244, 252, 0.56);
+}
+
+:root[data-accent="violet"] {
+  --accent-solid: #5b5bd6;
+  --accent-solid-hover: #4a4ac4;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(91, 91, 214, 0.11);
+  --accent-soft-hover: rgba(91, 91, 214, 0.17);
+  --accent-soft-fg: #4a4ac4;
+  --accent-ring: rgba(91, 91, 214, 0.3);
+  --primary: 240 60% 60%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 240 60% 60%;
+  --bubble-own-bg: #5b5bd6;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="violet"] {
+  --accent-solid: #8486ff;
+  --accent-solid-hover: #9f9fff;
+  --accent-fg: #0e0f24;
+  --accent-soft: rgba(132, 134, 255, 0.17);
+  --accent-soft-hover: rgba(132, 134, 255, 0.25);
+  --accent-soft-fg: #a9abff;
+  --accent-ring: rgba(132, 134, 255, 0.35);
+  --primary: 239 100% 76%;
+  --primary-foreground: 237 44% 10%;
+  --ring: 239 100% 76%;
+  --bubble-own-bg: #5b5bd6;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="emerald"] {
+  --accent-solid: #169873;
+  --accent-solid-hover: #127d5e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(22, 152, 115, 0.11);
+  --accent-soft-hover: rgba(22, 152, 115, 0.17);
+  --accent-soft-fg: #127d5e;
+  --accent-ring: rgba(22, 152, 115, 0.3);
+  --primary: 163 75% 34%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 163 75% 34%;
+  --bubble-own-bg: #169873;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="emerald"] {
+  --accent-solid: #2cc498;
+  --accent-solid-hover: #4ed6ae;
+  --accent-fg: #062119;
+  --accent-soft: rgba(44, 196, 152, 0.16);
+  --accent-soft-hover: rgba(44, 196, 152, 0.24);
+  --accent-soft-fg: #5ae0b9;
+  --accent-ring: rgba(44, 196, 152, 0.35);
+  --primary: 163 63% 47%;
+  --primary-foreground: 162 69% 8%;
+  --ring: 163 63% 47%;
+  --bubble-own-bg: #169873;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-accent="amber"] {
+  --accent-solid: #c97a16;
+  --accent-solid-hover: #a8640e;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(201, 122, 22, 0.11);
+  --accent-soft-hover: rgba(201, 122, 22, 0.18);
+  --accent-soft-fg: #a8640e;
+  --accent-ring: rgba(201, 122, 22, 0.3);
+  --primary: 34 80% 44%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 34 80% 44%;
+  --bubble-own-bg: #c97a16;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.75);
+}
+.dark[data-accent="amber"] {
+  --accent-solid: #f0ab42;
+  --accent-solid-hover: #f7be65;
+  --accent-fg: #211404;
+  --accent-soft: rgba(240, 171, 66, 0.16);
+  --accent-soft-hover: rgba(240, 171, 66, 0.24);
+  --accent-soft-fg: #f7c779;
+  --accent-ring: rgba(240, 171, 66, 0.35);
+  --primary: 36 85% 60%;
+  --primary-foreground: 33 78% 7%;
+  --ring: 36 85% 60%;
+  --bubble-own-bg: #a8640e;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.75);
+}
+
+:root[data-accent="rose"] {
+  --accent-solid: #de4c64;
+  --accent-solid-hover: #c23850;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(222, 76, 100, 0.1);
+  --accent-soft-hover: rgba(222, 76, 100, 0.16);
+  --accent-soft-fg: #c23850;
+  --accent-ring: rgba(222, 76, 100, 0.3);
+  --primary: 350 69% 58%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 350 69% 58%;
+  --bubble-own-bg: #de4c64;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}
+.dark[data-accent="rose"] {
+  --accent-solid: #f06c84;
+  --accent-solid-hover: #f78da0;
+  --accent-fg: #240b10;
+  --accent-soft: rgba(240, 108, 132, 0.16);
+  --accent-soft-hover: rgba(240, 108, 132, 0.24);
+  --accent-soft-fg: #f794a6;
+  --accent-ring: rgba(240, 108, 132, 0.35);
+  --primary: 349 81% 68%;
+  --primary-foreground: 348 53% 9%;
+  --ring: 349 81% 68%;
+  --bubble-own-bg: #c23850;
+  --bubble-own-fg: #ffffff;
+  --bubble-own-meta: rgba(255, 255, 255, 0.72);
+}

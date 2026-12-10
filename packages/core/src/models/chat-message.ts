@@ -13,13 +13,14 @@ import type { PhotoModels } from './photos'
 import type { DBRetrievalMessages } from './utils/message'
 import type { DBInsertMessage, DBSelectMessage } from './utils/types'
 
-import { and, asc, desc, eq, gt, gte, inArray, lt, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, lt, lte, or, sql } from 'drizzle-orm'
 
 import { accountJoinedChatsTable } from '../schemas/account-joined-chats'
 import { chatMessagesTable } from '../schemas/chat-messages'
 import { joinedChatsTable } from '../schemas/joined-chats'
 import { withResult } from '../utils/result'
 import { convertToCoreMessageFromDB, convertToDBInsertMessage } from './utils/message'
+import { ownerScopedCondition } from './utils/message-acl'
 import { convertDBPhotoToCoreMessageMedia } from './utils/photos'
 import { retrieveJieba } from './utils/retrieve-jieba'
 import { retrieveVector } from './utils/retrieve-vector'
@@ -28,10 +29,11 @@ function notDeletedCondition() {
   return eq(chatMessagesTable.deleted_at, 0)
 }
 
-function ownerScopedCondition(accountId: string) {
-  return sql`(
-    ${chatMessagesTable.owner_account_id} = ${accountId}
-    OR ${chatMessagesTable.owner_account_id} IS NULL
+function accountChatCondition(accountId: string) {
+  return sql`EXISTS (
+    SELECT 1 FROM ${accountJoinedChatsTable}
+    WHERE ${accountJoinedChatsTable.joined_chat_id} = ${joinedChatsTable.id}
+      AND ${accountJoinedChatsTable.account_id} = ${accountId}
   )`
 }
 
@@ -43,6 +45,7 @@ async function recordMessages(
   tx: CoreTransaction | CoreDB,
   accountId: string,
   messages: CoreMessage[],
+  options: { preserveMedia?: boolean, preserveLinks?: boolean } = {},
 ): Promise<DBInsertMessage[]> {
   if (messages.length === 0) {
     return []
@@ -95,6 +98,22 @@ async function recordMessages(
       set: {
         // Content: always update with new content
         content: sql`excluded.content`,
+        forward: sql`excluded.forward`,
+        telegram_metadata: sql`excluded.telegram_metadata`,
+        is_reply: sql`excluded.is_reply`,
+        reply_to_id: sql`excluded.reply_to_id`,
+        reply_to_name: sql`excluded.reply_to_name`,
+        media: options.preserveMedia ? chatMessagesTable.media : sql`excluded.media`,
+        // Links: preserve existing resolved links when the incoming payload has none
+        // (e.g. targeted media reprocessing or other resolvers emitting StorageRecordMessages).
+        links: options.preserveLinks
+          ? chatMessagesTable.links
+          : sql`CASE
+          WHEN excluded.links IS NOT NULL
+               AND jsonb_array_length(excluded.links) > 0
+          THEN excluded.links
+          ELSE ${chatMessagesTable.links}
+        END`,
 
         // User UUID: update if not null
         from_user_uuid: sql`COALESCE(excluded.from_user_uuid, ${chatMessagesTable.from_user_uuid})`,
@@ -187,12 +206,7 @@ async function fetchMessages(
       .where(and(
         eq(chatMessagesTable.in_chat_id, chatId),
         notDeletedCondition(),
-        // ACL: for private dialogs, only return messages owned by this account (or legacy NULL owner).
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        ownerScopedCondition(accountId),
       ))
       .orderBy(desc(chatMessagesTable.created_at))
       .limit(pagination.limit)
@@ -258,11 +272,8 @@ async function fetchMessageContextWithPhotos(
         eq(chatMessagesTable.in_chat_id, chatId),
         eq(chatMessagesTable.platform_message_id, messageId),
         notDeletedCondition(),
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        accountChatCondition(accountId),
+        ownerScopedCondition(accountId),
       ))
       .limit(1)
 
@@ -282,11 +293,8 @@ async function fetchMessageContextWithPhotos(
         eq(chatMessagesTable.in_chat_id, chatId),
         lt(chatMessagesTable.platform_timestamp, targetMessage.platform_timestamp),
         notDeletedCondition(),
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        accountChatCondition(accountId),
+        ownerScopedCondition(accountId),
       ))
       .orderBy(desc(chatMessagesTable.platform_timestamp))
       .limit(before)
@@ -302,13 +310,14 @@ async function fetchMessageContextWithPhotos(
         eq(chatMessagesTable.in_chat_id, chatId),
         gt(chatMessagesTable.platform_timestamp, targetMessage.platform_timestamp),
         notDeletedCondition(),
-        sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+        accountChatCondition(accountId),
+        ownerScopedCondition(accountId),
       ))
-      .orderBy(asc(chatMessagesTable.platform_timestamp))
+      .orderBy(
+        asc(chatMessagesTable.platform_timestamp),
+        asc(chatMessagesTable.in_chat_id),
+        asc(chatMessagesTable.platform_message_id),
+      )
       .limit(after)
 
     const combinedDbMessages = [
@@ -345,22 +354,22 @@ async function fetchMessagesByTimeRange(
   timeRange: { start: number, end: number },
   chatIds?: string[],
   pagination?: CorePagination,
+  fromUserId?: string,
 ): PromiseResult<DBSelectMessage[]> {
   return withResult(async () => {
     const conditions = [
       gte(chatMessagesTable.platform_timestamp, timeRange.start),
       lte(chatMessagesTable.platform_timestamp, timeRange.end),
       notDeletedCondition(),
-      // ACL: same pattern as fetchMessages
-      sql`(
-        ${joinedChatsTable.chat_type} != 'user'
-        OR ${chatMessagesTable.owner_account_id} = ${accountId}
-        OR ${chatMessagesTable.owner_account_id} IS NULL
-      )`,
+      accountChatCondition(accountId),
+      ownerScopedCondition(accountId),
     ]
 
     if (chatIds && chatIds.length > 0) {
       conditions.push(inArray(chatMessagesTable.in_chat_id, chatIds))
+    }
+    if (fromUserId) {
+      conditions.push(eq(chatMessagesTable.from_id, fromUserId))
     }
 
     const results = await db
@@ -368,9 +377,57 @@ async function fetchMessagesByTimeRange(
       .from(chatMessagesTable)
       .innerJoin(joinedChatsTable, eq(chatMessagesTable.in_chat_id, joinedChatsTable.chat_id))
       .where(and(...conditions))
-      .orderBy(asc(chatMessagesTable.platform_timestamp))
+      .orderBy(
+        asc(chatMessagesTable.platform_timestamp),
+        asc(chatMessagesTable.in_chat_id),
+        asc(chatMessagesTable.platform_message_id),
+      )
       .limit(pagination?.limit ?? 1000)
       .offset(pagination?.offset ?? 0)
+
+    return results.map(row => row.chat_messages)
+  })
+}
+
+/**
+ * Fetch Telegram messages by their chat-scoped platform IDs.
+ * Telegram message IDs are only unique within a chat, so matching IDs without
+ * their chat would attach unrelated content to exported replies.
+ */
+async function fetchMessagesByChatAndPlatformIds(
+  db: CoreDB,
+  accountId: string,
+  references: Array<{ chatId: string, messageId: string }>,
+): PromiseResult<DBSelectMessage[]> {
+  return withResult(async () => {
+    const messageIdsByChat = new Map<string, Set<string>>()
+    for (const { chatId, messageId } of references) {
+      if (!chatId || !messageId)
+        continue
+      const messageIds = messageIdsByChat.get(chatId) ?? new Set<string>()
+      messageIds.add(messageId)
+      messageIdsByChat.set(chatId, messageIds)
+    }
+
+    if (messageIdsByChat.size === 0)
+      return []
+
+    const referenceCondition = or(...Array.from(messageIdsByChat, ([chatId, messageIds]) => and(
+      eq(chatMessagesTable.in_chat_id, chatId),
+      inArray(chatMessagesTable.platform_message_id, Array.from(messageIds)),
+    )))
+
+    const results = await db
+      .select({ chat_messages: chatMessagesTable })
+      .from(chatMessagesTable)
+      .innerJoin(joinedChatsTable, eq(chatMessagesTable.in_chat_id, joinedChatsTable.chat_id))
+      .where(and(
+        eq(chatMessagesTable.platform, 'telegram'),
+        referenceCondition,
+        accountChatCondition(accountId),
+        notDeletedCondition(),
+        ownerScopedCondition(accountId),
+      ))
 
     return results.map(row => row.chat_messages)
   })
@@ -493,6 +550,7 @@ export const chatMessageModels = {
   softDeleteMessages,
   fetchMessages,
   fetchMessagesByIds,
+  fetchMessagesByChatAndPlatformIds,
   fetchEditedMessageIds,
   fetchMessagesByTimeRange,
   fetchMessagesWithPhotos,

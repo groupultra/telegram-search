@@ -13,10 +13,13 @@ import { routes as generatedRoutes } from 'vue-router/auto-routes'
 import App from './App.vue'
 
 import { LOG_LEVEL } from './constants'
+import { isServerAuthRoute } from './lib/server-auth'
 import { i18n } from './modules/i18n'
 import { initPosthog } from './modules/posthog'
 import { createPGliteDevtoolsPlugin } from './plugins/pglite-devtools'
 
+import '@fontsource/instrument-serif/latin-400.css'
+import '@fontsource/instrument-serif/latin-400-italic.css'
 import '@unocss/reset/tailwind.css'
 import 'nprogress/nprogress.css'
 import 'uno.css'
@@ -39,7 +42,7 @@ const routes = setupLayouts([
   ...generatedRoutes.filter(_ => true),
   {
     path: '/search/:pathMatch(.*)*',
-    redirect: '/chats',
+    redirect: '/',
   },
 ])
 const router = createRouter({
@@ -53,6 +56,10 @@ NProgress.configure({ showSpinner: false })
 // Add router navigation guards for NProgress
 router.beforeEach((to) => {
   NProgress.start()
+
+  // The OAuth pages run before any Telegram account is ready.
+  if (isServerAuthRoute(to.path))
+    return true
 
   const accountStore = useAccountStore()
   const isLoginRoute = to.path === '/login'

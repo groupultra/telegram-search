@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('AI chat HTTP requests', () => {
+describe('chat HTTP requests', () => {
   // Keep the real xsai serializer: a mocked SDK would miss wire-format regressions.
   it.each(cases)('preserves $name in non-streaming requests', async ({ apiBase, model }) => {
     const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(completion())

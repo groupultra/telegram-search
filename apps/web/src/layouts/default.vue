@@ -1,57 +1,51 @@
 <script lang="ts" setup>
-import buildTime from '~build/time'
-
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
-import { abbreviatedSha as gitShortSha } from '~build/git'
-import { version as pkgVersion } from '~build/package'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 
-import AppSidebar from '../components/layout/AppSidebar.vue'
+import AmbientCanvas from '../components/layout/AmbientCanvas.vue'
+import IslandNav from '../components/layout/IslandNav.vue'
+import IslandSearch from '../components/layout/IslandSearch.vue'
+import IslandStatus from '../components/layout/IslandStatus.vue'
 import MobileNav from '../components/layout/MobileNav.vue'
 import SearchDialog from '../components/SearchDialog.vue'
-import AIChatPage from '../pages/ai-chat.vue'
 
-import { Dialog, DialogContent } from '../components/ui/Dialog'
+import { TooltipProvider } from '../components/ui/Tooltip'
+import { useAmbientMode } from '../composables/use-ambient-mode'
+import { useGlobalSearchDialog } from '../composables/use-global-search-dialog'
+import { useTheme } from '../composables/use-theme'
+
+useTheme()
 
 const route = useRoute()
-const isGlobalSearchOpen = ref(false)
-const isAIChatDrawerOpen = ref(false)
-const aiChatDrawerChatIds = ref<number[]>([])
+const router = useRouter()
 
-// --- Build info using unplugin-info ---
-const buildVersionLabel = computed(() => {
-  const version = pkgVersion ?? 'dev'
-  const commit = gitShortSha
-  return commit ? `${version} (${commit})` : version
-})
-
-const buildTimeLabel = computed(() => {
-  const date = new Date(buildTime)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'short',
-  }).format(date)
-})
-// --------------------------------------
-
-// Use VueUse breakpoints for responsive design
 const breakpoints = useBreakpoints(breakpointsTailwind)
-const isMobile = breakpoints.smaller('md') // < 768px
+const isMobile = breakpoints.smaller('md')
 
-// Computed classes for responsive design
-const sidebarClasses = computed(() => {
-  return {
-    container: isMobile.value ? 'hidden' : 'w-80',
-  }
+const isStandaloneAuthRoute = computed(() => {
+  return route.path === '/login' || route.path.startsWith('/auth/')
+})
+
+// The Search page owns the centre of the top strip: its omnibox docks there.
+const isSearchRoute = computed(() => route.path === '/' || route.path === '/ai-chat')
+
+const { setAmbient } = useAmbientMode()
+watch(isSearchRoute, (onSearch) => {
+  // Every page except Search keeps the aurora calm and in the default hue;
+  // the Search page drives it itself while it is mounted.
+  if (!onSearch)
+    setAmbient('search', !isStandaloneAuthRoute.value)
+}, { immediate: true })
+
+const showMobileNav = computed(() => {
+  return isMobile.value
+    && !isStandaloneAuthRoute.value
+    && !route.path.startsWith('/chat/')
 })
 
 const OPEN_GLOBAL_SEARCH_EVENT = 'tg-search:open-global-search'
 const OPEN_AI_CHAT_EVENT = 'tg-search:open-ai-chat'
-const AI_CHAT_DRAWER_STATE_EVENT = 'tg-search:ai-chat-drawer-state'
 
 const currentRouteChatId = computed(() => {
   if (!route.path.startsWith('/chat/')) {
@@ -61,9 +55,11 @@ const currentRouteChatId = computed(() => {
   return typeof route.params.id === 'string' ? route.params.id : undefined
 })
 
-function openGlobalSearch() {
-  isGlobalSearchOpen.value = true
-}
+const {
+  isOpen: isGlobalSearchOpen,
+  open: openGlobalSearch,
+  searchChatId,
+} = useGlobalSearchDialog(currentRouteChatId)
 
 function onOpenGlobalSearch() {
   openGlobalSearch()
@@ -71,8 +67,14 @@ function onOpenGlobalSearch() {
 
 function onOpenAIChat(event: Event) {
   const customEvent = event as CustomEvent<{ chatIds?: number[] }>
-  aiChatDrawerChatIds.value = (customEvent.detail?.chatIds ?? []).filter(id => Number.isFinite(id))
-  isAIChatDrawerOpen.value = true
+  const chatIds = (customEvent.detail?.chatIds ?? []).filter(id => Number.isFinite(id))
+  void router.push({
+    path: '/',
+    query: {
+      mode: 'ask',
+      ...(chatIds.length > 0 ? { chatIds: chatIds.join(',') } : {}),
+    },
+  })
 }
 
 function onGlobalSearchShortcut(event: KeyboardEvent) {
@@ -96,80 +98,40 @@ onBeforeUnmount(() => {
   window.removeEventListener(OPEN_AI_CHAT_EVENT, onOpenAIChat)
   window.removeEventListener('keydown', onGlobalSearchShortcut)
 })
-
-watch(isAIChatDrawerOpen, (open) => {
-  window.dispatchEvent(new CustomEvent(AI_CHAT_DRAWER_STATE_EVENT, {
-    detail: { open },
-  }))
-})
 </script>
 
 <template>
-  <div
-    class="h-screen w-full flex overflow-hidden bg-background text-sm font-medium"
-  >
-    <!-- Login Overlay -->
-    <div
-      v-if="$route.path === '/login'"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-background/20 backdrop-blur-[2px]"
-    >
-      <RouterView />
-    </div>
+  <TooltipProvider :delay-duration="220">
+    <!-- Full-viewport canvas: one ambient background, floating islands on top, every page owns the rest -->
+    <div class="relative h-[100dvh] w-screen flex flex-col overflow-hidden bg-[var(--surface-canvas)] text-[var(--fg-primary)]">
+      <AmbientCanvas />
 
-    <!-- Main Application Structure (Always Rendered) -->
-    <div class="h-full w-full flex overflow-hidden">
-      <!-- Mobile Nav -->
-      <MobileNav v-if="isMobile && $route.path !== '/login' && !$route.path.startsWith('/chat/')" />
-
-      <!-- Sidebar -->
-      <div
-        v-if="!isMobile"
-        :class="sidebarClasses.container"
-        class="flex flex-col border-r bg-card h-dvh"
-      >
-        <AppSidebar />
-      </div>
-
-      <!-- Main content -->
-      <div
-        class="relative flex flex-1 flex-col overflow-auto bg-background"
-        :class="{ 'ml-0': isMobile, 'pb-24': isMobile && !$route.path.startsWith('/chat/') && $route.path !== '/chats' }"
-      >
-        <!-- Only render main content router-view if NOT login page to avoid duplicate views -->
-        <RouterView v-if="$route.path !== '/login'" :key="$route.fullPath" />
-
-        <!-- Placeholder for main content when login overlay is active -->
-        <div v-else class="pointer-events-none flex flex-1 flex-col gap-4 overflow-hidden p-4 opacity-100 blur-[2px] filter md:p-6">
-          <div class="h-14 w-full rounded-xl bg-muted/60" />
-          <div class="grid grid-cols-1 flex-1 gap-4 md:grid-cols-3">
-            <div class="rounded-xl bg-muted/50 md:col-span-1" />
-            <div class="rounded-xl bg-muted/40 md:col-span-2" />
-          </div>
-        </div>
-
-        <!-- Version info -->
+      <!-- Desktop islands: there is no header bar, only three capsules floating over the page -->
+      <template v-if="!isStandaloneAuthRoute">
+        <IslandNav class="absolute left-5 top-4 z-30 hidden md:flex" />
+        <IslandStatus class="absolute right-5 top-4 z-30 hidden md:flex" />
         <div
-          v-if="!$route.path.startsWith('/chat/')"
-          class="pointer-events-none fixed bottom-3 right-3 z-10 flex items-center gap-2 text-xs text-muted-foreground opacity-50"
+          v-if="!isSearchRoute"
+          class="absolute left-1/2 top-4 z-30 w-[min(520px,calc(100vw-720px))] hidden min-[1100px]:block -translate-x-1/2"
         >
-          <span class="truncate">{{ buildVersionLabel }}</span>
-          <span
-            v-if="buildTimeLabel"
-            class="truncate"
-          >{{ buildTimeLabel }}</span>
+          <IslandSearch @open="openGlobalSearch()" />
         </div>
-      </div>
+      </template>
+
+      <main
+        class="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+        :class="isStandaloneAuthRoute || isSearchRoute ? '' : 'md:pt-[76px]'"
+      >
+        <RouterView />
+      </main>
+
+      <MobileNav v-if="showMobileNav" />
+
+      <SearchDialog
+        v-if="!isStandaloneAuthRoute"
+        v-model:open="isGlobalSearchOpen"
+        :chat-id="searchChatId"
+      />
     </div>
-  </div>
-
-  <SearchDialog v-model:open="isGlobalSearchOpen" :chat-id="currentRouteChatId" />
-
-  <Dialog v-model:open="isAIChatDrawerOpen">
-    <DialogContent
-      class="left-auto right-0 top-0 h-screen max-w-[min(760px,100vw)] w-full translate-x-0 translate-y-0 border-0 border-l rounded-none p-0"
-      :show-close-button="true"
-    >
-      <AIChatPage :chat-ids="aiChatDrawerChatIds" />
-    </DialogContent>
-  </Dialog>
+  </TooltipProvider>
 </template>

@@ -6,14 +6,26 @@ import type { ProcessedCoreMessage } from '../types/message'
 
 import { Ok } from '@unbird/result'
 
+import { systemSettingsModels } from '../models/system-settings'
 import { EmbeddingDimension } from '../types/account-settings'
 import { embedContents } from '../utils/embed'
+import { getIndexableContent } from '../utils/links'
 
 export function createEmbeddingResolver(ctx: CoreContext, logger: Logger): MessageResolver {
   logger = logger.withContext('core:resolver:embedding')
 
   return {
+    phase: 'index',
+    cost: 'paid-api',
+    match: message => Boolean(getIndexableContent(message)),
     run: async (opts: MessageResolverOpts) => {
+      // The database-wide vector switch wins over per-account embedding settings.
+      const vector = (await systemSettingsModels.getVectorSettings(ctx.getDB())).expect('Failed to read vector settings')
+      if (!vector.enabled) {
+        logger.debug('skipping embedding: vector search is disabled')
+        return Ok([])
+      }
+
       // TODO: should we store the account settings into ctx, to avoid fetching it from db every time?
       const embeddingSettings = (await ctx.getAccountSettings()).embedding
       logger.withFields({ embeddingSettings }).verbose('Executing embedding resolver')
@@ -24,7 +36,7 @@ export function createEmbeddingResolver(ctx: CoreContext, logger: Logger): Messa
         return Ok([])
       }
 
-      const messages: ProcessedCoreMessage[] = opts.messages.filter(message => message.content)
+      const messages: ProcessedCoreMessage[] = opts.messages.filter(message => getIndexableContent(message))
 
       if (messages.length === 0)
         return Ok([])
@@ -39,7 +51,7 @@ export function createEmbeddingResolver(ctx: CoreContext, logger: Logger): Messa
 
       for (let i = 0; i < messages.length; i += batchSize) {
         const batchMessages = messages.slice(i, i + batchSize)
-        const batchContents = batchMessages.map(message => message.content)
+        const batchContents = batchMessages.map(message => getIndexableContent(message))
 
         logger.withFields({
           batch: Math.floor(i / batchSize) + 1,

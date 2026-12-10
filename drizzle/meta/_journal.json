@@ -253,6 +253,62 @@
       "when": 1773311604354,
       "tag": "0035_nasty_bastion",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1783865832421,
+      "tag": "0036_add-message-structured-metadata",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792146068015,
+      "tag": "0037_message-relationship-facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792241408161,
+      "tag": "0038_remote-access-audit-log",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794241898330,
+      "tag": "0039_system-settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794244694451,
+      "tag": "0040_add-web-pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794826025630,
+      "tag": "0041_oauth-authorization",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794909925284,
+      "tag": "0042_telegram-session-storage",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796385840798,
+      "tag": "0043_oauth-chat-grants",
+      "breakpoints": true
     }
   ]
 }

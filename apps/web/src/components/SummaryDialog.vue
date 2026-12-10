@@ -13,6 +13,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { useTheme } from '../composables/use-theme'
 import { useAIChatLogic } from '../composables/useAIChat'
 import { useSummarizeStore } from '../stores/summarize'
 import { Button } from './ui/Button'
@@ -24,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/Dialog'
+import { Segmented } from './ui/Segmented'
 
 type SummaryMode = 'unread' | 'today' | 'last24h'
 
@@ -32,6 +34,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { isDark } = useTheme()
 const router = useRouter()
 
 const isOpen = ref(false)
@@ -43,13 +46,16 @@ const activeMode = ref<SummaryMode>('unread')
 
 const session = computed(() => summarizeStore.getSession(props.chatId))
 
+const modeOptions = computed(() => [
+  { value: 'unread' as SummaryMode, label: t('summaryDialog.tabUnread'), icon: 'i-lucide-mail-open' },
+  { value: 'today' as SummaryMode, label: t('summaryDialog.tabToday'), icon: 'i-lucide-calendar-days' },
+  { value: 'last24h' as SummaryMode, label: t('summaryDialog.tabLast24h'), icon: 'i-lucide-clock-3' },
+])
+
 async function open() {
   isOpen.value = true
-
-  // If we already have a summary, don't auto-fetch unless empty
   if (session.value.content || session.value.sourceMessages.length > 0)
     return
-
   await triggerGenerate('unread', true)
 }
 
@@ -95,11 +101,7 @@ async function fetchSummaryAndGenerate(mode: SummaryMode, autoFallbackWhenNoUnre
   }
 }
 
-async function generateSummary(
-  messages: CoreMessage[],
-  meta?: { mode?: SummaryMode },
-) {
-  // Check for API Key
+async function generateSummary(messages: CoreMessage[], meta?: { mode?: SummaryMode }) {
   const settings = account.accountSettings?.llm
   const apiKey = settings?.apiKey
 
@@ -138,16 +140,10 @@ async function generateSummary(
   ]
 
   try {
-    // Clear content before streaming and keep skeleton until first token arrives.
     summarizeStore.setSummary(props.chatId, '', messages, meta)
     summarizeStore.setLoading(props.chatId, true)
 
-    let receivedFirstDelta = false
     await aiChatLogic.streamSimpleText(llmConfig, llmMessages, (delta) => {
-      if (!receivedFirstDelta) {
-        receivedFirstDelta = true
-        summarizeStore.setLoading(props.chatId, false)
-      }
       summarizeStore.appendSummary(props.chatId, delta)
     })
     summarizeStore.setLoading(props.chatId, false)
@@ -179,14 +175,7 @@ function formatTime(timestamp: number) {
 }
 
 const canMarkRead = computed(() => {
-  if (session.value.isLoading)
-    return false
-  if (!session.value.content)
-    return false
-  // Only unread-summary should allow marking unread as read.
-  if (session.value.mode !== 'unread')
-    return false
-  return true
+  return !session.value.isLoading && !!session.value.content && session.value.mode === 'unread'
 })
 </script>
 
@@ -194,106 +183,87 @@ const canMarkRead = computed(() => {
   <Dialog v-model:open="isOpen">
     <slot :open="open" />
 
-    <DialogContent class="h-[80vh] max-w-5xl flex flex-col gap-0 overflow-hidden p-0">
-      <DialogHeader class="border-b px-6 py-4">
-        <DialogTitle>{{ t('summaryDialog.title') }}</DialogTitle>
-        <DialogDescription class="hidden">
+    <DialogContent class="h-[80vh] max-w-4xl flex flex-col gap-0 overflow-hidden p-0">
+      <DialogHeader class="shrink-0 border-b border-[var(--border-subtle)] px-5 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pr-8">
+          <DialogTitle class="text-[15px] text-[var(--fg-primary)] font-semibold">
+            {{ t('summaryDialog.title') }}
+          </DialogTitle>
+          <Segmented
+            :model-value="activeMode"
+            :options="modeOptions"
+            :disabled="session.isLoading"
+            size="sm"
+            @update:model-value="(v) => triggerGenerate(v)"
+          />
+        </div>
+        <DialogDescription class="sr-only">
           {{ t('summaryDialog.title') }}
         </DialogDescription>
       </DialogHeader>
 
-      <div class="flex flex-1 flex-col gap-4 overflow-hidden p-6">
-        <!-- Mode Tabs -->
-        <div class="flex items-center gap-2">
-          <Button
-            :disabled="session.isLoading"
-            :variant="activeMode === 'unread' ? 'default' : 'ghost'"
-            size="sm"
-            @click="triggerGenerate('unread')"
-          >
-            <span class="i-lucide-mail-open mr-2 h-4 w-4" />
-            <span>{{ t('summaryDialog.tabUnread') }}</span>
-          </Button>
-          <Button
-            :disabled="session.isLoading"
-            :variant="activeMode === 'today' ? 'default' : 'ghost'"
-            size="sm"
-            @click="triggerGenerate('today')"
-          >
-            <span class="i-lucide-calendar-days mr-2 h-4 w-4" />
-            <span>{{ t('summaryDialog.tabToday') }}</span>
-          </Button>
-          <Button
-            :disabled="session.isLoading"
-            :variant="activeMode === 'last24h' ? 'default' : 'ghost'"
-            size="sm"
-            @click="triggerGenerate('last24h')"
-          >
-            <span class="i-lucide-clock-3 mr-2 h-4 w-4" />
-            <span>{{ t('summaryDialog.tabLast24h') }}</span>
-          </Button>
-        </div>
-
-        <div class="min-h-0 flex flex-1 flex-col gap-4 md:flex-row">
-          <!-- Summary Section -->
-          <div class="flex flex-1 flex-col overflow-hidden border rounded-lg bg-muted/30 p-4">
-            <h3 class="mb-2 flex items-center gap-2 text-muted-foreground font-medium">
-              <span class="i-lucide-sparkles h-4 w-4" />
-              {{ t('summaryDialog.summary') || 'Summary' }}
-            </h3>
-            <div v-if="session.isLoading && !session.content" class="animate-pulse space-y-3">
-              <div class="h-4 w-3/4 rounded bg-muted" />
-              <div class="h-4 w-1/2 rounded bg-muted" />
-              <div class="h-4 w-5/6 rounded bg-muted" />
-            </div>
-            <div v-else class="max-w-none overflow-y-auto pr-2">
-              <MarkdownRender
-                :custom-id="`unread-summary-${props.chatId}`"
-                :content="session.content"
-              />
-            </div>
+      <div class="min-h-0 flex flex-1 flex-col overflow-hidden md:flex-row">
+        <!-- Summary Column -->
+        <div class="min-h-0 flex flex-1 flex-col overflow-hidden p-5">
+          <div class="mb-3 flex items-center gap-1.5 text-xs text-[var(--fg-tertiary)] font-semibold tracking-[0.05em] uppercase">
+            <span class="i-lucide-sparkles h-3.5 w-3.5 text-[var(--accent-soft-fg)]" />
+            <span>{{ t('summaryDialog.summary') }}</span>
           </div>
 
-          <!-- Sources Section -->
-          <div class="w-full flex flex-col overflow-hidden border rounded-lg bg-background md:w-80">
-            <div class="border-b bg-muted/30 px-4 py-2 text-sm text-muted-foreground font-medium">
-              {{ t('summaryDialog.sources') || 'Sources' }} ({{ session.sourceMessages.length }})
+          <div v-if="session.isLoading && !session.content" class="animate-pulse pt-2 space-y-3">
+            <div class="h-3.5 w-3/4 rounded bg-[var(--surface-muted)]" />
+            <div class="h-3.5 w-1/2 rounded bg-[var(--surface-muted)]" />
+            <div class="h-3.5 w-5/6 rounded bg-[var(--surface-muted)]" />
+          </div>
+          <div v-else class="flex-1 overflow-y-auto pr-2 text-sm text-[var(--fg-primary)]">
+            <MarkdownRender
+              :custom-id="`unread-summary-${props.chatId}`"
+              :content="session.content"
+              :final="!session.isLoading"
+              :is-dark="isDark"
+              :smooth-streaming="true"
+            />
+          </div>
+        </div>
+
+        <!-- Sources Column -->
+        <div class="w-full flex shrink-0 flex-col overflow-hidden border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] md:w-76 md:border-l md:border-t-0">
+          <div class="shrink-0 border-b border-[var(--border-subtle)] px-4 py-2.5 text-xs text-[var(--fg-tertiary)] font-semibold">
+            {{ t('summaryDialog.sources') }} ({{ session.sourceMessages.length }})
+          </div>
+          <div class="flex-1 overflow-y-auto p-2 space-y-1">
+            <div v-if="session.sourceMessages.length === 0" class="py-10 text-center text-xs text-[var(--fg-tertiary)]">
+              {{ t('summaryDialog.noSources') }}
             </div>
-            <div class="flex-1 overflow-y-auto p-2">
-              <div v-if="session.sourceMessages.length === 0" class="py-8 text-center text-sm text-muted-foreground">
-                {{ t('summaryDialog.noSources') || 'No messages' }}
+            <button
+              v-for="msg in session.sourceMessages"
+              :key="msg.uuid"
+              type="button"
+              class="w-full cursor-pointer rounded-[8px] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-hover)]"
+              @click="goToMessage(msg)"
+            >
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="truncate text-[var(--fg-primary)] font-medium">{{ msg.fromName || msg.fromId }}</span>
+                <span class="shrink-0 text-[10.5px] text-[var(--fg-quaternary)] tabular-nums">{{ formatTime(msg.platformTimestamp) }}</span>
               </div>
-              <div
-                v-for="msg in session.sourceMessages"
-                :key="msg.uuid"
-                class="cursor-pointer rounded p-2 text-sm transition-colors hover:bg-muted/50"
-                @click="goToMessage(msg)"
-              >
-                <div class="flex justify-between text-xs text-muted-foreground">
-                  <span class="text-foreground font-medium">{{ msg.fromName || msg.fromId }}</span>
-                  <span>{{ formatTime(msg.platformTimestamp) }}</span>
-                </div>
-                <div class="line-clamp-2 mt-1 text-muted-foreground">
-                  {{ msg.content }}
-                </div>
-              </div>
-            </div>
+              <p class="line-clamp-2 mt-0.5 text-xs text-[var(--fg-tertiary)]">
+                {{ msg.content }}
+              </p>
+            </button>
           </div>
         </div>
       </div>
 
-      <DialogFooter class="border-t bg-muted/10 px-6 py-4">
-        <Button
-          variant="outline"
-          @click="isOpen = false"
-        >
+      <DialogFooter class="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-5 py-3">
+        <Button variant="outline" @click="isOpen = false">
           {{ t('summaryDialog.close') }}
         </Button>
         <Button
+          variant="primary"
+          icon="i-lucide-check"
           :disabled="!canMarkRead"
           @click="markRead"
         >
-          <span class="i-lucide-check mr-2 h-4 w-4" />
           {{ t('summaryDialog.markAsRead', { count: session.sourceMessages.length }) }}
         </Button>
       </DialogFooter>

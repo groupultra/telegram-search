@@ -2,7 +2,7 @@ import type { CorePagination } from '@tg-search/common'
 import type { EventEmitter } from 'eventemitter3'
 import type { Api } from 'telegram'
 
-import type { AccountSettings } from './account-settings'
+import type { AccountSettings, MessageProcessSource } from './account-settings'
 import type { CoreChatFolder, CoreDialog, DialogType } from './dialog'
 import type { CoreMessage } from './message'
 import type { CoreTask, CoreTaskData } from './task'
@@ -28,24 +28,21 @@ export enum CoreEventType {
   ConfigUpdate = 'config:update',
   ConfigData = 'config:data',
 
-  MessageFetch = 'message:fetch',
-  MessageFetchAbort = 'message:fetch:abort',
   MessageFetchSpecific = 'message:fetch:specific',
   MessageFetchUnread = 'message:fetch:unread',
   MessageFetchSummary = 'message:fetch:summary',
   MessageSend = 'message:send',
   MessageRead = 'message:read',
-  MessageFetchProgress = 'message:fetch:progress',
   MessageData = 'message:data',
   MessageUnreadData = 'message:unread-data',
   MessageSummaryData = 'message:summary-data',
   MessageProcess = 'message:process',
   MessageReprocess = 'message:reprocess',
   MessageProcessed = 'message:processed',
+  MessageProcessFailed = 'message:process:failed',
   MessageUpdated = 'message:updated',
   MessageDeleted = 'message:deleted',
 
-  DialogFetch = 'dialog:fetch',
   DialogFoldersFetch = 'dialog:folders:fetch',
   DialogAvatarFetch = 'dialog:avatar:fetch',
   DialogData = 'dialog:data',
@@ -60,20 +57,16 @@ export enum CoreEventType {
   EntityMeData = 'entity:me:data',
   EntityAvatarData = 'entity:avatar:data',
 
-  StorageFetchMessages = 'storage:fetch:messages',
   StorageRecordMessages = 'storage:record:messages',
   StorageFetchDialogs = 'storage:fetch:dialogs',
   StorageRecordDialogs = 'storage:record:dialogs',
   StorageRecordChatFolders = 'storage:record:chat-folders',
   StorageSearchMessages = 'storage:search:messages',
   StorageSearchPhotos = 'storage:search:photos',
-  StorageFetchMessageContext = 'storage:fetch:message-context',
   StorageFetchMessageEditMarks = 'storage:fetch:message-edit-marks',
-  StorageMessages = 'storage:messages',
   StorageDialogs = 'storage:dialogs',
   StorageSearchMessagesData = 'storage:search:messages:data',
   StorageSearchPhotosData = 'storage:search:photos:data',
-  StorageMessagesContext = 'storage:messages:context',
   StorageMessageEditMarks = 'storage:message-edit-marks',
   StorageChatNote = 'storage:record:dialog-note',
   StorageChatNoteData = 'storage:dialog-note',
@@ -90,6 +83,7 @@ export enum CoreEventType {
   GramMessageReceived = 'gram:message:received',
   GramMessageEdited = 'gram:message:edited',
   GramMessageDeleted = 'gram:message:deleted',
+  GramConnectionState = 'gram:connection:state',
 
   BotSendMessage = 'bot:send:message',
   BotStatus = 'bot:status',
@@ -108,7 +102,7 @@ export interface ClientInstanceEventToCore {
 }
 
 export interface ClientInstanceEventFromCore {
-  [CoreEventType.CoreError]: (data: { error: string, description?: string }) => void
+  [CoreEventType.CoreError]: (data: { error: string, description?: string, code?: string }) => void
 }
 
 // ============================================================================
@@ -168,8 +162,6 @@ export interface AccountSettingsEventFromCore {
 // ============================================================================
 
 export interface MessageEventToCore {
-  [CoreEventType.MessageFetch]: (data: FetchMessageOpts) => void
-  [CoreEventType.MessageFetchAbort]: (data: { taskId: string }) => void
   [CoreEventType.MessageFetchSpecific]: (data: { chatId: string, messageIds: number[] }) => void
   [CoreEventType.MessageFetchUnread]: (data: FetchUnreadMessageOpts) => void
   [CoreEventType.MessageFetchSummary]: (data: FetchSummaryMessageOpts) => void
@@ -196,7 +188,6 @@ export interface FetchSummaryMessageOpts {
 }
 
 export interface MessageEventFromCore {
-  [CoreEventType.MessageFetchProgress]: (data: { taskId: string, progress: number }) => void
   [CoreEventType.MessageData]: (data: { messages: CoreMessage[] }) => void
   [CoreEventType.MessageUnreadData]: (data: { messages: CoreMessage[] }) => void
   [CoreEventType.MessageSummaryData]: (data: { messages: CoreMessage[], mode: SummaryMode, requestId?: string }) => void
@@ -227,7 +218,6 @@ export interface FetchMessageOpts {
 // ============================================================================
 
 export interface DialogEventToCore {
-  [CoreEventType.DialogFetch]: () => void
   [CoreEventType.DialogFoldersFetch]: () => void
   /**
    * Request fetching a single dialog's avatar immediately.
@@ -307,31 +297,26 @@ export type CoreEntity = CoreUserEntity | CoreChatEntity | CoreChannelEntity
 // ============================================================================
 
 export interface StorageEventToCore {
-  [CoreEventType.StorageFetchMessages]: (data: { chatId: string, pagination: CorePagination }) => void
   [CoreEventType.StorageRecordMessages]: (data: { messages: CoreMessage[] }) => void
 
-  [CoreEventType.StorageFetchDialogs]: (data: { accountId: string }) => void
-  [CoreEventType.StorageRecordDialogs]: (data: { dialogs: CoreDialog[], accountId: string }) => void
-  [CoreEventType.StorageRecordChatFolders]: (data: { folders: CoreChatFolder[], accountId: string }) => void
+  [CoreEventType.StorageFetchDialogs]: () => void
+  [CoreEventType.StorageRecordDialogs]: (data: { dialogs: CoreDialog[] }) => void
+  [CoreEventType.StorageRecordChatFolders]: (data: { folders: CoreChatFolder[] }) => void
 
   [CoreEventType.StorageSearchMessages]: (data: CoreMessageSearchParams) => void
   [CoreEventType.StorageSearchPhotos]: (data: CorePhotoSearchParams) => void
 
-  [CoreEventType.StorageFetchMessageContext]: (data: StorageMessageContextParams) => void
   [CoreEventType.StorageFetchMessageEditMarks]: (data: { chatId: string, messageIds: string[], requestId?: string }) => void
 
   [CoreEventType.StorageChatNote]: (data: { chatId: string, note: string, modify: boolean }) => void
 }
 
 export interface StorageEventFromCore {
-  [CoreEventType.StorageMessages]: (data: { messages: CoreMessage[] }) => void
-
   [CoreEventType.StorageDialogs]: (data: { dialogs: CoreDialog[] }) => void
 
   [CoreEventType.StorageSearchMessagesData]: (data: { messages: CoreRetrievalMessages[], hasMore: boolean, requestId?: string }) => void
   [CoreEventType.StorageSearchPhotosData]: (data: { photos: CoreRetrievalPhoto[], hasMore: boolean, requestId?: string }) => void
 
-  [CoreEventType.StorageMessagesContext]: (data: { messages: CoreMessage[] } & StorageMessageContextParams) => void
   [CoreEventType.StorageMessageEditMarks]: (data: { chatId: string, editedMessageIds: string[], requestId?: string }) => void
 
   [CoreEventType.StorageChatNoteData]: (data: { chatId: string, note: string }) => void
@@ -424,7 +409,7 @@ export interface TakeoutEventToCore {
   [CoreEventType.TakeoutTaskAbort]: (data: { taskId: string }) => void
   [CoreEventType.TakeoutStatsFetch]: (data: { chatId: string }) => void
   /** User response to the takeout authorization dialog. */
-  [CoreEventType.TakeoutConfirmResponse]: (data: { useTakeout: boolean }) => void
+  [CoreEventType.TakeoutConfirmResponse]: (data: { authorized: boolean }) => void
 }
 
 export interface ChatSyncStats {
@@ -455,7 +440,7 @@ export interface TakeoutEventFromCore {
   [CoreEventType.TakeoutTaskProgress]: (data: CoreTaskData<'takeout'>) => void
   [CoreEventType.TakeoutStatsData]: (data: ChatSyncStats) => void
   [CoreEventType.TakeoutMetrics]: (data: TakeoutMetrics) => void
-  /** Core requests user to choose between takeout authorization and GetHistory fallback. */
+  /** Core requests explicit authorization before starting a takeout export. */
   [CoreEventType.TakeoutConfirmNeeded]: () => void
 }
 
@@ -479,6 +464,9 @@ export interface TakeoutOpts {
   // Expected total count for progress calculation (optional, will fetch from Telegram if not provided)
   expectedCount?: number
 
+  // Maximum number of messages to yield for this explicitly approved export.
+  maxMessages?: number
+
   // Disable auto progress emission (for manual progress management in handler)
   disableAutoProgress?: boolean
 
@@ -488,9 +476,8 @@ export interface TakeoutOpts {
   // Sync options (media size limit, etc.)
   syncOptions?: SyncOptions
 
-  // Skip takeout session initialization; use regular GetHistory instead.
-  // Set when the user explicitly declines takeout authorization.
-  skipTakeout?: boolean
+  // Bulk history export is allowed only after explicit user consent.
+  takeoutConsent: boolean
 }
 
 // ============================================================================
@@ -500,6 +487,7 @@ export interface TakeoutOpts {
 export interface GramEventsEventToCore {}
 
 export interface GramEventsEventFromCore {
+  [CoreEventType.GramConnectionState]: (data: { state: 'connected' | 'disconnected' | 'broken' }) => void
   [CoreEventType.GramMessageReceived]: (data: { message: Api.Message, pts?: number, date?: number, isChannel: boolean }) => void
   [CoreEventType.GramMessageEdited]: (data: { message: Api.Message, pts?: number, date?: number, isChannel: boolean }) => void
   [CoreEventType.GramMessageDeleted]: (data: {
@@ -528,6 +516,12 @@ export interface MessageResolverEventToCore {
     syncOptions?: SyncOptions
     forceRefetch?: boolean
     batchId?: string
+    source?: MessageProcessSource
+    /**
+     * Optional explicit list of resolver names to run for this batch.
+     * When provided, only these resolvers execute (bypassing account capability policy).
+     */
+    resolvers?: string[]
   }) => void
   /**
    * Re-processes specific messages to regenerate resolver outputs (e.g., media downloads).
@@ -535,10 +529,8 @@ export interface MessageResolverEventToCore {
    *
    * @param chatId - Chat ID containing the messages
    * @param messageIds - Array of message IDs to re-process
-   * @param resolvers - Optional array of resolver names to run. **Note:** Currently not implemented;
-   *                    all enabled resolvers will run regardless of this parameter. This parameter
-   *                    is reserved for future enhancement to support selective resolver execution.
-   *                    If omitted or provided, runs all enabled resolvers (not disabled in account settings).
+   * @param resolvers - Optional array of resolver names to run. When provided, only these
+   *                    resolvers execute (bypassing account capability policy).
    */
   [CoreEventType.MessageReprocess]: (data: { chatId: string, messageIds: number[], resolvers?: string[] }) => void
 }
@@ -553,6 +545,7 @@ export interface MessageResolverEventFromCore {
       count: number
     }>
   }) => void
+  [CoreEventType.MessageProcessFailed]: (data: { batchId: string, error: string }) => void
 }
 
 // ============================================================================

@@ -6,10 +6,13 @@ import { computed } from 'vue'
 
 import { cn } from '@/lib/utils'
 
+import { MENU_SEPARATOR_CLASS } from '../styles'
+
 const props = defineProps<DropdownMenuSeparatorProps & { class?: string }>()
 
 const delegatedProps = computed(() => {
   const { class: _, ...delegated } = props
+  void _
   return delegated
 })
 </script>
@@ -17,6 +20,6 @@ const delegatedProps = computed(() => {
 <template>
   <DropdownMenuSeparator
     v-bind="delegatedProps"
-    :class="cn('-mx-1 my-1 h-px bg-muted', props.class)"
+    :class="cn(MENU_SEPARATOR_CLASS, props.class)"
   />
 </template>

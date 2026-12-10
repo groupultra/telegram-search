@@ -4,6 +4,9 @@
     "cancel": "取消",
     "confirm": "确认",
     "clear": "清除",
+    "loading": "加载中...",
+    "loadMore": "加载更多",
+    "retry": "重试",
     "unknown": "未知",
     "unknownChat": "未知会话"
   },
@@ -67,7 +70,16 @@
     "search": "搜索",
     "searchContent": "搜索内容",
     "send": "发送",
-    "typeAMessage": "输入消息..."
+    "typeAMessage": "输入消息...",
+    "syncRemaining": "补齐同步",
+    "aiSummary": "AI 摘要",
+    "summarizeUnread": "总结 {count} 条未读",
+    "chatActions": "会话操作",
+    "askInChat": "向 AI 提问此会话",
+    "searchInChat": "在此会话中搜索消息",
+    "browsePhotosInChat": "浏览此会话中的图片",
+    "recentPhotos": "近期图片",
+    "unreadCountLabel": "{count} 条未读"
   },
   "chatGroups": {
     "all": "全部",
@@ -116,7 +128,57 @@
     "unknownError": "发生未知错误"
   },
   "home": {
-    "home": "主页"
+    "home": "主页",
+    "headline": "Telegram Archive",
+    "placeholder": "搜索消息、查找图片，或直接向聊天记录提问...",
+    "askPlaceholder": "继续追问...",
+    "modeAll": "全部",
+    "modeMessages": "消息",
+    "modePhotos": "图片",
+    "modeAsk": "问 AI",
+    "scopeAll": "全部会话",
+    "scopeCount": "{count} 个会话",
+    "askAction": "问 AI",
+    "askAboutResults": "让 AI 总结这些结果",
+    "clearSession": "清空",
+    "indexedMessages": "已索引消息",
+    "indexedChats": "已索引会话",
+    "archiveSpan": "记录跨度",
+    "uptime": "已运行",
+    "online": "在线",
+    "noResultsTitle": "没有找到匹配记录",
+    "noResultsDescription": "换个关键词、扩大检索范围，或直接切换「问 AI」语义查找。",
+    "contextTitle": "原文上下文",
+    "openFullChat": "打开完整会话",
+    "closeContext": "关闭",
+    "loadingContext": "正在加载上下文...",
+    "syncRunning": "同步中 · {progress}%",
+    "indexedCount": "{count} 条已索引",
+    "notIndexed": "未同步",
+    "syncSingle": "同步",
+    "clearSelection": "取消选择",
+    "unsavedChanges": "有未保存的更改",
+    "discard": "还原",
+    "last12Months": "近 12 个月",
+    "archiveCoverage": "归档覆盖率",
+    "manageSync": "管理同步",
+    "quickPrompts": "快捷开始",
+    "promptRecentSummary": "总结最近的重要讨论",
+    "promptDecisions": "查找最近的决定和待办",
+    "promptPhotos": "浏览最近的图片",
+    "greetingMorning": "早上好",
+    "greetingAfternoon": "下午好",
+    "greetingEvening": "晚上好",
+    "greetingNight": "夜深了",
+    "heroLine1": "在{count}条消息里，",
+    "heroLine1Empty": "在你的聊天记录里，",
+    "heroLine2": "找回任何一句话。",
+    "example1": "上周讨论的发版时间是哪天？",
+    "example2": "去年夏天徒步的照片",
+    "example3": "谁提过这个报错怎么解决",
+    "example4": "朋友推荐的那家咖啡店",
+    "activeDaysLabel": "天有记录",
+    "dayMessages": "{count} 条消息"
   },
   "login": {
     "code": "验证码",
@@ -233,6 +295,8 @@
     "customProvider": "自定义",
     "visionLLM": "视觉大模型（多模态）",
     "visionLLMDescription": "多模态大语言模型，用于图片理解。用于生成图片描述以支持语义搜索。",
+    "firecrawl": "链接索引（Firecrawl）",
+    "firecrawlDescription": "使用 Firecrawl 抓取消息中的链接并索引页面内容，搜索时可以命中链接所讲的内容。API 密钥留空即关闭。",
     "login": "登录",
     "logout": "退出登录",
     "logoutCurrentAccount": "退出当前账号",
@@ -249,15 +313,39 @@
     "receiveMessagesSettings": "新消息行为",
     "resolversDescription": "控制哪些消息解析器已启用。禁用的解析器将不会处理消息。",
     "resolversSettings": "消息解析器设置",
+    "capabilities": {
+      "title": "消息处理能力与作用域",
+      "description": "按对话、分组或对话类型精细控制每项能力的启用范围（全部 / 白名单 / 黑名单 / 关闭），避免浪费外部 API 资源。",
+      "mode": {
+        "off": "关闭",
+        "all": "全部",
+        "allowlist": "白名单",
+        "denylist": "黑名单"
+      },
+      "cost": {
+        "local": "本地",
+        "network": "网络",
+        "paid-api": "外部 API"
+      },
+      "chatTypes": "对话类型",
+      "folders": "Telegram 分组",
+      "chats": "指定对话",
+      "chatSearchPlaceholder": "搜索对话名或直接输入 Chat ID...",
+      "addChatId": "添加"
+    },
     "resolvers": {
       "media": "媒体解析器",
       "mediaDescription": "解析消息中的图片、视频、文件等媒体内容。",
       "user": "用户解析器",
       "userDescription": "解析消息中的用户信息，包括发送者、转发来源等。",
       "link": "链接解析器",
-      "linkDescription": "解析消息中的链接，提取元数据。",
-      "embedding": "嵌入向量解析器",
-      "embeddingDescription": "将消息内容转换为向量，用于语义搜索。"
+      "linkDescription": "解析消息中的链接。配置 Firecrawl API 密钥后会抓取并索引链接页面。",
+      "embedding": "文本嵌入向量",
+      "embeddingDescription": "将消息内容转换为向量，用于语义搜索。",
+      "photo-embedding": "图片索引与 Embedding",
+      "photo-embeddingDescription": "使用多模态大模型理解图片并向量化，支持图片语义搜索。",
+      "jieba": "中文分词索引",
+      "jiebaDescription": "对消息文本进行本地分词，用于关键词全文检索。"
     },
     "save": "保存",
     "savingSettings": "保存设置中",
@@ -297,11 +385,9 @@
     "incrementalSync": "增量同步",
     "incrementalSyncCompleted": "增量同步完成",
     "initTakeoutSession": "初始化数据导出会话",
-    "takeoutConfirmTitle": "选择消息同步方式",
-    "takeoutConfirmDescription": "Telegram 支持通过官方 Data Export（Takeout）接口同步消息，需要在 Telegram 客户端授权。授权后速率限制更宽松，同步更稳定。也可以跳过授权，使用 GetHistory 接口直接拉取消息。",
-    "takeoutConfirmRisk": "使用 GetHistory 接口拉取消息频率过高可能触发 Telegram 的反滥用机制，存在账号被限制或封禁的风险，请谨慎选择。",
-    "takeoutConfirmAuthorize": "使用 Data Export（推荐）",
-    "takeoutConfirmUseGetHistory": "使用 GetHistory（有风险）",
+    "takeoutConfirmTitle": "授权 Telegram 数据导出",
+    "takeoutConfirmDescription": "批量历史消息同步仅使用 Telegram 官方 Data Export（Takeout）接口。请在 Telegram 客户端中授权后继续。",
+    "takeoutConfirmAuthorize": "授权数据导出",
     "maxMediaSize": "媒体文件最大大小",
     "maxMediaSizeDescription": "限制单个媒体文件的最大大小（MB），0 表示不限制",
     "maxMessageId": "最大消息 ID",
@@ -313,6 +399,9 @@
     "resync": "重新同步",
     "resyncDescription": "清空数据并重新同步所有消息",
     "selectAll": "全选",
+    "selectIncomplete": "选中未完成 ({count})",
+    "selectToStartHint": "在左侧勾选需要同步或导出历史记录的会话。",
+    "syncQueue": "同步队列",
     "selectAllInfo": "已选择 {count} 个聊天，可开始同步。",
     "selectAllWarning": "已选择 {count} 个聊天，同步可能耗时较长。",
     "selectChats": "选择聊天",
@@ -370,5 +459,145 @@
   },
   "virtualMessageList": {
     "scrolling": "加载中"
+  },
+  "serverAuth": {
+    "signIn": {
+      "title": "登录 Telegram Search",
+      "description": "在这台服务器上登录你的 Telegram 账号以继续。",
+      "continueTo": "登录 Telegram 后继续前往 {client}。",
+      "withTelegram": "登录 Telegram",
+      "notice": "登录 Telegram 的同时会连接账号用于搜索，只需登录一次。",
+      "failed": "登录失败，请重试。",
+      "continue": "继续",
+      "continueAs": "以 {name} 继续",
+      "switchAccount": "切换其他 Telegram 账号"
+    },
+    "consent": {
+      "title": "允许 {client} 访问你的数据吗？",
+      "description": "这个应用请求访问你连接到这台服务器的 Telegram 账号。",
+      "from": "请求来自 {host}。",
+      "notice": "你可以随时在设置中撤销授权。只授权你信任的应用。",
+      "allow": "允许",
+      "deny": "拒绝",
+      "invalidRequest": "这个授权请求无效或已过期。",
+      "failed": "无法完成授权，请重试。",
+      "chatScope": {
+        "title": "聊天访问范围",
+        "description": "选择此次授权仅允许读取指定聊天，还是允许访问你账号下的全部聊天。",
+        "selectedChats": "仅指定聊天",
+        "selectedChatsHint": "只允许读取下方勾选的聊天",
+        "allChats": "全部聊天",
+        "allChatsHint": "包含所有私聊、群组和频道",
+        "allChatsWarning": "此选项会授予账号下全部聊天的读取权限（含私人对话）。如果是给共享群机器人授权，建议改为“仅指定聊天”。",
+        "searchPlaceholder": "按名称、用户名或 ID 搜索聊天",
+        "filterAll": "全部",
+        "filterGroups": "群组",
+        "filterChannels": "频道",
+        "filterDirect": "私聊",
+        "typeGroup": "群组",
+        "typeChannel": "频道",
+        "typeBot": "机器人",
+        "typeDirect": "私聊",
+        "selectedCount": "已选 {count} 个",
+        "clear": "清空",
+        "loading": "正在加载聊天列表...",
+        "noChats": "暂无可选聊天。请先连接或同步 Telegram 聊天，或改用“全部聊天”。",
+        "notConnected": "当前服务器尚未连接你的 Telegram 账号。请先完成连接，或改用“全部聊天”。",
+        "noMatches": "没有匹配的聊天。",
+        "selectAtLeastOne": "请至少勾选一个聊天后继续。"
+      }
+    },
+    "grants": {
+      "title": "已授权应用",
+      "description": "查看并管理已获得你 Telegram 聊天读取权限的外部应用与 MCP 客户端。",
+      "refresh": "刷新",
+      "loading": "正在加载授权列表...",
+      "loadFailed": "加载已授权应用失败。",
+      "empty": "暂无生效中的应用授权。",
+      "allChatsBadge": "全部聊天",
+      "revoke": "撤销",
+      "revoked": "已撤销授权",
+      "revokeFailed": "撤销授权失败"
+    },
+    "device": {
+      "title": "连接设备",
+      "description": "输入终端里显示的代码。",
+      "confirm": "请确认 {client} 显示的是这个代码。",
+      "code": "设备代码",
+      "approve": "批准",
+      "deny": "拒绝",
+      "approved": "已批准，可以回到终端了。",
+      "denied": "已拒绝，设备没有连接。",
+      "invalidCode": "这个代码无效或已过期。",
+      "failed": "无法保存你的选择，请重试。"
+    },
+    "scopes": {
+      "chatsRead": {
+        "title": "列出你的聊天",
+        "description": "已连接账号中聊天的名称和类型。"
+      },
+      "messagesRead": {
+        "title": "读取和搜索消息",
+        "description": "已连接账号中的消息正文、回复和统计。"
+      },
+      "mediaRead": {
+        "title": "读取附件",
+        "description": "图片、文件和临时下载链接。"
+      },
+      "databaseAdmin": {
+        "title": "管理服务器数据库",
+        "description": "为所有账号删除和重建搜索索引。只授予服务器管理员。"
+      },
+      "offlineAccess": {
+        "title": "保持连接",
+        "description": "无需重新登录即可继续访问。"
+      }
+    }
+  },
+  "appearance": {
+    "title": "外观",
+    "description": "自定义明暗模式、主题色与界面语言。",
+    "localOnly": "仅保存在当前浏览器本地。",
+    "mode": "显示模式",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "accent": "主题色",
+    "accents": {
+      "terracotta": "陶土暖橙",
+      "mono": "极简墨黑",
+      "blue": "晴空蓝",
+      "violet": "鸢尾紫",
+      "emerald": "松绿",
+      "amber": "琥珀",
+      "rose": "绯红"
+    }
+  },
+  "nav": {
+    "chats": "会话",
+    "search": "搜索",
+    "collapseSidebar": "收起会话列表",
+    "expandSidebar": "展开会话列表",
+    "emptyChatTitle": "选择一个会话",
+    "emptyChatDescription": "从左侧列表中选择对话查看消息，或按 ⌘K 搜索所有已同步的记录。",
+    "openSearch": "打开全局搜索",
+    "goToSync": "前往同步",
+    "selectChatsForAI": "选择会话作为 AI 上下文",
+    "aiWelcomeTitle": "向你的聊天记录提问",
+    "aiWelcomeDescription": "基于已同步的 Telegram 历史消息与图片进行语义检索、总结与对话。",
+    "syncOverviewTitle": "准备就绪",
+    "syncOverviewDescription": "在左侧勾选一个或多个会话，即可查看同步覆盖情况或开始同步。",
+    "availableChats": "可用会话",
+    "mediaSyncOn": "同步媒体文件",
+    "mediaSyncOff": "仅同步文本",
+    "configureOptions": "配置同步选项",
+    "today": "今天",
+    "yesterday": "昨天",
+    "settingsNav": {
+      "appearance": "外观设置",
+      "models": "AI 与模型",
+      "processing": "消息处理",
+      "apps": "已授权应用"
+    }
   }
 }

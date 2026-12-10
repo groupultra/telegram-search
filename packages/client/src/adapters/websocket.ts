@@ -1,34 +1,29 @@
-import type {
-  WsEventToClient,
-  WsEventToClientData,
-  WsEventToServer,
-  WsEventToServerData,
-  WsMessageToClient,
-  WsMessageToServer,
-} from '@tg-search/server/types'
+import type { UiCommandInput, UiCommandType, UiNotificationData, UiNotificationType } from '@tg-search/core'
 
 import type { ClientEventHandlerMap, ClientEventHandlerQueueMap } from '../event-handlers'
 
 import { useLogger } from '@guiiai/logg'
-import { useWebSocket } from '@vueuse/core'
+import { UI_HEARTBEAT_PING, UI_HEARTBEAT_PONG } from '@tg-search/core'
+import { useEventListener, useWebSocket } from '@vueuse/core'
 import { acceptHMRUpdate, defineStore, storeToRefs } from 'pinia'
-import { computed, watch } from 'vue'
+import { computed, onScopeDispose } from 'vue'
 import { toast } from 'vue-sonner'
 
 import { WS_API_BASE } from '../constants'
 import { getRegisterEventHandler } from '../event-handlers'
 import { registerAllEventHandlers } from '../event-handlers/register'
+import { useAccountStore } from '../stores/useAccount'
 import { useSessionStore } from '../stores/useSession'
 import { drainEventQueue, enqueueEventHandler } from '../utils/event-queue'
-
-export type ClientSendEventFn = <T extends keyof WsEventToServer>(event: T, data?: WsEventToServerData<T>) => void
-export type ClientCreateWsMessageFn = <T extends keyof WsEventToServer>(event: T, data?: WsEventToServerData<T>) => WsMessageToServer
+import { createWebSocketApplicationBridge } from './eventa-websocket'
+import { emitUiCommand, listenUiNotifications } from './ui-eventa'
 
 // Renamed to 'adapter' to signify it's not the main store anymore
 export const useWebsocketAdapter = defineStore('websocket-adapter', () => {
   const sessionStore = useSessionStore()
   const { activeSessionId } = storeToRefs(sessionStore)
   const logger = useLogger('WebSocket')
+  let disposed = false
 
   const wsUrlComputed = computed(() => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -42,48 +37,62 @@ export const useWebsocketAdapter = defineStore('websocket-adapter', () => {
 
   const eventHandlers: ClientEventHandlerMap = new Map()
   const eventHandlersQueue: ClientEventHandlerQueueMap = new Map()
+  const registerEventHandler = getRegisterEventHandler(eventHandlers)
 
   // Explicit type to allow undefined URL to pause connection
-  let wsSocket: ReturnType<typeof useWebSocket<keyof WsMessageToClient>>
+  let wsSocket: ReturnType<typeof useWebSocket<string>>
 
-  const createWsMessage: ClientCreateWsMessageFn = (type, data) => {
-    return { type, data } as WsMessageToServer
+  const application = createWebSocketApplicationBridge(() => wsSocket.ws.value, {
+    onBind: context => listenUiNotifications(context, (type, data) => {
+      if (!disposed)
+        handleNotification(type, data)
+    }),
+  })
+
+  function sendEvent<T extends UiCommandType>(event: T, data?: UiCommandInput<T>) {
+    logger.debug('Sending event', event, data)
+    // getContext throws when the socket is not open, as the legacy send did.
+    void emitUiCommand(application.getContext(), event, data)
   }
 
-  function sendEvent<T extends keyof WsEventToServer>(event: T, data?: WsEventToServerData<T>) {
-    if (event !== 'server:event:register')
-      logger.debug('Sending event', event, data)
-
-    wsSocket.send(JSON.stringify(createWsMessage(event, data)))
-  }
-
-  const registerEventHandler = getRegisterEventHandler(eventHandlers, sendEvent)
-
-  function handleWsConnected() {
+  function handleWsConnected(socket: WebSocket) {
     logger.log('Connected')
+    if (disposed || socket !== wsSocket.ws.value)
+      return
     registerAllEventHandlers(registerEventHandler)
+    // Bind the Eventa context now: the server sends server:connected as soon
+    // as the socket opens, and the listeners must exist before that frame.
+    application.getContext()
   }
 
   // useWebSocket automatically handles reconnection when url changes
-  wsSocket = useWebSocket<keyof WsMessageToClient>(wsUrlComputed, {
+  wsSocket = useWebSocket<string>(wsUrlComputed, {
     onConnected: handleWsConnected,
-    onDisconnected: () => {
+    onDisconnected: (socket) => {
+      if (disposed || socket !== wsSocket.ws.value)
+        return
       logger.log('Disconnected')
+      useAccountStore().resetReady()
       toast.error('WebSocket disconnected')
+    },
+    autoReconnect: { retries: -1, delay: 2000 },
+    heartbeat: {
+      message: UI_HEARTBEAT_PING,
+      responseMessage: UI_HEARTBEAT_PONG,
+      interval: 30000,
+      pongTimeout: 10000,
     },
     // Only connect when URL is defined
     immediate: !!wsUrlComputed.value,
   })
+  onScopeDispose(() => {
+    disposed = true
+    void application.dispose?.()
+  })
 
-  // Explicitly watch URL to open/close if it transitions between undefined/defined
-  watch(wsUrlComputed, (url) => {
-    if (url) {
-      // useWebSocket might not auto-open if it started as undefined
+  useEventListener(window, 'online', () => {
+    if (wsUrlComputed.value && wsSocket.status.value === 'CLOSED')
       wsSocket.open()
-    }
-    else {
-      wsSocket.close()
-    }
   })
 
   async function init() {
@@ -93,52 +102,43 @@ export const useWebsocketAdapter = defineStore('websocket-adapter', () => {
     })
   }
 
-  function waitForEvent<T extends keyof WsEventToClient>(
+  function waitForEvent<T extends UiNotificationType>(
     event: T,
-    predicate?: (data: WsEventToClientData<T>) => boolean,
+    predicate?: (data: UiNotificationData<T>) => boolean,
   ) {
     logger.withFields({ event }).debug('Waiting for event')
-    return new Promise<WsEventToClientData<T>>((resolve) => {
-      enqueueEventHandler(eventHandlersQueue, event, (data: WsEventToClientData<T>) => {
+    return new Promise<UiNotificationData<T>>((resolve) => {
+      enqueueEventHandler(eventHandlersQueue, event, (data: UiNotificationData<T>) => {
         logger.withFields({ event, data }).debug('Resolving event')
         resolve(data)
       }, predicate)
     })
   }
 
-  watch(wsSocket.data, (rawMessage) => {
-    if (!rawMessage)
-      return
-    try {
-      const message = JSON.parse(rawMessage) as WsMessageToClient
-      if (eventHandlers.has(message.type)) {
-        logger.debug('Message received', message)
+  function handleNotification<T extends UiNotificationType>(type: T, data: UiNotificationData<T>) {
+    const fn = eventHandlers.get(type)
+    if (fn) {
+      logger.debug('Message received', type, data)
+      try {
+        fn(data as UiNotificationData<UiNotificationType>)
       }
-      if (eventHandlers.has(message.type)) {
-        const fn = eventHandlers.get(message.type)
-        try {
-          if (fn)
-            fn(message.data)
-        }
-        catch (error) {
-          logger.withError(error).withFields({ message }).error('Error handling event')
-        }
-      }
-      if (eventHandlersQueue.has(message.type)) {
-        drainEventQueue(eventHandlersQueue, message.type, message.data, (error) => {
-          logger.withError(error).withFields({ message }).error('Error handling queued event')
-        })
+      catch (error) {
+        logger.withError(error).withFields({ type }).error('Error handling event')
       }
     }
-    catch (error) {
-      logger.error('Invalid message', rawMessage, error)
+    if (eventHandlersQueue.has(type)) {
+      drainEventQueue(eventHandlersQueue, type, data, (error) => {
+        logger.withError(error).withFields({ type }).error('Error handling queued event')
+      })
     }
-  })
+  }
 
   return {
+    application,
     init,
     sendEvent,
     waitForEvent,
+    requestSignInTicket: () => application.requestSignInTicket(),
   }
 })
 

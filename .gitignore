@@ -1,6 +1,7 @@
 .idea
 node_modules
 dist
+dist-release/
 .env
 .session
 .DS_Store
@@ -22,3 +23,4 @@ coverage/
 *.local
 .ghfs
 .turbo
+.worktrees/

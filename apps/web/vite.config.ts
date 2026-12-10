@@ -28,6 +28,7 @@ export default defineConfig({
         '@iconify-json/lucide',
         '@node-rs/jieba-wasm32-wasi',
         '@valibot/to-json-schema',
+        'stream-diffs', // Loaded by markstream-vue as an optional peer.
       ],
     }),
 
@@ -99,6 +100,8 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/api\//,
           /^\/ws\//,
+          /^\/mcp/,
+          /^\/\.well-known\//,
         ],
       },
     }),
@@ -149,6 +152,23 @@ export default defineConfig({
   // Proxy API requests to local development server
   server: {
     proxy: {
+      // OAuth, MCP, and the CLI's remote API keep their path: the server's issuer and resource are `<origin>/api/auth` and `<origin>/mcp`.
+      // Listed before `/api`, which strips its prefix; the first matching entry wins.
+      '/api/auth': {
+        target: env.BACKEND_URL ?? 'http://localhost:3000',
+      },
+      '/mcp': {
+        target: env.BACKEND_URL ?? 'http://localhost:3000',
+      },
+      '/v1/remote': {
+        target: env.BACKEND_URL ?? 'http://localhost:3000',
+      },
+      '/.well-known/oauth-': {
+        target: env.BACKEND_URL ?? 'http://localhost:3000',
+      },
+      '/.well-known/openid-configuration': {
+        target: env.BACKEND_URL ?? 'http://localhost:3000',
+      },
       '/api': {
         target: env.BACKEND_URL ?? 'http://localhost:3000',
         changeOrigin: true,

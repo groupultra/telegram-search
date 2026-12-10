@@ -15,12 +15,18 @@ export function registerMessageResolverEventHandlers(ctx: CoreContext, logger: L
     const queue = newQueue(MESSAGE_RESOLVER_QUEUE_SIZE)
 
     // TODO: debounce, background tasks
-    ctx.emitter.on(CoreEventType.MessageProcess, ({ messages, isTakeout = false, syncOptions = {}, forceRefetch = false, batchId }) => {
-      logger.withFields({ count: messages.length, isTakeout, syncOptions, forceRefetch, batchId }).verbose('Processing messages')
+    ctx.emitter.on(CoreEventType.MessageProcess, ({ messages, isTakeout = false, syncOptions = {}, forceRefetch = false, batchId, source, resolvers }) => {
+      logger.withFields({ count: messages.length, isTakeout, syncOptions, forceRefetch, batchId, source, resolvers }).verbose('Processing messages')
 
       if (!isTakeout) {
-        messageResolverService.processMessages(messages, { takeout: false, syncOptions, forceRefetch, batchId }).catch((error) => {
+        messageResolverService.processMessages(messages, { takeout: false, syncOptions, forceRefetch, batchId, source, resolvers }).catch((error) => {
           logger.withError(error).warn('Failed to process realtime messages')
+          if (batchId) {
+            ctx.emitter.emit(CoreEventType.MessageProcessFailed, {
+              batchId,
+              error: error instanceof Error ? error.message : String(error),
+            })
+          }
         })
 
         return
@@ -28,8 +34,14 @@ export function registerMessageResolverEventHandlers(ctx: CoreContext, logger: L
 
       // Only use queue for takeout mode to avoid overwhelming the system.
       void queue.add(async () => {
-        messageResolverService.processMessages(messages, { takeout: true, syncOptions, forceRefetch, batchId }).catch((error) => {
+        messageResolverService.processMessages(messages, { takeout: true, syncOptions, forceRefetch, batchId, source, resolvers }).catch((error) => {
           logger.withError(error).warn('Failed to process takeout messages')
+          if (batchId) {
+            ctx.emitter.emit(CoreEventType.MessageProcessFailed, {
+              batchId,
+              error: error instanceof Error ? error.message : String(error),
+            })
+          }
         })
       })
     })

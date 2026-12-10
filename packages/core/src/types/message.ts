@@ -1,3 +1,5 @@
+import type { MessageRecord } from '@tg-search/protocol'
+
 import type { CoreMessageMedia } from './media'
 
 export interface CoreMessage {
@@ -13,6 +15,9 @@ export interface CoreMessage {
 
   content: string
   media?: CoreMessageMedia[]
+  links?: CoreMessageLink[]
+
+  telegramMetadata?: Pick<MessageRecord, 'replyToChatId' | 'replyToTopId' | 'forumTopic' | 'quote' | 'groupedId' | 'editedAt'>
 
   reply: CoreMessageReply
   forward: CoreMessageForward
@@ -26,6 +31,11 @@ export interface CoreMessage {
 export type ProcessedCoreMessage = CoreMessage & {
   vectors?: CoreMessageVector
   jiebaTokens?: string[]
+  /**
+   * Crawled text of linked pages, set by the link resolver for the embedding
+   * and jieba resolvers. It is indexed but not stored on the message row.
+   */
+  linkText?: string
 }
 
 export interface CoreMessageReply {
@@ -39,6 +49,15 @@ export interface CoreMessageForward {
   forwardFromChatId?: string
   forwardFromChatName?: string
   forwardFromMessageId?: string
+  fromSenderId?: string
+  fromName?: string
+  date?: number
+  postAuthor?: string
+}
+
+export interface CoreMessageLink {
+  url: string
+  title?: string
 }
 
 export interface CoreMessageVector {

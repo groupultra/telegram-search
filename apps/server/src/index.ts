@@ -7,8 +7,8 @@ import figlet from 'figlet'
 
 import { initLogger, LoggerFormat, setGlobalHookPostLog, useLogger } from '@guiiai/logg'
 import { createBotRegistry, setBotRegistryInstance } from '@tg-search/bot'
-import { parseEnvFlags, parseEnvToConfig } from '@tg-search/common'
-import { models } from '@tg-search/core'
+import { DatabaseType, parseEnvFlags, parseEnvToConfig } from '@tg-search/common'
+import { createDatabaseAdministration, models } from '@tg-search/core'
 import { emitOtelLog } from '@tg-search/observability'
 import { registerOtel } from '@tg-search/observability/node'
 import { plugin as wsPlugin } from 'crossws/server'
@@ -16,9 +16,15 @@ import { defineEventHandler, H3, serve } from 'h3'
 
 import pkg from '../package.json' with { type: 'json' }
 
-import { getAccountContext } from './account'
+import { disconnectAllAccounts, getAccountContext, getOrCreateAccount } from './account'
 import { v1api } from './apis/v1'
 import { setupWsRoutes } from './app'
+import { authConfigFromEnv } from './auth/config'
+import { mountOAuth } from './oauth'
+import { createRemoteApplication } from './remote/application'
+import { createRuntimeLease } from './sessions/lease'
+import { restoreTelegramSessions } from './sessions/restore'
+import { createTelegramSessionStore } from './sessions/store'
 import { getDB, initDrizzle } from './storage/drizzle'
 import { getMediaStorage, initMediaStorage } from './storage/media'
 import { removeHyperLinks, toSnakeCaseFields } from './utils/fields'
@@ -32,7 +38,7 @@ function setupErrorHandlers(logger: Logger): void {
   process.on('unhandledRejection', error => handleError(error, 'Unhandled rejection'))
 }
 
-function configureServer(logger: Logger, flags: RuntimeFlags, config: Config) {
+async function configureServer(logger: Logger, flags: RuntimeFlags, config: Config) {
   const app = new H3({
     debug: flags.isDebugMode,
     onRequest(event) {
@@ -61,15 +67,59 @@ function configureServer(logger: Logger, flags: RuntimeFlags, config: Config) {
     },
   })
 
+  const serverStartedAt = new Date().toISOString()
+
   app.get('/health', defineEventHandler(() => {
-    return Response.json({ success: true })
+    return Response.json({
+      success: true,
+      startedAt: serverStartedAt,
+      uptimeSeconds: Math.floor(process.uptime()),
+    })
   }))
 
+  const authConfig = authConfigFromEnv(process.env)
+  if (authConfig.mode === 'none') {
+    // Single-user mode: the Web UI and media routes stay open and no remote API or MCP endpoint exists.
+    app.mount('/v1', v1api(getDB(), models, getMediaStorage()))
+    setupWsRoutes(app, config)
+    return { app }
+  }
+
+  const applications = new Map<string, ReturnType<typeof createRemoteApplication>>()
+  const database = createDatabaseAdministration({
+    db: getDB(),
+    logger,
+    concurrently: config.database.type === DatabaseType.POSTGRES,
+  })
+  const getApplication = (accountId: string) => {
+    const existing = applications.get(accountId)
+    if (existing)
+      return existing
+    const application = createRemoteApplication(getDB(), accountId, database)
+    applications.set(accountId, application)
+    return application
+  }
+  const { guard, issueSignInTicket } = await mountOAuth(app, { db: getDB(), config: authConfig, getApplication })
+  app.use(guard.requireSession(['/v1/photos/', '/v1/stickers/']))
   app.mount('/v1', v1api(getDB(), models, getMediaStorage()))
+  const sessions = createTelegramSessionStore({ db: getDB(), secret: authConfig.secret, logger })
+  setupWsRoutes(app, config, { authorize: guard.authorizeWebSocket, issueSignInTicket, sessions })
+  logger.withFields({ publicUrl: authConfig.publicUrl }).log('OAuth authorization, MCP, and remote API enabled')
 
-  setupWsRoutes(app, config)
-
-  return app
+  // Reconnects the accounts that were logged in before this start, so MCP and remote clients do not wait for a browser.
+  // The lease keeps a still-running previous instance and this one from using the same Telegram keys at once.
+  const lease = createRuntimeLease({ db: getDB(), logger })
+  let stopping = false
+  const restoreSessions = async () => {
+    if (await lease.acquire())
+      await restoreTelegramSessions({ sessions, getAccount: runtimeKey => getOrCreateAccount(runtimeKey, config, sessions), logger, isStopping: () => stopping })
+  }
+  const releaseRuntime = async () => {
+    stopping = true
+    await disconnectAllAccounts()
+    await lease.release()
+  }
+  return { app, restoreSessions, releaseRuntime }
 }
 
 async function bootstrap() {
@@ -122,10 +172,11 @@ async function bootstrap() {
   setBotRegistryInstance(botRegistry)
   await botRegistry.start()
 
-  const app = configureServer(logger, flags, config)
+  const { app, restoreSessions, releaseRuntime } = await configureServer(logger, flags, config)
 
   const port = process.env.PORT ? Number(process.env.PORT) : 3000
   const hostname = process.env.HOST || '0.0.0.0'
+  const reusePort = process.env.REUSE_PORT === 'true'
 
   const server = serve(app, {
     port,
@@ -134,18 +185,26 @@ async function bootstrap() {
       // @ts-expect-error - the .crossws property wasn't extended in types
       wsPlugin({ resolve: async req => (await app.fetch(req)).crossws }),
     ],
-    reusePort: true,
+    reusePort,
     gracefulShutdown: {
       forceTimeout: 500,
       gracefulTimeout: 500,
     },
   })
 
+  // Wait for the server to complete initialization and successfully bind to the port
+  await server.ready()
+
   logger.withFields({ port, hostname }).log('Server started')
+
+  // In the background: a browser that reconnects meanwhile joins the runtime being restored.
+  void restoreSessions?.().catch(error => logger.withError(error).error('Failed to restore Telegram sessions'))
 
   const shutdown = async () => {
     logger.log('Shutting down server gracefully...')
     await botRegistry.stop()
+    // Disconnect Telegram before the next instance may restore the same sessions.
+    await releaseRuntime?.().catch(error => logger.withError(error).error('Failed to release the Telegram runtime'))
     server.close()
     process.exit(0)
   }

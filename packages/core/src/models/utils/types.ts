@@ -5,6 +5,7 @@ import type { joinedChatsTable } from '../../schemas/joined-chats'
 import type { photosTable } from '../../schemas/photos'
 import type { stickersTable } from '../../schemas/stickers'
 import type { usersTable } from '../../schemas/users'
+import type { webPagesTable } from '../../schemas/web-pages'
 
 export type DBInsertAccountJoinedChat = typeof accountJoinedChatsTable.$inferInsert
 export type DBSelectAccountJoinedChat = typeof accountJoinedChatsTable.$inferSelect
@@ -33,6 +34,7 @@ export type DBSelectChatWithAccount = DBSelectChat & {
   is_contact: boolean | null
   access_hash: string | null
   folder_ids: number[] | null
+  pts: number
 }
 
 export type DBInsertPhoto = typeof photosTable.$inferInsert
@@ -43,3 +45,6 @@ export type DBInsertSticker = typeof stickersTable.$inferInsert
 
 export type DBInsertUser = typeof usersTable.$inferInsert
 export type DBSelectUser = typeof usersTable.$inferSelect
+
+export type DBInsertWebPage = typeof webPagesTable.$inferInsert
+export type DBSelectWebPage = typeof webPagesTable.$inferSelect

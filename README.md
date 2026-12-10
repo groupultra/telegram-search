@@ -37,107 +37,130 @@
 >
 > 或者想查找一条重要消息，却被海量消息淹没，难以定位？
 >
-> 有了 Telegram Search，您可以便捷地备份并检索自己的 Telegram 消息。无论任何语言，强大的本地分词能力都能准确命中。
+> 有了 Telegram Search，您可以备份并检索自己的 Telegram 消息。消息在本地分词后建立索引，中文等不以空格分词的语言也能按词命中。
 >
-> 支持向量搜索，实现句子智能模糊匹配，查找信息更快速精准。
+> 支持向量搜索，按句子语义模糊匹配。还支持未读消息 AI 摘要、AI 助手对话等功能。
 >
-> 更多 AI 驱动场景，支持未读消息智能摘要、AI 助手对话等丰富功能体验。
+> 推荐使用 `tgs` CLI：本地登录一次，就能在终端检索，也可以交给 Claude Code、Codex 等 AI Agent 调用。
 
 ## 💖 赞助者
 
 ![Sponsors](https://github.com/luoling8192/luoling8192/raw/master/sponsorkit/sponsors.svg)
 
-## ✅ 功能亮点
+> [!WARNING]
+> 本项目未发行任何虚拟货币，请警惕诈骗。本软件仅供导出和检索个人聊天记录，切勿用于违法用途。
 
-### 📦 导出与备份
-- [x] 支持多种数据库导出聊天记录：兼容 PGlite 与 PostgreSQL
-- [x] 媒体资源可自动备份至 MinIO 对象存储，无需手动干预
-- [x] 消息导出时自动完成向量嵌入与分词处理，助力后续精准检索
-- [x] 实时同步，自动拉取并更新最新对话内容
+## 🚀 快速开始：CLI
 
-### 🔍 聊天记录搜索
-- [x] 自动智能分词，支持多语言精准检索
-- [x] 融合模糊匹配与向量语义搜索，查找效率更高
-- [x] 图片语义搜索：支持图片 embedding，以文搜图
-- [x] 搜索结果无限滚动，浏览体验更流畅
-- [x] RAG 智能问答：直接与 AI 聊天，基于历史上下文获得实时解答
+```bash
+# 安装（macOS / Linux）。命令为 tgs，旧命令 tg-search 仍可用
+brew tap groupultra/telegram-search https://github.com/groupultra/telegram-search
+brew install groupultra/telegram-search/tg-search
 
-### 🤖 Telegram Bot
-- [x] 通过 Bot 搜索和导出消息
-- [x] 消息 deep link 跳转，一键定位原始对话
+# 登录（已内置 API ID / Hash，无需到 my.telegram.org 申请）
+tgs auth login
 
-### 🚀 高级功能
-- [x] 未读消息智能摘要：一键汇总全部未读消息，自动生成精炼摘要，重点内容一目了然
-- [x] 日期范围筛选，快速缩小搜索范围
-- [x] 右键菜单跳转 Telegram 原消息，支持移动端
+# 后台常驻，实时保存新消息（以当前用户运行，不要 sudo）
+brew services start groupultra/telegram-search/tg-search
+
+# 同步历史并搜索
+tgs chats list
+tgs sync --takeout --chat 123456 --from 2026-01-01
+tgs search "项目进展"
+```
+
+`sync --takeout` 如返回 `TAKEOUT_AUTHORIZATION_REQUIRED`，在其他 Telegram 设备上批准导出请求后重试。
+
+### 常用命令
+
+| 命令 | 作用 | 连接 Telegram |
+| --- | --- | --- |
+| `auth login` | 登录 | 是 |
+| `chats list` / `messages list --chat <id>` | 读取会话和消息，不写入本地 | 是 |
+| `sync --takeout --chat <id>` / `--all` | 同步历史到本地 | 是 |
+| `search` / `context` / `messages query` / `stats` | 本地检索、上下文、查询、统计 | 否 |
+| `export --from --to --output <dir>` | 导出按月 JSONL | 否 |
+| `daemon run` / `status` / `stop` | 管理 daemon | 是 |
+| `profile inspect` / `doctor` | 检查配置和 daemon 状态 | 否 |
+
+`--profile <name>` 隔离多个账号，`--json` 输出 JSON。完整说明见 [CLI 文档](./packages/cli/README.md)。
+
+### 🤖 交给 AI Agent
+
+用户本地 `auth login` 一次后，Agent 即可用 `--json` 调用命令：stdout 只有结构化结果，日志和进度写入 stderr。可直接加载仓库内的 [Agent skill](./.agents/skills/telegram-search-cli/SKILL.md)。
+
+Agent 只有在用户同意后才能使用 `sync --takeout`。
+
+### 自定义 API 凭据（可选）
+
+```bash
+tgs profile configure --apiId YOUR_API_ID --apiHash YOUR_API_HASH   # 写入 profile
+export TELEGRAM_API_ID=YOUR_API_ID TELEGRAM_API_HASH=YOUR_API_HASH          # 或用环境变量
+```
+
+两项须成对提供，profile 优先。不带参数运行 `profile configure` 恢复内置凭据。
+
+### 远程只读模式
+
+```bash
+tgs --profile cloud profile remote https://tgs.example.com
+tgs --profile cloud remote login
+tgs --profile cloud search "项目进展"
+```
+
+### 从源码构建
+
+```bash
+pnpm install && pnpm run build:packages && pnpm -F @tg-search/cli build
+pnpm cli auth login
+```
+
+## ✅ 功能
+
+- [x] Takeout 批量同步历史，daemon 实时保存新消息、编辑和删除
+- [x] 分词检索；服务端另支持向量语义检索和以文搜图
+- [x] 链接索引：配置 [Firecrawl](https://firecrawl.dev) 后自动抓取消息中的链接，页面内容并入分词与向量检索
+- [x] 按月 JSONL 导出，附 SHA-256 校验清单
+- [x] RAG 问答、未读消息 AI 汇总
+- [x] Telegram Bot 搜索与导出
+- [x] 服务端媒体可备份至 MinIO
 
 ## 🛣️ 路线展望
 
-### 🧠 AI 能力增强
 - [ ] 自动生成会话总结
-- [ ] “超级大脑”：基于历史消息，自动构建人物与事件的知识图谱
+- [ ] 「超级大脑」：根据历史消息构建人物与事件的知识图谱
+- [ ] 自动整理「已保存消息」
+- [ ] 图片 OCR
+- [ ] 支持 Discord 等其他平台
 
-### 🔗 媒体与链接拓展
-- [ ] 智能整理"已保存消息"收藏夹，提升内容管理效率
-- [ ] 链接与图片深度索引：网页摘要、图片 OCR 文字识别及智能描述，助力搜索与归档
+## 🖥️ 网页界面（可选）
 
-### 🌐 多平台融合
-- [ ] 跨平台扩展：支持 Discord 及其他主流社交/通讯平台，实现统一检索与备份
+在线体验：[search.lingogram.app](https://search.lingogram.app)。自行部署：
 
-## 🎉 立即使用
-
-我们提供了一个在线体验版，无需自行部署，即可体验 Telegram Search 的全部功能。
-
-访问以下网址开始使用：https://search.lingogram.app
-
-> [!WARNING]
-> 本项目未发行任何虚拟货币，请警惕相关诈骗风险。
->
-> 本软件仅供您导出和检索个人聊天记录使用，切勿将其用于任何违法用途。
-
-## 🚀 快速开始
-
-### 使用 Docker Compose
-
-1. 新建一个空目录，用于存放 Telegram Search 的配置和数据：
 ```bash
-mkdir telegram-search
-cd telegram-search
-```
-
-2. 下载 Docker Compose 文件并启动全部服务（包括数据库、MinIO 等）：
-```bash
+mkdir telegram-search && cd telegram-search
 curl -L https://raw.githubusercontent.com/groupultra/telegram-search/refs/heads/main/docker/docker-compose.yml -o docker-compose.yml
 curl -L https://raw.githubusercontent.com/groupultra/telegram-search/refs/heads/main/docker/.env.example -o .env
 curl -L https://raw.githubusercontent.com/groupultra/telegram-search/refs/heads/main/docker/init.sql -o init.sql
 docker compose -f docker-compose.yml up -d
 ```
 
-3. 然后打开 **http://localhost:3333** 即可使用 🎉
-
-### 使用 Docker Image
-
-若未配置 MinIO 相关参数，媒体文件将默认保存至本地的 `data/media` 目录。
+然后打开 [localhost:3333](http://localhost:3333)。也可以只运行镜像（未配置 MinIO 时媒体存于 `data/media`）：
 
 ```bash
-docker run -d --name telegram-search -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
+docker run -d -p 3333:3333 ghcr.io/groupultra/telegram-search:latest
 ```
 
-### 自定义环境变量
+### 环境变量
 
-> [!IMPORTANT]
-> AI Embedding & LLM 设置现在在应用内**按账户**配置（设置 → API）。
->
-> 支持多种 LLM 提供商，包括 [OpenAI](https://platform.openai.com/)、[MiniMax](https://www.minimaxi.com/) 等 OpenAI 兼容的 API 服务。在设置页面选择提供商后，API 地址和默认模型将自动填充。
->
-> 请在修改完成 `.env` 文件后，再次执行 `docker compose -f docker-compose.yml up -d` 启动服务。
+均为可选。AI Embedding / LLM / Firecrawl 在应用内按账户配置（设置 → AI 与模型）。选择 MiniMax 以填入 API 地址，然后在模型列表中选择 `MiniMax-M4`。自定义服务也可直接填写地址和模型 ID。
 
-以下环境变量全部为可选，如果不填写，则会使用默认值。
+链接索引在填写 Firecrawl API Key 后开启，可改 API 基础 URL 指向自托管实例。同一链接只抓取一次，结果缓存在 `web_pages` 表；抓取失败的链接 24 小时后重试。不需要时可在「消息处理」中关闭链接解析器。
 
 | 环境变量            | 说明                                                                         | 示例值                                                |
 | ------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
-| `TELEGRAM_API_ID`   | 从 [my.telegram.org](https://my.telegram.org/apps) 获取的 Telegram 应用 ID   | `611335`                                              |
-| `TELEGRAM_API_HASH` | 从 [my.telegram.org](https://my.telegram.org/apps) 获取的 Telegram 应用 Hash | `d524b414d21f4d37f08684c1df41ac9c`                    |
+| `TELEGRAM_API_ID`   | 自定义 Telegram 应用 ID，不填则使用内置凭据                                  | `611335`                                              |
+| `TELEGRAM_API_HASH` | 自定义 Telegram 应用 Hash，需与 ID 成对填写                                  | `d524b414d21f4d37f08684c1df41ac9c`                    |
 | `DATABASE_TYPE`     | 数据库类型，可选 `postgres` 或 `pglite`                                      | `pglite`                                              |
 | `DATABASE_URL`      | PostgreSQL 连接字符串（仅在 `DATABASE_TYPE=postgres` 时填写）                | `postgresql://postgres:123456@pgvector:5432/postgres` |
 | `TELEGRAM_BOT_TOKEN`| 通过 [@BotFather](https://t.me/BotFather) 创建的 Telegram Bot Token          | `123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11`           |
@@ -150,64 +173,35 @@ docker run -d --name telegram-search -p 3333:3333 ghcr.io/groupultra/telegram-se
 | `MINIO_SECRET_KEY`  | MinIO 访问密钥对应的密钥                                                     | `minioadmin`                                          |
 | `MINIO_BUCKET`      | MinIO 存储桶名称                                                             | `telegram-media`                                      |
 
-#### 使用 Docker Image 环境变量
-
-请根据自己的需要自行修改环境变量。
-
-```bash
-docker run -d --name telegram-search \
-  -p 3333:3333 \
-  -e DATABASE_TYPE=postgres \
-  -e DATABASE_URL=postgresql://postgres:123456@localhost:5432/postgres \
-  ghcr.io/groupultra/telegram-search:latest
-```
-
 ## 💻 开发指南
 
-### 纯浏览器模式
-
 ```bash
-git clone https://github.com/groupultra/telegram-search.git
-cd telegram-search
-pnpm install
-cp .env.example .env
-pnpm run dev
-```
-
-### 服务器模式
-
-```bash
-git clone https://github.com/groupultra/telegram-search.git
-cd telegram-search
-pnpm install
-
-cp .env.example .env
-
+pnpm install && cp .env.example .env
+pnpm run dev                                                    # 纯浏览器模式
 docker compose -f docker/docker-compose.dev.yml up -d pgvector minio
-
-pnpm run server:dev
+pnpm run server:dev                                             # 服务器模式，另开终端运行 web:dev
 pnpm run web:dev
 ```
 
-📖 **更多开发细节和架构细节：** [CONTRIBUTING.md](./docs/CONTRIBUTING.md)
+更多见 [CONTRIBUTING.md](./docs/CONTRIBUTING.md)。
 
 ## 🚀 Activity
 
 ![Alt](https://repobeats.axiom.co/api/embed/69d5ef9f5e72cd7901b32ff71b5f359bc7ca42ea.svg "Repobeats analytics image")
 
-<a href="https://star-history.com/#groupultra/telegram-search&Date">
+<a href="https://star-history.dera.page/#groupultra/telegram-search&Date">
   <picture>
     <source
       media="(prefers-color-scheme: dark)"
-      srcset="https://api.star-history.com/svg?repos=groupultra/telegram-search&type=Date&theme=dark"
+      srcset="https://star-history.dera.page/svg?repos=groupultra/telegram-search&type=Date&theme=dark"
     />
     <source
       media="(prefers-color-scheme: light)"
-      srcset="https://api.star-history.com/svg?repos=groupultra/telegram-search&type=Date"
+      srcset="https://star-history.dera.page/svg?repos=groupultra/telegram-search&type=Date"
     />
     <img
       alt="Star History Chart"
-      src="https://api.star-history.com/svg?repos=groupultra/telegram-search&type=Date"
+      src="https://star-history.dera.page/svg?repos=groupultra/telegram-search&type=Date"
     />
   </picture>
 </a>

@@ -13,7 +13,6 @@ import { CoreEventType } from '../../types/events'
 import { createTask as createCoreTask } from '../../utils/task'
 import { createTakeoutService } from '../takeout'
 
-const mockWaiter = vi.fn(async (_signal?: AbortSignal) => {})
 const logger = useLogger()
 
 const mockChatModels = {
@@ -25,14 +24,8 @@ const mockChatMessageStatsModels = {
 } as any
 
 const mockEntityService = {
-  getInputPeer: vi.fn(async (peerId: string | number) => ({ peerId })),
+  getInputPeer: vi.fn(async () => new Api.InputPeerChat({ chatId: bigInt(123) })),
 } as any
-
-vi.mock('../../utils/min-interval', () => {
-  return {
-    createMinIntervalWaiter: () => mockWaiter,
-  }
-})
 
 function createMockCtx(client: any) {
   const withError = vi.fn((error: unknown) => (error instanceof Error ? error : new Error(String(error))))
@@ -113,6 +106,30 @@ describe('takeout service', () => {
     expect(count).toBe(123)
   })
 
+  it('routes idempotent history reads through the injected retry policy', async () => {
+    const client = {
+      invoke: vi.fn(async () => ({ count: 123, messages: [] })),
+    }
+    let retryCallCount = 0
+    const retryTelegramRead = async <T>(operation: () => Promise<T>) => {
+      retryCallCount += 1
+      return operation()
+    }
+    const { ctx } = createMockCtx(client)
+    const service = createTakeoutService(
+      ctx,
+      logger,
+      mockChatModels,
+      mockChatMessageStatsModels,
+      mockEntityService,
+      { retryTelegramRead },
+    )
+
+    await service.getTotalMessageCount('123')
+
+    expect(retryCallCount).toBe(1)
+  })
+
   it('getTotalMessageCount should return 0 on failure', async () => {
     const client = {
       invoke: vi.fn(async () => {
@@ -140,7 +157,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
 
@@ -154,6 +171,12 @@ describe('takeout service', () => {
                 return {
                   messages: [
                     new Api.MessageEmpty({ id: 1 }),
+                    new Api.MessageService({
+                      id: 4,
+                      peerId: new Api.PeerChat({ chatId: bigInt(123) }),
+                      date: 1,
+                      action: new Api.MessageActionChatCreate({ title: 'Created', users: [] }),
+                    }),
                     { id: 2 },
                     { id: 3 },
                   ],
@@ -189,11 +212,34 @@ describe('takeout service', () => {
       expectedCount: 3,
       disableAutoProgress: false,
       syncOptions: undefined,
+      takeoutConsent: true,
     })) {
       yielded.push(m)
     }
 
     expect(yielded.map(m => m.id)).toEqual([2, 3])
+
+    const init = calls.find(query => query instanceof Api.account.InitTakeoutSession) as Api.account.InitTakeoutSession
+    expect(init).toMatchObject({
+      contacts: false,
+      files: false,
+      messageChats: true,
+      messageMegagroups: true,
+    })
+    expect(init.messageUsers).toBeUndefined()
+    expect(init.messageChannels).toBeUndefined()
+    expect(init.fileMaxSize).toBeUndefined()
+
+    const splitRanges = calls.find(query => query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges)
+    expect(splitRanges).toBeInstanceOf(Api.InvokeWithTakeout)
+
+    const history = calls
+      .filter((query): query is Api.InvokeWithTakeout => query instanceof Api.InvokeWithTakeout)
+      .map(query => query.query)
+      .filter((query): query is Api.InvokeWithMessagesRange => query instanceof Api.InvokeWithMessagesRange)
+      .map(query => query.query)
+      .find((query): query is Api.messages.GetHistory => query instanceof Api.messages.GetHistory)
+    expect(history?.hash.equals(bigInt.zero)).toBe(true)
 
     // Init + get messages + final complete
     expect(task.updateProgress).toHaveBeenCalledWith(0, 'Init takeout session')
@@ -204,6 +250,85 @@ describe('takeout service', () => {
     const finished = calls.find(q => q instanceof Api.InvokeWithTakeout && (q).query instanceof Api.account.FinishTakeoutSession)
     expect(finished).toBeTruthy()
     expect((finished).query.success).toBe(true)
+  })
+
+  it('takeoutMessages should request only the selected megagroup data category', async () => {
+    let init: Api.account.InitTakeoutSession | undefined
+    const channel = new Api.Channel({
+      id: bigInt(42),
+      accessHash: bigInt(99),
+      title: 'Megagroup',
+      photo: new Api.ChatPhotoEmpty(),
+      date: 0,
+      megagroup: true,
+    })
+    const client = {
+      getEntity: vi.fn(async () => channel),
+      invoke: vi.fn(async (query: Api.AnyRequest) => {
+        if (query instanceof Api.account.InitTakeoutSession) {
+          init = query
+          throw new Error('stop after scope assertion')
+        }
+        throw new Error('unexpected query')
+      }),
+    }
+    const entityService = {
+      getInputPeer: vi.fn(async () => new Api.InputPeerChannel({ channelId: bigInt(42), accessHash: bigInt(99) })),
+    }
+    const { ctx } = createMockCtx(client)
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, entityService as any)
+    const task = createTask()
+
+    for await (const _message of service.takeoutMessages('42', {
+      pagination: { limit: 100, offset: 0 },
+      skipMedia: true,
+      takeoutConsent: true,
+      task,
+    })) {
+      // Init is expected to fail before any message can be yielded.
+    }
+
+    expect(init).toMatchObject({ contacts: false, files: false, messageMegagroups: true })
+    expect(init?.messageUsers).toBeUndefined()
+    expect(init?.messageChats).toBeUndefined()
+    expect(init?.messageChannels).toBeUndefined()
+    expect(init?.fileMaxSize).toBeUndefined()
+  })
+
+  it('takeoutMessages should finish unsuccessfully when its consumer stops early', async () => {
+    const calls: Api.AnyRequest[] = []
+    const client = {
+      invoke: vi.fn(async (query: Api.AnyRequest) => {
+        calls.push(query)
+        if (query instanceof Api.account.InitTakeoutSession)
+          return { id: bigInt(1) }
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges)
+          return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
+        if (query instanceof Api.InvokeWithTakeout) {
+          if (query.query instanceof Api.account.FinishTakeoutSession)
+            return {}
+          return { messages: [{ id: 1, date: 1 }] }
+        }
+        throw new Error('unexpected query')
+      }),
+    }
+    const { ctx } = createMockCtx(client)
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, mockEntityService)
+    const task = createTask()
+
+    const generator = service.takeoutMessages('123', {
+      pagination: { limit: 100, offset: 0 },
+      skipMedia: true,
+      expectedCount: 1,
+      takeoutConsent: true,
+      task,
+    })
+    await expect(generator.next()).resolves.toMatchObject({ done: false, value: { id: 1 } })
+    await generator.return(undefined)
+
+    const finished = calls.find(query => query instanceof Api.InvokeWithTakeout && query.query instanceof Api.account.FinishTakeoutSession)
+    expect(finished).toBeInstanceOf(Api.InvokeWithTakeout)
+    expect(((finished as Api.InvokeWithTakeout).query as Api.account.FinishTakeoutSession).success).toBe(false)
   })
 
   it('takeoutMessages should accept millisecond startTime and filter correctly', async () => {
@@ -217,7 +342,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
 
@@ -266,6 +391,7 @@ describe('takeout service', () => {
       expectedCount: 3,
       disableAutoProgress: true,
       syncOptions: undefined,
+      takeoutConsent: true,
     })) {
       yielded.push(m)
     }
@@ -274,10 +400,125 @@ describe('takeout service', () => {
     expect(task.updateError).not.toHaveBeenCalled()
   })
 
-  it('takeoutMessages should fall back to regular GetHistory when initTakeout fails', async () => {
-    // When initTakeout fails, the generator should NOT abort but instead
-    // fall back to plain GetHistory calls (without InvokeWithTakeout wrapper).
-    // GetHistory is still wrapped in InvokeWithMessagesRange for split ranges.
+  it('takeoutMessages should reject missing consent before calling Telegram', async () => {
+    const client = { invoke: vi.fn() }
+    const { ctx } = createMockCtx(client)
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, mockEntityService)
+    const task = createTask()
+
+    const yielded: Api.Message[] = []
+    for await (const message of service.takeoutMessages('123', {
+      pagination: { limit: 100, offset: 0 },
+      skipMedia: true,
+      task,
+      takeoutConsent: false,
+    })) {
+      yielded.push(message)
+    }
+
+    expect(yielded).toEqual([])
+    expect(task.state.lastError).toBe('Explicit Telegram Takeout consent is required')
+    expect(client.invoke).not.toHaveBeenCalled()
+  })
+
+  it('runTakeout should stop after cancellation without reading or persisting messages', async () => {
+    mockChatModels.fetchChatsByAccountId.mockClear()
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockClear()
+
+    const client = { invoke: vi.fn() }
+    const { ctx } = createMockCtx(client)
+    const messageProcess = vi.fn()
+    ctx.emitter.on(CoreEventType.TakeoutConfirmNeeded, () => {
+      queueMicrotask(() => {
+        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { authorized: false })
+      })
+    })
+    ctx.emitter.on(CoreEventType.MessageProcess, messageProcess)
+
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, mockEntityService)
+    await service.runTakeout({ chatIds: ['123'], increase: true })
+
+    expect(client.invoke).not.toHaveBeenCalled()
+    expect(mockChatMessageStatsModels.getChatMessageStatsByChatId).not.toHaveBeenCalled()
+    expect(messageProcess).not.toHaveBeenCalled()
+  })
+
+  it('runTakeout should persist authorized exports through InvokeWithTakeout', async () => {
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockReset()
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockResolvedValue(undefined)
+
+    const calls: Api.AnyRequest[] = []
+    const client = {
+      invoke: vi.fn(async (query: Api.AnyRequest) => {
+        calls.push(query)
+        if (query instanceof Api.messages.GetHistory) {
+          return { count: 1, messages: [] }
+        }
+        if (query instanceof Api.account.InitTakeoutSession) {
+          return { id: bigInt(1) }
+        }
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
+          return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
+        }
+        if (query instanceof Api.InvokeWithTakeout) {
+          if (query.query instanceof Api.InvokeWithMessagesRange) {
+            return { messages: [] }
+          }
+          if (query.query instanceof Api.account.FinishTakeoutSession) {
+            return {}
+          }
+        }
+        throw new Error('unexpected query')
+      }),
+    }
+    const { ctx } = createMockCtx(client)
+    ctx.emitter.on(CoreEventType.TakeoutConfirmNeeded, () => {
+      queueMicrotask(() => {
+        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { authorized: true })
+      })
+    })
+
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, mockEntityService)
+    await service.runTakeout({ chatIds: ['123'], increase: true })
+
+    expect(calls.some(query => query instanceof Api.InvokeWithTakeout && query.query instanceof Api.InvokeWithMessagesRange)).toBe(true)
+  })
+
+  it('fetchChatSyncStats should read local stats after the remote count resolves', async () => {
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockReset()
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockResolvedValue({
+      unwrap: () => ({
+        message_count: 3,
+        first_message_id: 9,
+        latest_message_id: 1037,
+      }),
+    })
+
+    let resolveHistory: ((value: { count: number, messages: never[] }) => void) | undefined
+    const client = {
+      invoke: vi.fn((query: Api.AnyRequest) => {
+        if (query instanceof Api.messages.GetHistory) {
+          return new Promise<{ count: number, messages: never[] }>((resolve) => {
+            resolveHistory = resolve
+          })
+        }
+        throw new Error('unexpected query')
+      }),
+    }
+    const { ctx } = createMockCtx(client)
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, mockEntityService)
+
+    const fetchStats = service.fetchChatSyncStats('123')
+    await vi.waitFor(() => expect(client.invoke).toHaveBeenCalledOnce())
+    expect(mockChatMessageStatsModels.getChatMessageStatsByChatId).not.toHaveBeenCalled()
+
+    resolveHistory?.({ count: 3, messages: [] })
+    await fetchStats
+
+    expect(mockChatMessageStatsModels.getChatMessageStatsByChatId).toHaveBeenCalledOnce()
+  })
+
+  it('takeoutMessages should fail closed when takeout initialization fails', async () => {
     const calls: any[] = []
 
     const client = {
@@ -287,21 +528,6 @@ describe('takeout service', () => {
 
         if (query instanceof Api.account.InitTakeoutSession) {
           throw new TypeError('init failed')
-        }
-
-        if (query instanceof Api.messages.GetSplitRanges) {
-          return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
-        }
-
-        // Fallback path: InvokeWithMessagesRange wrapping GetHistory (no InvokeWithTakeout)
-        if (query instanceof Api.InvokeWithMessagesRange) {
-          const inner = query.query
-          if (inner instanceof Api.messages.GetHistory) {
-            if ((inner).offsetId === 0) {
-              return { messages: [{ id: 10 }, { id: 11 }] }
-            }
-            return { messages: [] }
-          }
         }
 
         throw new Error('unexpected query')
@@ -325,17 +551,14 @@ describe('takeout service', () => {
       expectedCount: 2,
       disableAutoProgress: false,
       syncOptions: undefined,
+      takeoutConsent: true,
     })) {
       yielded.push(m)
     }
 
-    // Messages should still be yielded via regular GetHistory fallback
-    expect(yielded.map(m => m.id)).toEqual([10, 11])
-    expect(task.updateError).not.toHaveBeenCalled()
-
-    // No InvokeWithTakeout calls should have been made
-    const takeoutCalls = calls.filter(q => q instanceof Api.InvokeWithTakeout)
-    expect(takeoutCalls).toHaveLength(0)
+    expect(yielded).toEqual([])
+    expect(task.updateError).toHaveBeenCalledWith(expect.objectContaining({ message: 'init failed' }))
+    expect(calls).toHaveLength(1)
   })
 
   it('takeoutMessages should finish late takeout session when init times out', async () => {
@@ -355,16 +578,8 @@ describe('takeout service', () => {
           })
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
-        }
-
-        // Fallback: InvokeWithMessagesRange wrapping GetHistory (no takeout since init timed out)
-        if (query instanceof Api.InvokeWithMessagesRange) {
-          const inner = query.query
-          if (inner instanceof Api.messages.GetHistory) {
-            return { messages: [{ id: 88 }] }
-          }
         }
 
         if (query instanceof Api.InvokeWithTakeout) {
@@ -396,6 +611,7 @@ describe('takeout service', () => {
           expectedCount: 1,
           disableAutoProgress: false,
           syncOptions: undefined,
+          takeoutConsent: true,
         })) {
           yielded.push(m)
         }
@@ -405,8 +621,8 @@ describe('takeout service', () => {
       await vi.advanceTimersByTimeAsync(30_000)
       const yielded = await collectPromise
 
-      expect(yielded.map(m => m.id)).toEqual([88])
-      expect(task.updateError).not.toHaveBeenCalled()
+      expect(yielded).toEqual([])
+      expect(task.updateError).toHaveBeenCalledWith(expect.objectContaining({ message: 'Takeout session init timed out after 30s' }))
 
       // Resolve the late init after timeout and ensure cleanup finish(false) happens.
       resolveInitTakeout?.({ id: bigInt(99) })
@@ -423,13 +639,13 @@ describe('takeout service', () => {
     }
   })
 
-  it('takeoutMessages should not emit fallback progress when auto progress is disabled', async () => {
+  it('takeoutMessages should not report 100% success when initialization fails', async () => {
     const client = {
       invoke: vi.fn(async (query: any) => {
         if (query instanceof Api.account.InitTakeoutSession) {
           throw new TypeError('init failed')
         }
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
         if (query instanceof Api.InvokeWithMessagesRange) {
@@ -454,24 +670,58 @@ describe('takeout service', () => {
       skipMedia: true,
       task,
       expectedCount: 0,
-      disableAutoProgress: true,
+      disableAutoProgress: false,
       syncOptions: undefined,
+      takeoutConsent: true,
     })) {
       void message
     }
 
-    expect(task.updateProgress).not.toHaveBeenCalledWith(0, 'Takeout unavailable, using regular sync')
+    expect(task.updateProgress).not.toHaveBeenCalledWith(100)
+    expect(task.state.lastError).toBe('init failed')
   })
 
-  it('takeoutMessages should stop when aborted during rate-limit wait', async () => {
-    const waiter = vi.fn(async (signal?: AbortSignal) => {
-      if (signal?.aborted) {
-        throw new Error('aborted')
-      }
+  it('runTakeout should not report incremental sync success after a Takeout error', async () => {
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockReset()
+    mockChatMessageStatsModels.getChatMessageStatsByChatId.mockResolvedValue({
+      unwrap: () => ({
+        message_count: 1,
+        first_message_id: 1,
+        latest_message_id: 1,
+      }),
     })
 
-    mockWaiter.mockImplementation(waiter)
+    const client = {
+      invoke: vi.fn(async (query: Api.AnyRequest) => {
+        if (query instanceof Api.messages.GetHistory) {
+          return { count: 2, messages: [] }
+        }
+        if (query instanceof Api.account.InitTakeoutSession) {
+          throw new TypeError('init failed')
+        }
+        throw new Error('unexpected query')
+      }),
+    }
+    const { ctx } = createMockCtx(client)
+    const progress: number[] = []
 
+    ctx.emitter.on(CoreEventType.TakeoutConfirmNeeded, () => {
+      queueMicrotask(() => {
+        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { authorized: true })
+      })
+    })
+    ctx.emitter.on(CoreEventType.TakeoutTaskProgress, (task) => {
+      progress.push(task.progress)
+    })
+
+    const service = createTakeoutService(ctx, logger, mockChatModels, mockChatMessageStatsModels, mockEntityService)
+    await service.runTakeout({ chatIds: ['123'], increase: true })
+
+    expect(progress).toContain(-1)
+    expect(progress).not.toContain(100)
+  })
+
+  it('takeoutMessages should finish unsuccessfully when aborted before pagination', async () => {
     const calls: any[] = []
 
     const client = {
@@ -483,7 +733,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
 
@@ -524,16 +774,17 @@ describe('takeout service', () => {
       expectedCount: 10,
       disableAutoProgress: false,
       syncOptions: undefined,
+      takeoutConsent: true,
     })) {
       yielded.push(m)
     }
 
     expect(yielded).toEqual([])
 
-    // Should still finish takeout session successfully after breaking.
+    // Aborted exports must close the takeout session as unsuccessful.
     const finished = calls.find(q => q instanceof Api.InvokeWithTakeout && (q).query instanceof Api.account.FinishTakeoutSession)
     expect(finished).toBeTruthy()
-    expect((finished).query.success).toBe(true)
+    expect((finished).query.success).toBe(false)
   })
 
   it('runTakeout should normalize string IDs from stats/syncOptions to numbers', async () => {
@@ -563,7 +814,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
 
@@ -597,7 +848,7 @@ describe('takeout service', () => {
     // waitForEvent registers its once() listener before we emit the response.
     ctx.emitter.on(CoreEventType.TakeoutConfirmNeeded, () => {
       queueMicrotask(() => {
-        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { useTakeout: true })
+        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { authorized: true })
       })
     })
 
@@ -646,7 +897,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [
             new Api.MessageRange({ minId: 1, maxId: 500000 }),
             new Api.MessageRange({ minId: 500001, maxId: 1000000 }),
@@ -699,6 +950,7 @@ describe('takeout service', () => {
       expectedCount: 4,
       disableAutoProgress: false,
       syncOptions: undefined,
+      takeoutConsent: true,
     })) {
       yielded.push(m)
     }
@@ -734,7 +986,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
 
@@ -761,7 +1013,7 @@ describe('takeout service', () => {
 
     ctx.emitter.on(CoreEventType.TakeoutConfirmNeeded, () => {
       queueMicrotask(() => {
-        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { useTakeout: true })
+        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { authorized: true })
       })
     })
 
@@ -802,7 +1054,7 @@ describe('takeout service', () => {
           return { id: bigInt(1) }
         }
 
-        if (query instanceof Api.messages.GetSplitRanges) {
+        if (query instanceof Api.InvokeWithTakeout && query.query instanceof Api.messages.GetSplitRanges) {
           return [new Api.MessageRange({ minId: 1, maxId: 1000000 })]
         }
 
@@ -832,7 +1084,7 @@ describe('takeout service', () => {
 
     ctx.emitter.on(CoreEventType.TakeoutConfirmNeeded, () => {
       queueMicrotask(() => {
-        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { useTakeout: true })
+        ctx.emitter.emit(CoreEventType.TakeoutConfirmResponse, { authorized: true })
       })
     })
 

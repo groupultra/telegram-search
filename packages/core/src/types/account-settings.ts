@@ -1,6 +1,6 @@
 import type { InferOutput } from 'valibot'
 
-import { array, boolean, enum as enumType, number, object, optional, string } from 'valibot'
+import { array, boolean, enum as enumType, number, object, optional, picklist, record, string } from 'valibot'
 
 export enum EmbeddingDimension {
   DIMENSION_1536 = 1536,
@@ -32,10 +32,57 @@ export const visionLLMConfigSchema = object({
   maxTokens: optional(number(), 1024),
 })
 
-export const resolversConfigSchema = object({
-  // Avatar resolver is disabled by default: client-driven, on-demand fetching
-  disabledResolvers: optional(array(string()), ['avatar']),
+export const firecrawlConfigSchema = object({
+  apiKey: optional(string(), ''),
+  // Override to point at a self-hosted Firecrawl instance.
+  apiBase: optional(string(), 'https://api.firecrawl.dev'),
 })
+
+export const capabilityModeSchema = picklist(['off', 'all', 'allowlist', 'denylist'])
+export const messageSourceSchema = picklist(['realtime', 'takeout', 'catchup', 'reprocess'])
+export const chatTypeScopeSchema = picklist(['user', 'bot', 'channel', 'group', 'supergroup'])
+
+export const capabilityPolicySchema = object({
+  mode: optional(capabilityModeSchema, 'all'),
+  chatIds: optional(array(string()), []),
+  folderIds: optional(array(number()), []),
+  chatTypes: optional(array(chatTypeScopeSchema), []),
+  sources: optional(array(messageSourceSchema)),
+})
+
+export const capabilitiesConfigSchema = record(string(), capabilityPolicySchema)
+
+export type CapabilityMode = InferOutput<typeof capabilityModeSchema>
+export type MessageProcessSource = InferOutput<typeof messageSourceSchema>
+export type ChatTypeScope = InferOutput<typeof chatTypeScopeSchema>
+export type CapabilityPolicy = InferOutput<typeof capabilityPolicySchema>
+export type CapabilitiesConfig = InferOutput<typeof capabilitiesConfigSchema>
+
+export const DEFAULT_CAPABILITY_POLICIES: Record<string, CapabilityPolicy> = {
+  'user': { mode: 'all', chatIds: [], folderIds: [], chatTypes: [] },
+  'jieba': { mode: 'all', chatIds: [], folderIds: [], chatTypes: [] },
+  'media': { mode: 'all', chatIds: [], folderIds: [], chatTypes: [] },
+  'embedding': { mode: 'all', chatIds: [], folderIds: [], chatTypes: [] },
+  'photo-embedding': { mode: 'off', chatIds: [], folderIds: [], chatTypes: [] },
+  'link': { mode: 'off', chatIds: [], folderIds: [], chatTypes: [] },
+  // Avatar resolver is disabled by default: client-driven, on-demand fetching.
+  'avatar': { mode: 'off', chatIds: [], folderIds: [], chatTypes: [] },
+}
+
+export function createDefaultCapabilitiesConfig(): CapabilitiesConfig {
+  return Object.fromEntries(
+    Object.entries(DEFAULT_CAPABILITY_POLICIES).map(([key, policy]) => [
+      key,
+      {
+        mode: policy.mode,
+        chatIds: [...policy.chatIds],
+        folderIds: [...policy.folderIds],
+        chatTypes: [...policy.chatTypes],
+        ...(policy.sources ? { sources: [...policy.sources] } : {}),
+      },
+    ]),
+  )
+}
 
 export const receiveMessagesConfigSchema = object({
   receiveAll: optional(boolean(), true),
@@ -51,9 +98,8 @@ export const syncOptionsSchema = object({
 
 export const messageProcessingSchema = object({
   receiveMessages: optional(receiveMessagesConfigSchema, {}),
-  resolvers: optional(resolversConfigSchema, {}),
+  capabilities: optional(capabilitiesConfigSchema, createDefaultCapabilitiesConfig),
   defaults: optional(syncOptionsSchema, { syncMedia: true, maxMediaSize: 0 }),
-  enablePhotoEmbedding: optional(boolean(), false),
 })
 
 export const botConfigSchema = object({
@@ -67,8 +113,7 @@ export const accountSettingsSchema = object({
   embedding: optional(embeddingConfigSchema, {}),
   llm: optional(llmConfigSchema, {}),
   visionLLM: optional(visionLLMConfigSchema, {}),
-  resolvers: optional(resolversConfigSchema, {}),
-  receiveMessages: optional(receiveMessagesConfigSchema, {}),
+  firecrawl: optional(firecrawlConfigSchema, {}),
   bot: optional(botConfigSchema, {}),
   messageProcessing: optional(messageProcessingSchema, {}),
 })
@@ -76,4 +121,5 @@ export const accountSettingsSchema = object({
 export type EmbeddingConfig = InferOutput<typeof embeddingConfigSchema>
 export type LLMConfig = InferOutput<typeof llmConfigSchema>
 export type VisionLLMConfig = InferOutput<typeof visionLLMConfigSchema>
+export type FirecrawlConfig = InferOutput<typeof firecrawlConfigSchema>
 export type AccountSettings = InferOutput<typeof accountSettingsSchema>

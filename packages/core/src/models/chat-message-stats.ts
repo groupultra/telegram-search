@@ -7,6 +7,7 @@ import { and, count, eq, max, min, sql } from 'drizzle-orm'
 import { chatMessagesTable } from '../schemas/chat-messages'
 import { joinedChatsTable } from '../schemas/joined-chats'
 import { withResult } from '../utils/result'
+import { ownerScopedCondition } from './utils/message-acl'
 import { must0 } from './utils/must'
 
 function normalizeNullableNumber(value: unknown): number | null {
@@ -49,13 +50,18 @@ function normalizeStatsRow<T extends {
   }
 }
 
+// Telegram message IDs are numeric, but this column also contains legacy text.
+// Cast only digit-only IDs so malformed rows do not make the aggregate fail.
+const firstNumericMessageId = sql<number | null>`min(case when ${chatMessagesTable.platform_message_id} ~ '^[0-9]+$' then (${chatMessagesTable.platform_message_id})::bigint end)`
+const latestNumericMessageId = sql<number | null>`max(case when ${chatMessagesTable.platform_message_id} ~ '^[0-9]+$' then (${chatMessagesTable.platform_message_id})::bigint end)`
+
 /**
  * Get per-chat message stats for a specific logical account.
  *
- * - For private chats (chat_type = 'user'), only messages owned by this account
- *   (or legacy NULL owner) are counted.
- * - For group/channel chats, messages are shared across accounts and the count
- *   is global (owner_account_id is NULL by design).
+ * - Private-dialog messages count only for the account that owns them
+ *   (or legacy NULL owner); see `ownerScopedCondition`.
+ * - Group/channel messages are shared across accounts and the count is global
+ *   (owner_account_id is NULL by design).
  */
 async function getChatMessagesStats(db: CoreDB, accountId: string): PromiseResult<DBSelectChatMessageStats[]> {
   return withResult(async () => {
@@ -65,9 +71,9 @@ async function getChatMessagesStats(db: CoreDB, accountId: string): PromiseResul
         chat_id: joinedChatsTable.chat_id,
         chat_name: joinedChatsTable.chat_name,
         message_count: count(chatMessagesTable.id).as('message_count'),
-        first_message_id: min(chatMessagesTable.platform_message_id).as('first_message_id'),
+        first_message_id: firstNumericMessageId.as('first_message_id'),
         first_message_at: min(chatMessagesTable.created_at).as('first_message_at'),
-        latest_message_id: max(chatMessagesTable.platform_message_id).as('latest_message_id'),
+        latest_message_id: latestNumericMessageId.as('latest_message_id'),
         latest_message_at: max(chatMessagesTable.created_at).as('latest_message_at'),
       })
       .from(joinedChatsTable)
@@ -77,11 +83,7 @@ async function getChatMessagesStats(db: CoreDB, accountId: string): PromiseResul
           eq(joinedChatsTable.chat_id, chatMessagesTable.in_chat_id),
           eq(chatMessagesTable.platform, 'telegram'),
           eq(chatMessagesTable.deleted_at, 0),
-          sql`(
-            ${joinedChatsTable.chat_type} != 'user'
-            OR ${chatMessagesTable.owner_account_id} = ${accountId}
-            OR ${chatMessagesTable.owner_account_id} IS NULL
-          )`,
+          ownerScopedCondition(accountId),
         ),
       )
       .where(eq(joinedChatsTable.platform, 'telegram'))
@@ -106,9 +108,9 @@ async function getChatMessageStatsByChatId(db: CoreDB, accountId: string, chatId
         chat_id: joinedChatsTable.chat_id,
         chat_name: joinedChatsTable.chat_name,
         message_count: count(chatMessagesTable.id).as('message_count'),
-        first_message_id: min(chatMessagesTable.platform_message_id).as('first_message_id'),
+        first_message_id: firstNumericMessageId.as('first_message_id'),
         first_message_at: min(chatMessagesTable.created_at).as('first_message_at'),
-        latest_message_id: max(chatMessagesTable.platform_message_id).as('latest_message_id'),
+        latest_message_id: latestNumericMessageId.as('latest_message_id'),
         latest_message_at: max(chatMessagesTable.created_at).as('latest_message_at'),
       })
       .from(joinedChatsTable)
@@ -118,11 +120,7 @@ async function getChatMessageStatsByChatId(db: CoreDB, accountId: string, chatId
           eq(joinedChatsTable.chat_id, chatMessagesTable.in_chat_id),
           eq(chatMessagesTable.platform, 'telegram'),
           eq(chatMessagesTable.deleted_at, 0),
-          sql`(
-          ${joinedChatsTable.chat_type} != 'user'
-          OR ${chatMessagesTable.owner_account_id} = ${accountId}
-          OR ${chatMessagesTable.owner_account_id} IS NULL
-        )`,
+          ownerScopedCondition(accountId),
         ),
       )
       .where(

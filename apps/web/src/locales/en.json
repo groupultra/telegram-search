@@ -4,6 +4,9 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "clear": "Clear",
+    "loading": "Loading...",
+    "loadMore": "Load more",
+    "retry": "Retry",
     "unknown": "Unknown",
     "unknownChat": "Unknown Chat"
   },
@@ -67,7 +70,16 @@
     "search": "Search",
     "searchContent": "Search content",
     "send": "Send",
-    "typeAMessage": "Type a message..."
+    "typeAMessage": "Type a message...",
+    "syncRemaining": "Sync remaining",
+    "aiSummary": "AI Summary",
+    "summarizeUnread": "Summarize {count} unread",
+    "chatActions": "Chat Actions",
+    "askInChat": "Ask AI about this chat",
+    "searchInChat": "Search messages in chat",
+    "browsePhotosInChat": "Browse photos in chat",
+    "recentPhotos": "Recent Photos",
+    "unreadCountLabel": "{count} unread"
   },
   "chatGroups": {
     "all": "All",
@@ -116,7 +128,57 @@
     "unknownError": "An unknown error occurred"
   },
   "home": {
-    "home": "Home"
+    "home": "Home",
+    "headline": "Telegram Archive",
+    "placeholder": "Search messages, find photos, or ask your history...",
+    "askPlaceholder": "Ask a follow-up question...",
+    "modeAll": "All",
+    "modeMessages": "Messages",
+    "modePhotos": "Photos",
+    "modeAsk": "Ask AI",
+    "scopeAll": "All chats",
+    "scopeCount": "{count} chats",
+    "askAction": "Ask AI",
+    "askAboutResults": "Ask AI about this",
+    "clearSession": "Clear",
+    "indexedMessages": "Indexed",
+    "indexedChats": "Chats",
+    "archiveSpan": "Span",
+    "uptime": "Uptime",
+    "online": "Live",
+    "noResultsTitle": "No matching records",
+    "noResultsDescription": "Try another keyword, broaden the chat scope, or ask AI to search semantically.",
+    "contextTitle": "Context",
+    "openFullChat": "Open chat",
+    "closeContext": "Close",
+    "loadingContext": "Loading conversation...",
+    "syncRunning": "Syncing · {progress}%",
+    "indexedCount": "{count} indexed",
+    "notIndexed": "Not synced",
+    "syncSingle": "Sync",
+    "clearSelection": "Clear",
+    "unsavedChanges": "Unsaved changes",
+    "discard": "Discard",
+    "last12Months": "Last 12 months",
+    "archiveCoverage": "Archive Coverage",
+    "manageSync": "Manage sync",
+    "quickPrompts": "Quick start",
+    "promptRecentSummary": "Summarize recent discussions",
+    "promptDecisions": "Find recent decisions & action items",
+    "promptPhotos": "Browse recent photos",
+    "greetingMorning": "Good morning",
+    "greetingAfternoon": "Good afternoon",
+    "greetingEvening": "Good evening",
+    "greetingNight": "Up late",
+    "heroLine1": "Across {count} messages,",
+    "heroLine1Empty": "Across your chat history,",
+    "heroLine2": "find any sentence again.",
+    "example1": "When did we agree to ship the release?",
+    "example2": "Photos from last summer's hike",
+    "example3": "Who explained how to fix this error?",
+    "example4": "That coffee place a friend recommended",
+    "activeDaysLabel": "active days",
+    "dayMessages": "{count} messages"
   },
   "login": {
     "code": "Code",
@@ -235,6 +297,8 @@
     "customProvider": "Custom",
     "visionLLM": "Vision LLM (Multimodal)",
     "visionLLMDescription": "Multimodal large language model for image understanding. Used to generate image descriptions for semantic search.",
+    "firecrawl": "Link Indexing (Firecrawl)",
+    "firecrawlDescription": "Crawls links in messages with Firecrawl and indexes the page content, so searches match what a link is about. Leave the API key empty to turn it off.",
     "login": "Login",
     "logout": "Logout",
     "logoutCurrentAccount": "Logout Current Account",
@@ -251,15 +315,39 @@
     "receiveMessagesSettings": "New Messages Behavior",
     "resolversDescription": "Control which message resolvers are enabled. Disabled resolvers will not process messages.",
     "resolversSettings": "Message Resolvers Settings",
+    "capabilities": {
+      "title": "Processing Capabilities & Scopes",
+      "description": "Control where each capability runs (all chats, allowlist, denylist, or off) to avoid wasting API quota.",
+      "mode": {
+        "off": "Off",
+        "all": "All",
+        "allowlist": "Allowlist",
+        "denylist": "Denylist"
+      },
+      "cost": {
+        "local": "Local",
+        "network": "Network",
+        "paid-api": "API"
+      },
+      "chatTypes": "Chat Types",
+      "folders": "Telegram Folders",
+      "chats": "Specific Chats",
+      "chatSearchPlaceholder": "Search chat name or enter chat ID...",
+      "addChatId": "Add"
+    },
     "resolvers": {
       "media": "Media Resolver",
       "mediaDescription": "Resolves media content like images, videos, and files in messages.",
       "user": "User Resolver",
       "userDescription": "Resolves user information including sender, forward source, etc.",
       "link": "Link Resolver",
-      "linkDescription": "Resolves links in messages and extracts metadata.",
+      "linkDescription": "Resolves links in messages. Crawls and indexes linked pages when a Firecrawl API key is set.",
       "embedding": "Embedding Resolver",
-      "embeddingDescription": "Converts message content into vectors for semantic search."
+      "embeddingDescription": "Converts message content into vectors for semantic search.",
+      "photo-embedding": "Photo Embedding",
+      "photo-embeddingDescription": "Uses Vision LLM to describe photos and vectorize them for semantic image search.",
+      "jieba": "Jieba Tokenizer",
+      "jiebaDescription": "Segments message text for full-text keyword search."
     },
     "save": "Save",
     "savingSettings": "Saving settings...",
@@ -297,11 +385,9 @@
     "incrementalSync": "Incremental Sync",
     "incrementalSyncCompleted": "Incremental sync completed",
     "initTakeoutSession": "Init takeout session",
-    "takeoutConfirmTitle": "Choose sync method",
-    "takeoutConfirmDescription": "Telegram supports syncing messages via the official Data Export (Takeout) API, which requires authorization in your Telegram client. Takeout has more relaxed rate limits and is more stable. You can also skip authorization and use GetHistory to fetch messages directly.",
-    "takeoutConfirmRisk": "Using GetHistory at high frequency may trigger Telegram's anti-abuse mechanisms, risking account restrictions or bans. Proceed with caution.",
-    "takeoutConfirmAuthorize": "Use Data Export (recommended)",
-    "takeoutConfirmUseGetHistory": "Use GetHistory (risky)",
+    "takeoutConfirmTitle": "Authorize Telegram Data Export",
+    "takeoutConfirmDescription": "Bulk history sync uses Telegram's official Data Export (Takeout) API. Approve authorization in your Telegram client to continue.",
+    "takeoutConfirmAuthorize": "Authorize Data Export",
     "maxMediaSize": "Max Media Size",
     "maxMediaSizeDescription": "Limit the maximum size of individual media files (MB), 0 means no limit",
     "maxMessageId": "Max Message ID",
@@ -313,6 +399,9 @@
     "resync": "Re-sync",
     "resyncDescription": "Clear data and resync all messages",
     "selectAll": "Select All",
+    "selectIncomplete": "Select incomplete ({count})",
+    "selectToStartHint": "Select chats on the left to sync or export history.",
+    "syncQueue": "Sync queue",
     "selectAllInfo": "Selected {count} chats. You can start syncing now.",
     "selectAllWarning": "You selected {count} chats. Sync may take a long time.",
     "selectChats": "Select Chats",
@@ -370,5 +459,145 @@
   },
   "virtualMessageList": {
     "scrolling": "Loading..."
+  },
+  "serverAuth": {
+    "signIn": {
+      "title": "Sign in to Telegram Search",
+      "description": "Log in to your Telegram account on this server to continue.",
+      "continueTo": "Log in to Telegram to continue to {client}.",
+      "withTelegram": "Log in with Telegram",
+      "notice": "Your Telegram login also connects the account for search. You only log in once.",
+      "failed": "Sign-in failed. Try again.",
+      "continue": "Continue",
+      "continueAs": "Continue as {name}",
+      "switchAccount": "Use another Telegram account"
+    },
+    "consent": {
+      "title": "Allow {client} to access your data?",
+      "description": "This application asks for access to the Telegram account you connected to this server.",
+      "from": "Requested by {host}.",
+      "notice": "You can revoke access at any time from Settings. Only grant access to applications you trust.",
+      "allow": "Allow",
+      "deny": "Deny",
+      "invalidRequest": "This authorization request is invalid or has expired.",
+      "failed": "Could not complete the authorization. Try again.",
+      "chatScope": {
+        "title": "Chat access scope",
+        "description": "Choose whether this authorization can read only selected chats or every chat in your account.",
+        "selectedChats": "Selected chats",
+        "selectedChatsHint": "Only the chats you check below",
+        "allChats": "All chats",
+        "allChatsHint": "All private chats, groups, and channels",
+        "allChatsWarning": "This grants access to every chat in your connected Telegram account, including private messages. Avoid this for shared group bots.",
+        "searchPlaceholder": "Search chats by name, username, or ID",
+        "filterAll": "All",
+        "filterGroups": "Groups",
+        "filterChannels": "Channels",
+        "filterDirect": "Direct",
+        "typeGroup": "Group",
+        "typeChannel": "Channel",
+        "typeBot": "Bot",
+        "typeDirect": "Direct",
+        "selectedCount": "{count} selected",
+        "clear": "Clear",
+        "loading": "Loading chats...",
+        "noChats": "No chats are available yet. Sync or connect your Telegram account first, or allow all chats.",
+        "notConnected": "Your Telegram account is not connected on this server yet. Connect it first, or allow all chats.",
+        "noMatches": "No chats match your filter.",
+        "selectAtLeastOne": "Select at least one chat to continue."
+      }
+    },
+    "grants": {
+      "title": "Authorized Applications",
+      "description": "Manage external apps and MCP clients granted access to your Telegram chats.",
+      "refresh": "Refresh",
+      "loading": "Loading authorizations...",
+      "loadFailed": "Failed to load authorized applications.",
+      "empty": "No active application authorizations.",
+      "allChatsBadge": "All chats",
+      "revoke": "Revoke",
+      "revoked": "Authorization revoked",
+      "revokeFailed": "Failed to revoke authorization"
+    },
+    "device": {
+      "title": "Connect a device",
+      "description": "Enter the code shown in your terminal.",
+      "confirm": "Confirm that {client} shows this code.",
+      "code": "Device code",
+      "approve": "Approve",
+      "deny": "Deny",
+      "approved": "Approved. You can return to your terminal.",
+      "denied": "Denied. The device was not connected.",
+      "invalidCode": "This code is invalid or has expired.",
+      "failed": "Could not save your decision. Try again."
+    },
+    "scopes": {
+      "chatsRead": {
+        "title": "List your chats",
+        "description": "Names and types of the chats in your connected account."
+      },
+      "messagesRead": {
+        "title": "Read and search messages",
+        "description": "Message text, replies, and statistics from your connected account."
+      },
+      "mediaRead": {
+        "title": "Read attachments",
+        "description": "Photos, files, and temporary download links."
+      },
+      "databaseAdmin": {
+        "title": "Manage the server database",
+        "description": "Drop and rebuild search indexes for every account. Granted only to server administrators."
+      },
+      "offlineAccess": {
+        "title": "Stay connected",
+        "description": "Keep access without asking you to sign in again."
+      }
+    }
+  },
+  "appearance": {
+    "title": "Appearance",
+    "description": "Customize theme mode, accent color, and display language.",
+    "localOnly": "Stored locally in this browser.",
+    "mode": "Theme Mode",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "accent": "Accent Theme",
+    "accents": {
+      "terracotta": "Terracotta",
+      "mono": "Ink",
+      "blue": "Telegram Sky",
+      "violet": "Iris",
+      "emerald": "Pine",
+      "amber": "Ochre",
+      "rose": "Crimson"
+    }
+  },
+  "nav": {
+    "chats": "Chats",
+    "search": "Search",
+    "collapseSidebar": "Collapse chat list",
+    "expandSidebar": "Expand chat list",
+    "emptyChatTitle": "Select a conversation",
+    "emptyChatDescription": "Pick a chat from the sidebar to read messages, or press ⌘K to search across your archive.",
+    "openSearch": "Open search",
+    "goToSync": "Manage sync",
+    "selectChatsForAI": "Select chats for AI context",
+    "aiWelcomeTitle": "Ask anything about your chats",
+    "aiWelcomeDescription": "Search conversations, summarize discussions, and find photos across your synced Telegram archive.",
+    "syncOverviewTitle": "Ready to sync",
+    "syncOverviewDescription": "Select one or more chats to inspect sync coverage or start importing history.",
+    "availableChats": "Available chats",
+    "mediaSyncOn": "Media sync on",
+    "mediaSyncOff": "Text only",
+    "configureOptions": "Configure options",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "settingsNav": {
+      "appearance": "Appearance",
+      "models": "AI & Models",
+      "processing": "Processing",
+      "apps": "Authorized Apps"
+    }
   }
 }

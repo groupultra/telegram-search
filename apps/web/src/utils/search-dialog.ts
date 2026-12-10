@@ -1,3 +1,4 @@
+// @unocss-include
 import type { DialogType } from '@tg-search/core/types'
 
 export type SearchMode = 'all' | 'messages' | 'photos' | 'commands'

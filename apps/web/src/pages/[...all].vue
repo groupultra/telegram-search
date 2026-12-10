@@ -1,22 +1,24 @@
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+
+import { Button } from '../components/ui/Button'
+import { Empty } from '../components/ui/Empty'
+
+defineOptions({ layout: false })
+
+const router = useRouter()
+</script>
+
 <template>
-  <div class="min-h-screen flex flex-col items-center justify-center bg-white dark:bg-gray-900">
-    <div class="animate-bounce">
-      <div class="text-8xl text-gray-900 dark:text-gray-100">
-        <i class="i-lucide-circle-alert" />
-      </div>
-      <h1 class="text-6xl text-gray-900 font-bold dark:text-gray-100">
-        404
-      </h1>
-    </div>
-    <p class="mt-4 animate-fade-in text-xl text-gray-600 dark:text-gray-400">
-      Page not found
-    </p>
-    <RouterLink
-      to="/"
-      class="mt-8 flex items-center gap-2 text-primary transition-colors duration-200 hover:text-primary/80"
+  <div class="flex items-center justify-center bg-[var(--surface-canvas)] p-6 min-h-dvh">
+    <Empty
+      icon="i-lucide-compass"
+      title="404 — Page not found"
+      description="The page you are looking for does not exist or has moved."
     >
-      <i class="i-lucide-house" />
-      <span>Return to Home</span>
-    </RouterLink>
+      <Button variant="primary" icon="i-lucide-home" @click="router.push('/')">
+        Return to Home
+      </Button>
+    </Empty>
   </div>
 </template>
