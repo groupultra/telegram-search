@@ -65,6 +65,21 @@ describe('llm-providers', () => {
       expect(detectProviderFromApiBase('https://api.minimax.io/v1')).toBe('minimax')
     })
 
+    it.each([
+      'https://api.minimax.cn/v1',
+      'https://api.minimaxi.com/v1',
+      'https://api.minimax.io/v1/',
+    ])('keeps the MiniMax model picker for the regional endpoint %s', (apiBase) => {
+      // Settings shows custom accounts without model suggestions when detection fails.
+      const provider = detectProviderFromApiBase(apiBase)
+      expect(provider && LLM_PROVIDERS[provider].models).toContain('MiniMax-M4')
+    })
+
+    it('keeps third-party gateways using MiniMax-like paths custom', () => {
+      expect(detectProviderFromApiBase('https://proxy.example/api.minimax.cn/v1')).toBeUndefined()
+      expect(detectProviderFromApiBase('https://api.minimax.cn.example/v1')).toBeUndefined()
+    })
+
     it('should return undefined for unknown URL', () => {
       expect(detectProviderFromApiBase('https://api.example.com/v1')).toBeUndefined()
     })

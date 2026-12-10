@@ -1,6 +1,7 @@
 export interface LLMProviderPreset {
   label: string
   apiBase: string
+  alternateApiBases?: readonly string[]
   defaultModel: string
   models: string[]
 }
@@ -15,6 +16,7 @@ export const LLM_PROVIDERS = {
   minimax: {
     label: 'MiniMax',
     apiBase: 'https://api.minimax.io/v1',
+    alternateApiBases: ['https://api.minimax.cn/v1', 'https://api.minimaxi.com/v1'],
     defaultModel: 'MiniMax-M3.1-Flash',
     models: ['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3'],
   },
@@ -29,10 +31,9 @@ export const LLM_PROVIDER_KEYS = Object.keys(LLM_PROVIDERS) as LLMProviderKey[]
  * Returns `undefined` for unrecognised or custom endpoints.
  */
 export function detectProviderFromApiBase(apiBase: string): LLMProviderKey | undefined {
-  for (const [key, preset] of Object.entries(LLM_PROVIDERS)) {
-    if (apiBase === preset.apiBase) {
-      return key as LLMProviderKey
-    }
-  }
-  return undefined
+  const endpoint = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase
+  return LLM_PROVIDER_KEYS.find((key) => {
+    const preset: LLMProviderPreset = LLM_PROVIDERS[key]
+    return endpoint === preset.apiBase || preset.alternateApiBases?.includes(endpoint)
+  })
 }
