@@ -132,6 +132,27 @@ jobs:
           context: ./
           file: ./docker/Dockerfile
           push: false
+          load: true
+          tags: tg-search:ci
           platforms: linux/amd64
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Building is not enough: a bundle can build and still crash on import
+      # (1.13.0-beta.1 shipped a server that threw on start). Start the image
+      # and wait for the server's own /health, not nginx's static one.
+      - name: Start Docker image
+        run: |
+          docker run -d --name tg-search-ci -p 3000:3000 tg-search:ci
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/health; then
+              docker rm -f tg-search-ci >/dev/null
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' tg-search-ci)" != "true" ]; then
+              break
+            fi
+            sleep 2
+          done
+          docker logs tg-search-ci
+          exit 1
