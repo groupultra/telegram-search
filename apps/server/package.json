@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite-node src/index.ts",
     "inspect": "vite-node --inspect src/index.ts",
-    "build": "tsdown",
+    "build": "tsdown && node ../../scripts/check-teleproto-external.mjs dist",
     "start": "node dist/index.mjs",
     "typecheck": "tsc --noEmit"
   },
@@ -75,6 +75,7 @@
     "h3": "^2.0.1-rc.26",
     "jose": "^6.2.17",
     "minio": "^8.0.7",
+    "teleproto": "^1.236.0",
     "uuid": "^13.0.2",
     "valibot": "^1.4.2"
   },
