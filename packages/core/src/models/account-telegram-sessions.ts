@@ -28,6 +28,17 @@ async function deleteSession(db: CoreDB, accountId: string): PromiseResult<void>
   })
 }
 
+async function getSession(db: CoreDB, accountId: string): PromiseResult<AccountTelegramSessionRow | undefined> {
+  return withResult(async () => {
+    const [row] = await db
+      .select({ accountId: accountTelegramSessionsTable.account_id, ciphertext: accountTelegramSessionsTable.ciphertext })
+      .from(accountTelegramSessionsTable)
+      .where(eq(accountTelegramSessionsTable.account_id, accountId))
+      .limit(1)
+    return row
+  })
+}
+
 async function listSessions(db: CoreDB): PromiseResult<AccountTelegramSessionRow[]> {
   return withResult(async () => {
     const rows = await db
@@ -40,6 +51,7 @@ async function listSessions(db: CoreDB): PromiseResult<AccountTelegramSessionRow
 export const accountTelegramSessionModels = {
   upsertSession,
   deleteSession,
+  getSession,
   listSessions,
 }
 

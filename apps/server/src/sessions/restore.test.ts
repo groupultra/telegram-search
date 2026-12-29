@@ -6,7 +6,7 @@ import { EventEmitter } from 'node:events'
 import { CoreEventType } from '@tg-search/core'
 import { describe, expect, it, vi } from 'vitest'
 
-import { restoreTelegramSessions } from './restore'
+import { restoreTelegramSession, restoreTelegramSessions } from './restore'
 
 type LoginBehavior = 'ready' | 'revoked' | 'failed' | 'hang'
 
@@ -38,6 +38,7 @@ function fakeStore(entries: StoredTelegramSession[]) {
   return {
     save: vi.fn(),
     remove: vi.fn(async () => {}),
+    load: vi.fn(async (accountId: string) => entries.find(item => item.accountId === accountId)),
     loadAll: vi.fn(async () => entries),
   } satisfies TelegramSessionStore
 }
@@ -108,5 +109,20 @@ describe('restoreTelegramSessions', () => {
     }
     await restoreTelegramSessions({ sessions: fakeStore(['a', 'b', 'c', 'd', 'e'].map(entry)), getAccount, logger, concurrency: 2 })
     expect(peak).toBe(2)
+  })
+
+  it('deduplicates concurrent single-account restorations and tracks restoring state', async () => {
+    const logins: string[] = []
+    const account = fakeAccount('ready', logins)
+    const store = fakeStore([entry('a')])
+
+    const first = restoreTelegramSession(entry('a'), { sessions: store, getAccount: () => account, logger })
+    expect(account.restoring).toBe(true)
+    expect(account.dbAccountId).toBe('account-a')
+
+    const second = restoreTelegramSession(entry('a'), { sessions: store, getAccount: () => account, logger })
+    expect(await Promise.all([first, second])).toEqual(['ready', 'ready'])
+    expect(logins).toEqual(['session-a'])
+    expect(account.restoring).toBe(false)
   })
 })

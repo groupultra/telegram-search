@@ -19,6 +19,7 @@ import type { Peer } from 'crossws'
 import type { H3 } from 'h3'
 
 import type { AccountState } from './account'
+import type { ResolvedRuntime } from './sessions/resolver'
 import type { TelegramSessionStore } from './sessions/store'
 
 import { useLogger } from '@guiiai/logg'
@@ -72,6 +73,25 @@ function ensurePeerApplication(account: AccountState, peerId: string) {
   state.unregister = registerApplicationHandlers(state.eventa.context, state.runtime)
 }
 
+function safeGetMyUser(account: AccountState) {
+  if (!account.accountReady || typeof account.ctx.getMyUser !== 'function')
+    return undefined
+  try {
+    return account.ctx.getMyUser()
+  }
+  catch {
+    return undefined
+  }
+}
+
+function emitMyUserIfReady(eventa: PeerEventa['context'], account: AccountState): boolean {
+  const me = safeGetMyUser(account)
+  if (!me)
+    return false
+  void eventa.emit(uiNotificationContracts[CoreEventType.EntityMeData], me)
+  return true
+}
+
 /**
  * An account-scoped context already has an authorized Telegram client.
  * Replaying auth:login from another tab must not create and replace it, so a
@@ -82,8 +102,23 @@ export function respondToReadyLogin(eventa: PeerEventa['context'], account: Acco
     return false
   }
 
+  emitMyUserIfReady(eventa, account)
   void eventa.emit(uiNotificationContracts[CoreEventType.AccountReady], { accountId: account.ctx.getCurrentAccountId() })
   return true
+}
+
+/**
+ * While the server is restoring a stored Telegram session for this runtime,
+ * ignore duplicate saved-session login commands from reconnecting browsers so
+ * they do not race the server's in-flight MTProto connection.
+ */
+export function shouldSkipRestoringSessionLogin(account: AccountState, input: unknown): boolean {
+  if (!account.restoring)
+    return false
+  const phoneNumber = typeof input === 'object' && input !== null && 'phoneNumber' in input
+    ? (input as { phoneNumber?: unknown }).phoneNumber
+    : undefined
+  return !phoneNumber
 }
 
 export async function updateAccountState(logger: Logger, account: AccountState, accountId: string, eventName: string) {
@@ -151,6 +186,8 @@ export interface WsRouteOptions {
   issueSignInTicket?: (identity: { telegramId: string, name?: string }) => Promise<string>
   /** Stores ready accounts' sessions for restoration after a restart; unset in the single-user mode. */
   sessions?: TelegramSessionStore
+  /** Resolves an existing server-side Telegram runtime this connection may reuse instead of logging in again. */
+  resolveExistingRuntime?: (request: Request, requestedSessionId: string) => Promise<ResolvedRuntime | undefined>
 }
 
 /**
@@ -191,13 +228,44 @@ export function setupWsRoutes(app: H3, config: Config, options: WsRouteOptions =
 
     async open(peer) {
       const url = new URL(peer.request.url)
-      const accountId = url.searchParams.get('sessionId') || uuidv4()
+      const requestedSessionId = url.searchParams.get('sessionId') || uuidv4()
+      const isFreshLogin = url.searchParams.get('mode') === 'new'
 
-      logger.withFields({ peerId: peer.id, accountId }).log('WebSocket connection opened')
+      let accountId = requestedSessionId
+      let account: AccountState
+      let restoring = false
+
+      const directAccount = accountStates.get(requestedSessionId)
+      if (!isFreshLogin && directAccount && (directAccount.accountReady || directAccount.restoring)) {
+        account = directAccount
+        account.lastActive = Date.now()
+        restoring = Boolean(directAccount.restoring && !directAccount.accountReady)
+      }
+      else if (!isFreshLogin && options.resolveExistingRuntime) {
+        let reused: ResolvedRuntime | undefined
+        try {
+          reused = await options.resolveExistingRuntime(peer.request, requestedSessionId)
+        }
+        catch (error) {
+          logger.withFields({ peerId: peer.id, requestedSessionId }).withError(error).warn('Failed to resolve reusable server runtime')
+        }
+        if (reused) {
+          accountId = reused.runtimeKey
+          account = reused.account
+          restoring = Boolean(reused.restoring && !reused.account.accountReady)
+        }
+        else {
+          account = getOrCreateAccount(requestedSessionId, config, options.sessions)
+          restoring = Boolean(account.restoring && !account.accountReady)
+        }
+      }
+      else {
+        account = getOrCreateAccount(requestedSessionId, config, options.sessions)
+        restoring = Boolean(account.restoring && !account.accountReady)
+      }
+
+      logger.withFields({ peerId: peer.id, accountId, requestedSessionId, reused: accountId !== requestedSessionId, restoring }).log('WebSocket connection opened')
       wsConnectionsActive.add(1, { mode: WS_MODE_LABEL })
-
-      // Get or create account state (reuses existing if available)
-      const account = getOrCreateAccount(accountId, config, options.sessions)
 
       // Track this peer
       peerToAccountId.set(peer.id, accountId)
@@ -205,10 +273,11 @@ export function setupWsRoutes(app: H3, config: Config, options: WsRouteOptions =
       peerObjects.set(peer.id, peer)
 
       const eventa = createPeerContext(asEventaPeer(peer))
+      let sentMe = false
       const unregisterUi = registerUiHandlers(eventa.context, account.ctx, {
         logger,
         onCommand: (type, input, forward) => {
-          if (type === CoreEventType.AuthLogin && respondToReadyLogin(eventa.context, account))
+          if (type === CoreEventType.AuthLogin && (respondToReadyLogin(eventa.context, account) || shouldSkipRestoringSessionLogin(account, input)))
             return
 
           logger.withFields({ type, accountId }).verbose('Command received')
@@ -216,14 +285,26 @@ export function setupWsRoutes(app: H3, config: Config, options: WsRouteOptions =
           forward(input)
           void updateAccountState(logger, account, accountId, type)
         },
-        prepareNotification: limitNotificationSize,
+        prepareNotification: (type, data) => {
+          if (type === CoreEventType.EntityMeData)
+            sentMe = true
+          if (type === CoreEventType.AccountReady && !sentMe)
+            sentMe = emitMyUserIfReady(eventa.context, account)
+          return limitNotificationSize(type, data)
+        },
       })
       defineInvokeHandler(eventa.context, signInTicketContract, () => issueSignInTicketFor(accountStates.get(accountId), options.issueSignInTicket, logger))
       peerRpcStates.set(peer.id, { eventa, unregisterUi })
 
       logger.withFields({ accountId, activePeers: account.activePeers.size }).log('Peer added to account')
 
-      void eventa.context.emit(uiNotificationContracts['server:connected'], { sessionId: accountId, accountReady: account.accountReady })
+      void eventa.context.emit(uiNotificationContracts['server:connected'], {
+        sessionId: requestedSessionId,
+        accountReady: account.accountReady,
+        ...(restoring ? { restoring: true } : {}),
+      })
+      if (account.accountReady)
+        sentMe = emitMyUserIfReady(eventa.context, account)
     },
 
     async message(peer, message) {

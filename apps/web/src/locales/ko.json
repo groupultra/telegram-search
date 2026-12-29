@@ -205,7 +205,10 @@
     "verificationCode": "인증 코드",
     "enterCodePlaceholder": "코드 입력",
     "passwordPlaceholder": "비밀번호",
-    "verify": "확인"
+    "verify": "확인",
+    "restoringServerSession": "서버의 Telegram 로그인 상태를 재사용하는 중...",
+    "restoringServerSessionDescription": "서버에 이미 Telegram 계정이 로그인되어 있습니다. 자동으로 연결합니다.",
+    "useAnotherAccount": "다른 Telegram 계정으로 로그인"
   },
   "loginPromptBanner": {
     "login": "로그인",

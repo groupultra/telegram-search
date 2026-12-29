@@ -2,6 +2,7 @@ import type { Config } from '@tg-search/common'
 import type { CoreContext, CoreEmitter } from '@tg-search/core'
 import type { Peer } from 'crossws'
 
+import type { RestoreOutcome } from './sessions/restore'
 import type { TelegramSessionStore } from './sessions/store'
 
 import { useLogger } from '@guiiai/logg'
@@ -29,6 +30,21 @@ export interface AccountState {
    * Whether the account is ready to be used
    */
   accountReady: boolean
+
+  /**
+   * Database account ID once known (from AccountReady or stored session restoration).
+   */
+  dbAccountId?: string
+
+  /**
+   * True while the server is restoring this account's stored Telegram session.
+   */
+  restoring?: boolean
+
+  /**
+   * In-flight server-side restoration promise; deduplicates concurrent restore attempts.
+   */
+  restorePromise?: Promise<RestoreOutcome>
 
   /**
    * Active WebSocket peers for this account
@@ -92,6 +108,8 @@ export function getOrCreateAccount(accountId: string, config: Config, sessions?:
 
     ctx.emitter.once(CoreEventType.AccountReady, ({ accountId: dbAccountId }) => {
       account.accountReady = true
+      account.dbAccountId = dbAccountId
+      account.restoring = false
       if (sessions)
         void storeAccountSession(account, sessions, accountId, dbAccountId, logger)
     })
@@ -136,6 +154,65 @@ export async function storeAccountSession(account: AccountState, sessions: Teleg
 
 export function getAccountContext(accountId: string): CoreContext | undefined {
   return accountStates.get(accountId)?.ctx
+}
+
+export interface ReusableRuntime {
+  runtimeKey: string
+  account: AccountState
+}
+
+function getKnownDbAccountId(account: AccountState): string | undefined {
+  if (account.dbAccountId)
+    return account.dbAccountId
+  if (!account.accountReady)
+    return undefined
+  try {
+    return account.ctx.getCurrentAccountId()
+  }
+  catch {
+    return undefined
+  }
+}
+
+/**
+ * Finds a ready or currently-restoring runtime belonging to `dbAccountId`.
+ * Prefers a ready runtime over one still restoring, then the most recently active.
+ */
+export function findAccountByDbAccountId(dbAccountId: string): ReusableRuntime | undefined {
+  let best: ReusableRuntime | undefined
+  for (const [runtimeKey, account] of accountStates.entries()) {
+    if (!account.accountReady && !account.restoring)
+      continue
+    if (getKnownDbAccountId(account) !== dbAccountId)
+      continue
+    if (!best) {
+      best = { runtimeKey, account }
+      continue
+    }
+    if (account.accountReady && !best.account.accountReady) {
+      best = { runtimeKey, account }
+      continue
+    }
+    if (account.accountReady === best.account.accountReady && account.lastActive > best.account.lastActive) {
+      best = { runtimeKey, account }
+    }
+  }
+  return best
+}
+
+/**
+ * Single-user mode only: finds an already-ready runtime in memory so a newly
+ * opened browser can attach without logging into Telegram again.
+ */
+export function findReusableSingleUserAccount(): ReusableRuntime | undefined {
+  let best: ReusableRuntime | undefined
+  for (const [runtimeKey, account] of accountStates.entries()) {
+    if (!account.accountReady)
+      continue
+    if (!best || account.lastActive > best.account.lastActive)
+      best = { runtimeKey, account }
+  }
+  return best
 }
 
 /**

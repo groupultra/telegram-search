@@ -16,13 +16,14 @@ import { defineEventHandler, H3, serve } from 'h3'
 
 import pkg from '../package.json' with { type: 'json' }
 
-import { disconnectAllAccounts, getAccountContext, getOrCreateAccount } from './account'
+import { disconnectAllAccounts, findAccountByDbAccountId, findReusableSingleUserAccount, getAccountContext, getOrCreateAccount } from './account'
 import { v1api } from './apis/v1'
 import { setupWsRoutes } from './app'
 import { authConfigFromEnv } from './auth/config'
 import { mountOAuth } from './oauth'
 import { createRemoteApplication } from './remote/application'
 import { createRuntimeLease } from './sessions/lease'
+import { createOAuthRuntimeResolver } from './sessions/resolver'
 import { restoreTelegramSessions } from './sessions/restore'
 import { createTelegramSessionStore } from './sessions/store'
 import { getDB, initDrizzle } from './storage/drizzle'
@@ -81,7 +82,12 @@ async function configureServer(logger: Logger, flags: RuntimeFlags, config: Conf
   if (authConfig.mode === 'none') {
     // Single-user mode: the Web UI and media routes stay open and no remote API or MCP endpoint exists.
     app.mount('/v1', v1api(getDB(), models, getMediaStorage()))
-    setupWsRoutes(app, config)
+    setupWsRoutes(app, config, {
+      resolveExistingRuntime: async () => {
+        const reusable = findReusableSingleUserAccount()
+        return reusable ? { ...reusable, restoring: false } : undefined
+      },
+    })
     return { app }
   }
 
@@ -99,23 +105,45 @@ async function configureServer(logger: Logger, flags: RuntimeFlags, config: Conf
     applications.set(accountId, application)
     return application
   }
-  const { guard, issueSignInTicket } = await mountOAuth(app, { db: getDB(), config: authConfig, getApplication })
+  const { guard, resolveSessionAccountId, issueSignInTicket } = await mountOAuth(app, { db: getDB(), config: authConfig, getApplication })
   app.use(guard.requireSession(['/v1/photos/', '/v1/stickers/']))
   app.mount('/v1', v1api(getDB(), models, getMediaStorage()))
   const sessions = createTelegramSessionStore({ db: getDB(), secret: authConfig.secret, logger })
-  setupWsRoutes(app, config, { authorize: guard.authorizeWebSocket, issueSignInTicket, sessions })
-  logger.withFields({ publicUrl: authConfig.publicUrl }).log('OAuth authorization, MCP, and remote API enabled')
 
   // Reconnects the accounts that were logged in before this start, so MCP and remote clients do not wait for a browser.
   // The lease keeps a still-running previous instance and this one from using the same Telegram keys at once.
   const lease = createRuntimeLease({ db: getDB(), logger })
   let stopping = false
+  let leaseHeld = false
+  let startupRestoreDone = false
+
+  const resolveExistingRuntime = createOAuthRuntimeResolver({
+    resolveSessionAccountId,
+    findLiveAccount: findAccountByDbAccountId,
+    sessions,
+    getAccount: runtimeKey => getOrCreateAccount(runtimeKey, config, sessions),
+    hasLease: () => leaseHeld,
+    isStartupRestoreDone: () => startupRestoreDone,
+    isStopping: () => stopping,
+    logger,
+  })
+  setupWsRoutes(app, config, { authorize: guard.authorizeWebSocket, issueSignInTicket, sessions, resolveExistingRuntime })
+  logger.withFields({ publicUrl: authConfig.publicUrl }).log('OAuth authorization, MCP, and remote API enabled')
+
   const restoreSessions = async () => {
-    if (await lease.acquire())
-      await restoreTelegramSessions({ sessions, getAccount: runtimeKey => getOrCreateAccount(runtimeKey, config, sessions), logger, isStopping: () => stopping })
+    try {
+      if (await lease.acquire()) {
+        leaseHeld = true
+        await restoreTelegramSessions({ sessions, getAccount: runtimeKey => getOrCreateAccount(runtimeKey, config, sessions), logger, isStopping: () => stopping })
+      }
+    }
+    finally {
+      startupRestoreDone = true
+    }
   }
   const releaseRuntime = async () => {
     stopping = true
+    leaseHeld = false
     await disconnectAllAccounts()
     await lease.release()
   }

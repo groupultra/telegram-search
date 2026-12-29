@@ -214,4 +214,49 @@ describe('webSocket session recovery', () => {
     expect(socket.logins()).toHaveLength(2)
     expect(useAccountStore().auth.isLoading).toBe(false)
   })
+
+  it('reuses a server-ready session without sending AuthLogin and skips duplicate login while server is restoring', async () => {
+    const readySocket = await connect(true)
+    expect(readySocket.logins()).toEqual([])
+    expect(useAccountStore().isReady).toBe(true)
+    expect(useAccountStore().serverRestoring).toBe(false)
+
+    // Simulate connecting while the server is restoring a stored Telegram session after restart.
+    const restoringSocket = TestSocket.sockets.at(-1)!
+    await restoringSocket.receive('server:connected', {
+      sessionId: useSessionStore().activeSessionId,
+      accountReady: false,
+      restoring: true,
+    })
+    useAccountStore().init()
+    expect(useAccountStore().serverRestoring).toBe(true)
+    expect(useAccountStore().auth.isLoading).toBe(true)
+    expect(restoringSocket.logins()).toEqual([])
+
+    // Once the server finishes restoring, AccountReady transitions cleanly to ready.
+    await restoringSocket.receive(CoreEventType.AccountReady, { accountId: 'acc-1' })
+    expect(useAccountStore().isReady).toBe(true)
+    expect(useAccountStore().serverRestoring).toBe(false)
+  })
+
+  it('unlocks manual login if server session restoration fails and marks explicit new accounts with mode=new', async () => {
+    const socket = TestSocket.sockets.at(-1)!
+    socket.open()
+    await socket.receive('server:connected', {
+      sessionId: useSessionStore().activeSessionId,
+      accountReady: false,
+      restoring: true,
+    })
+    expect(useAccountStore().serverRestoring).toBe(true)
+
+    await socket.receive(CoreEventType.AuthError)
+    expect(useAccountStore().serverRestoring).toBe(false)
+    expect(useAccountStore().auth.isLoading).toBe(false)
+
+    // Adding a new account passes mode=new so the server does not reattach to the previous account.
+    useAccountStore().handleAuth().addNewAccount()
+    await nextTick()
+    const freshSocket = TestSocket.sockets.at(-1)!
+    expect(freshSocket.url).toContain('&mode=new')
+  })
 })

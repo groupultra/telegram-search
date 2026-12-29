@@ -10,7 +10,7 @@ import { createAuth, ensureCliClient, oauthUrls } from './auth/better-auth'
 import { findChatGrantById } from './auth/chat-grants'
 import { createClaimsVerifier, createOAuthRemoteAuthenticator, createPrincipalResolver } from './auth/principal'
 import { createSessionGuard } from './auth/session-guard'
-import { issueTelegramSessionTicket } from './auth/telegram-session'
+import { issueTelegramSessionTicket, TELEGRAM_PROVIDER_ID } from './auth/telegram-session'
 import { createMcpEndpoint } from './mcp/server'
 import { createRemoteAuditRecorder } from './remote/audit'
 import { createRemoteExecutor } from './remote/executor'
@@ -58,8 +58,20 @@ export async function mountOAuth(app: H3, { db, config, getApplication }: MountO
     const session = await auth.api.getSession({ headers })
     return session?.user ? { id: session.user.id } : undefined
   }, { publicUrl: config.publicUrl })
+
+  async function resolveSessionAccountId(headers: Headers): Promise<string | undefined> {
+    const session = await auth.api.getSession({ headers })
+    if (!session?.user?.id)
+      return undefined
+    const telegramId = await models.oauthChatGrantModels.findLinkedTelegramId(db, session.user.id, TELEGRAM_PROVIDER_ID)
+    if (!telegramId)
+      return undefined
+    return models.accountModels.findAccountIdByPlatformUserId(db, TELEGRAM_PROVIDER_ID, telegramId)
+  }
+
   return {
     guard,
+    resolveSessionAccountId,
     issueSignInTicket: (identity: { telegramId: string, name?: string }) => issueTelegramSessionTicket(auth, identity),
   }
 }

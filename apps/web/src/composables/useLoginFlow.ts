@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
 
+import { isServerAuthRoute, safeRedirectPath } from '../lib/server-auth'
+
 export type LoginStep = 'phone' | 'code' | 'password' | 'complete'
 
 export function useLoginFlow() {
@@ -13,10 +15,13 @@ export function useLoginFlow() {
   const route = useRoute()
 
   const accountStore = useAccountStore()
-  const { activeSession } = storeToRefs(useSessionStore())
+  const sessionStore = useSessionStore()
+  sessionStore.ensureSessionInvariants()
+  const { activeSession } = storeToRefs(sessionStore)
   const avatarStore = useAvatarStore()
-  const { isReady } = storeToRefs(accountStore)
+  const { isReady, serverRestoring } = storeToRefs(accountStore)
 
+  const startedInteractiveLogin = ref(false)
   const state = ref({
     currentStep: 'phone' as LoginStep,
     phoneNumber: '',
@@ -26,12 +31,14 @@ export function useLoginFlow() {
 
   accountStore.auth.needCode = false
   accountStore.auth.needPassword = false
-  accountStore.auth.isLoading = false
+  if (!serverRestoring.value)
+    accountStore.auth.isLoading = false
 
   const {
     login,
     submitCode,
     submitPassword,
+    addNewAccount,
   } = accountStore.handleAuth()
 
   watch(() => accountStore.auth.needCode, (value) => {
@@ -56,6 +63,16 @@ export function useLoginFlow() {
       if (activeSession.value?.me?.id) {
         avatarStore.ensureUserAvatar(activeSession.value.me.id, undefined, true)
       }
+
+      // If the client automatically attached to an existing server Telegram runtime
+      // without the user submitting the phone form, continue straight to the target page.
+      // `/auth/*` redirects are handled by App.vue.
+      if (!startedInteractiveLogin.value && route.path === '/login') {
+        const redirect = safeRedirectPath(route.query.redirect, '/')
+        if (!isServerAuthRoute(redirect.split('?')[0])) {
+          void router.replace(redirect)
+        }
+      }
     }
   }, { immediate: true })
 
@@ -66,9 +83,16 @@ export function useLoginFlow() {
     { step: 4, value: 'complete', title: t('login.complete'), description: t('login.completeDescription') },
   ])
 
+  const isRestoringServerSession = computed(() => serverRestoring.value && !isReady.value)
+
   function redirectRoot() {
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : undefined
-    router.push(redirect || '/sync')
+    router.push(safeRedirectPath(route.query.redirect, '/sync'))
+  }
+
+  function useAnotherAccount() {
+    startedInteractiveLogin.value = false
+    state.value.currentStep = 'phone'
+    addNewAccount()
   }
 
   async function handleLogin() {
@@ -77,6 +101,7 @@ export function useLoginFlow() {
     try {
       switch (state.value.currentStep) {
         case 'phone':
+          startedInteractiveLogin.value = true
           login(state.value.phoneNumber)
           break
         case 'code':
@@ -96,7 +121,9 @@ export function useLoginFlow() {
     accountStore,
     state,
     steps,
+    isRestoringServerSession,
     handleLogin,
     redirectRoot,
+    useAnotherAccount,
   }
 }

@@ -162,7 +162,7 @@ export type SignInTicketResult = { ticket: string } | { error: 'OAUTH_DISABLED' 
 
 /** Notifications the transport itself sends, not core. */
 export interface UiServerNotifications {
-  'server:connected': { sessionId: string, accountReady: boolean }
+  'server:connected': { sessionId: string, accountReady: boolean, restoring?: boolean }
 }
 
 export type UiNotificationType = UiCoreNotificationType | keyof UiServerNotifications

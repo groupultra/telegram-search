@@ -24,6 +24,19 @@ export const useSessionStore = defineStore('session', () => {
 
   const sessions = useLocalStorage<Record<string, StoredSession>>(sessionKey, {})
   const activeSessionId = useLocalStorage<string | null>(activeIdKey, null)
+  // In-memory, non-reactive set: tracks slots created explicitly via "Add account" / "Switch account"
+  // so the server opens a fresh Telegram login instead of reattaching the current one, without
+  // triggering reactive WebSocket URL churn when cleared.
+  const freshLoginIds = new Set<string>()
+
+  const isFreshLogin = (sessionId: string | null | undefined) => {
+    return !!sessionId && freshLoginIds.has(sessionId)
+  }
+
+  const clearFreshLogin = (sessionId: string | null | undefined) => {
+    if (sessionId)
+      freshLoginIds.delete(sessionId)
+  }
 
   const createSession = (uuid: string): StoredSession => {
     return { uuid, type }
@@ -63,6 +76,7 @@ export const useSessionStore = defineStore('session', () => {
 
   const addNewAccount = () => {
     const newId = uuidv4()
+    freshLoginIds.add(newId)
     sessions.value = {
       ...sessions.value,
       [newId]: createSession(newId),
@@ -76,6 +90,7 @@ export const useSessionStore = defineStore('session', () => {
     if (!id || !sessions.value[id])
       return false
 
+    clearFreshLogin(id)
     const newSessions = { ...sessions.value }
     delete newSessions[id]
     sessions.value = newSessions
@@ -111,6 +126,7 @@ export const useSessionStore = defineStore('session', () => {
   const cleanup = () => {
     sessions.value = {}
     activeSessionId.value = null
+    freshLoginIds.clear()
   }
 
   const init = () => {
@@ -122,6 +138,8 @@ export const useSessionStore = defineStore('session', () => {
     sessions,
     activeSessionId,
     activeSession,
+    isFreshLogin,
+    clearFreshLogin,
     ensureSessionInvariants,
     addNewAccount,
     removeCurrentAccount,
