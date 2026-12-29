@@ -1,8 +1,8 @@
 class TgSearch < Formula
   desc "Local-first Telegram search CLI and persistent daemon"
   homepage "https://github.com/groupultra/telegram-search"
-  url "https://github.com/groupultra/telegram-search/releases/download/v1.6.1/tg-search-cli-1.6.1.tgz"
-  sha256 "604a96008a3baec14ec6c3a7550eabaee71a1fd7132508d4bb723522d12bb1e2"
+  url "https://github.com/groupultra/telegram-search/releases/download/v1.8.0/tg-search-cli-1.8.0.tgz"
+  sha256 "94edefb9d0fce365d7259ae87d6b049fbf239ec3fb45327520724da3c13c570f"
   license "AGPL-3.0-only"
 
   depends_on "node"
