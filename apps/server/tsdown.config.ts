@@ -23,6 +23,5 @@ export default defineConfig({
     '@tg-search/common',
     '@tg-search/common/node',
     '@tg-search/bot',
-    /^telegram\//,
   ],
 })

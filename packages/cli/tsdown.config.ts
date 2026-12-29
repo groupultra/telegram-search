@@ -13,16 +13,13 @@ export default defineConfig({
     /^@node-rs\/jieba/,
     '@node-rs/jieba-darwin-arm64',
   ],
+  // NOTICE: teleproto stays an external runtime dependency. It ships CommonJS
+  // modules that require each other in cycles; inlined into this ESM bundle, the
+  // cycles run in the wrong order and the CLI throws while initializing
+  // (`require_runtime` is not initialized). Node's own CommonJS loader resolves
+  // them, and teleproto's exports map covers every subpath the CLI imports.
   noExternal: [
     /^@tg-search\//,
-    /^teleproto(?:\/|$)/,
   ],
-  // NOTICE: GramJS bundles store2, which probes browser storage globals at import
-  // time. Mark them unavailable in this Node-only bundle so Node 25+ does not
-  // emit an experimental web storage warning for every CLI command.
-  define: {
-    localStorage: 'undefined',
-    sessionStorage: 'undefined',
-  },
   banner: { js: '#!/usr/bin/env node' },
 })
