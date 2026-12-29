@@ -31,6 +31,39 @@ describe('utils/links', () => {
     expect(extractMessageUrls(message)).toEqual(['https://example.com/a', 'https://blog.example.com/b'])
   })
 
+  it('collects URLs from rich message links', () => {
+    // Rich messages (Layer 228+) leave `message` and entities empty, so their links were dropped.
+    const message = new Api.Message({
+      id: 2,
+      peerId: new Api.PeerUser({ userId: 1 as any }),
+      date: 0,
+      message: '',
+    })
+    message.richMessage = new Api.RichMessage({
+      blocks: [
+        new Api.PageBlockParagraph({
+          text: new Api.TextConcat({
+            texts: [
+              new Api.TextPlain({ text: '纪要：' }),
+              new Api.TextUrl({ text: new Api.TextPlain({ text: '妙记' }), url: 'https://example.feishu.cn/minutes/a', webpageId: 0 as any }),
+            ],
+          }),
+        }),
+        new Api.PageBlockList({
+          items: [
+            new Api.PageListItemText({
+              text: new Api.TextBold({ text: new Api.TextUrl({ text: new Api.TextPlain({ text: '第二份' }), url: 'https://example.feishu.cn/minutes/b', webpageId: 0 as any }) }),
+            }),
+          ],
+        }),
+      ],
+      photos: [],
+      documents: [],
+    })
+
+    expect(extractMessageUrls(message)).toEqual(['https://example.feishu.cn/minutes/a', 'https://example.feishu.cn/minutes/b'])
+  })
+
   it('caps the indexed link text and appends it to message content', () => {
     const linkText = buildLinkIndexText([
       { title: 'Title', description: 'Desc', content: 'x'.repeat(MAX_INDEXED_LINK_TEXT_LENGTH * 2) },

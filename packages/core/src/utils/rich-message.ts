@@ -24,6 +24,32 @@ export function extractRichMessageText(richMessage: Api.TypeRichMessage | undefi
 }
 
 /**
+ * Collect the link targets (`Api.TextUrl`) of a Telegram Layer 228+ `Api.RichMessage`,
+ * in document order. The block tree has dozens of block and text types that nest
+ * rich text in different fields, so walk every nested TL value instead of
+ * listing the fields of each type.
+ */
+export function extractRichMessageUrls(richMessage: Api.TypeRichMessage | undefined): string[] {
+  if (!(richMessage instanceof Api.RichMessage))
+    return []
+
+  const urls: string[] = []
+  const visited = new Set<object>()
+  const visit = (value: unknown): void => {
+    if (!value || typeof value !== 'object' || visited.has(value))
+      return
+    visited.add(value)
+    if (value instanceof Api.TextUrl)
+      urls.push(value.url)
+    for (const child of Array.isArray(value) ? value : Object.values(value))
+      visit(child)
+  }
+  // Photos and documents hold file metadata, not text.
+  visit(richMessage.blocks)
+  return urls
+}
+
+/**
  * Render a Telegram Layer 228+ `quoteRich` array from `Api.MessageReplyHeader`
  * into plain text when `quoteText` is omitted.
  */
