@@ -1,10 +1,10 @@
 import type { CursorPage, GetMessagesInput, GetMessagesResult, ListRemoteMessagesInput, MessageRecord } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { ReadOperationScope } from '../application/read-operation'
 import type { CoreMessage } from '../types/message'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 import { convertToCoreMessage } from '../utils/message'
 

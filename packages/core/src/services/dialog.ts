@@ -11,8 +11,8 @@ import bigInt from 'big-integer'
 import { circularObject } from '@tg-search/common'
 import { withSpan } from '@tg-search/observability'
 import { Ok } from '@unbird/result'
-import { Api, utils } from 'telegram'
-import { Dialog } from 'telegram/tl/custom/dialog'
+import { Api, utils } from 'teleproto'
+import { Dialog } from 'teleproto/tl/custom/dialog'
 
 import { useAvatarHelper } from '../message-resolvers/avatar-resolver'
 import { CoreEventType } from '../types/events'
@@ -275,7 +275,7 @@ export function createDialogService(ctx: CoreContext, logger: Logger, userModels
       }
 
       for (const dialog of result.dialogs) {
-        if (dialog instanceof Api.DialogFolder) {
+        if (!(dialog instanceof Api.Dialog)) {
           continue
         }
         const peerId = utils.getPeerId(dialog.peer)
@@ -313,7 +313,7 @@ export function createDialogService(ctx: CoreContext, logger: Logger, userModels
       let nextOffsetDate: number | undefined
       let nextOffsetPeer: Api.TypeInputPeer | undefined
       for (const dialog of [...result.dialogs].reverse()) {
-        if (dialog instanceof Api.DialogFolder) {
+        if (!(dialog instanceof Api.Dialog)) {
           continue
         }
         const message = messages.get(dialogMessageKey(dialog.peer, dialog.topMessage))

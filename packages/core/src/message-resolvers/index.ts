@@ -1,6 +1,6 @@
 import type { Logger } from '@guiiai/logg'
 import type { Result } from '@unbird/result'
-import type { Api } from 'telegram'
+import type { Api } from 'teleproto'
 
 import type { MessageProcessSource } from '../types/account-settings'
 import type { SyncOptions } from '../types/events'

@@ -1,6 +1,8 @@
 import type { ProcessedCoreMessage } from '../types/message'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
+
+import { extractRichMessageUrls } from './rich-message'
 
 // Keep crawl cost and embedding input bounded for link-heavy messages.
 export const MAX_LINKS_PER_MESSAGE = 3
@@ -49,7 +51,8 @@ export function normalizeUrl(raw: string): string | undefined {
 }
 
 /**
- * Collect the URLs a Telegram message links to, from text entities and the web page preview.
+ * Collect the URLs a Telegram message links to, from text entities, rich message links,
+ * and the web page preview.
  */
 export function extractMessageUrls(message: Api.Message): string[] {
   const candidates: string[] = []
@@ -64,6 +67,9 @@ export function extractMessageUrls(message: Api.Message): string[] {
       candidates.push(entity.url)
     }
   }
+
+  // Rich messages keep their body, links included, in `richMessage`, not in `message` + entities.
+  candidates.push(...extractRichMessageUrls(message.richMessage))
 
   if (message.media instanceof Api.MessageMediaWebPage && message.media.webpage instanceof Api.WebPage) {
     candidates.push(message.media.webpage.url)

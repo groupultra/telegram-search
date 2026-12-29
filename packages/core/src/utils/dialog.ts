@@ -1,12 +1,12 @@
 import type { Result } from '@unbird/result'
-import type { Dialog } from 'telegram/tl/custom/dialog'
+import type { Dialog } from 'teleproto/tl/custom/dialog'
 
 import type { DialogType } from '../types/dialog'
 
 import bigInt from 'big-integer'
 
 import { Err, Ok } from '@unbird/result'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 /**
  * Convert a Telegram `Dialog` to minimal `CoreDialog` data.

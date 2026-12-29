@@ -5,7 +5,7 @@ import bigInt from 'big-integer'
 
 import { useLogger } from '@guiiai/logg'
 import { eq } from 'drizzle-orm'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { describe, expect, it, vi } from 'vitest'
 
 import { mockDB } from '../../db/mock'

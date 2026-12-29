@@ -1,6 +1,6 @@
 import { EventEmitter } from 'eventemitter3'
-import { Api } from 'telegram'
-import { RPCError } from 'telegram/errors'
+import { Api } from 'teleproto'
+import { RPCError } from 'teleproto/errors'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CoreEventType } from '../types/events'
@@ -40,14 +40,14 @@ const telegramMock = vi.hoisted(() => {
   return { clients, nextAuthorization, nextConnect, nextStateErrors, nextDestroy, TelegramClient }
 })
 
-vi.mock('telegram', () => ({
+vi.mock('teleproto', () => ({
   Api: { auth: { LogOut: class {} }, updates: { GetState: class {} } },
   TelegramClient: telegramMock.TelegramClient,
 }))
 
-vi.mock('telegram/network', () => ({ ConnectionTCPObfuscated: class {} }))
+vi.mock('teleproto/network', () => ({ ConnectionTCPObfuscated: class {} }))
 
-vi.mock('telegram/sessions', () => ({
+vi.mock('teleproto/sessions', () => ({
   StringSession: class {
     constructor(_session?: string) {}
   },

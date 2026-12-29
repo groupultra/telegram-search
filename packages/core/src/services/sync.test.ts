@@ -4,7 +4,7 @@ import bigInt from 'big-integer'
 
 import { Ok } from '@unbird/result'
 import { EventEmitter } from 'eventemitter3'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { accountModels } from '../models/accounts'

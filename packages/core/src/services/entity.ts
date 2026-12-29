@@ -4,7 +4,7 @@ import type { CoreContext } from '../context'
 
 import bigInt from 'big-integer'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 
 import { useAvatarHelper } from '../message-resolvers/avatar-resolver'
 import { chatModels } from '../models/chats'

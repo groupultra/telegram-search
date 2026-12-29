@@ -1,5 +1,5 @@
 import type { Logger } from '@guiiai/logg'
-import type { Api } from 'telegram'
+import type { Api } from 'teleproto'
 
 import type { CoreContext } from '../context'
 import type {

@@ -1,5 +1,5 @@
 import type { ReadMessageMediaInput } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { ReadOperationScope } from '../application/read-operation'
 import type { CoreDB } from '../db'
@@ -9,8 +9,9 @@ import type { ResolvedMessageMedia } from './message-media'
 
 import bigInt from 'big-integer'
 
-import { Api, utils } from 'telegram'
+import { Api, utils } from 'teleproto'
 
+import { extractMessageMediaTargets } from '../utils/rich-message'
 import { MessageMediaError } from './message-media'
 
 /** Fetches one message before downloading, so callers cannot supply arbitrary Telegram file references. */
@@ -21,7 +22,7 @@ export function createTelegramMessageMediaSource(
 ) {
   return async (input: ReadMessageMediaInput, signal?: AbortSignal): Promise<ResolvedMessageMedia | undefined> => {
     signal?.throwIfAborted()
-    if (input.mediaIndex !== 0)
+    if (input.mediaIndex < 0)
       return undefined
     const peer = await (scope ? scope.telegram(client, () => getInputPeer(input.chatId)) : getInputPeer(input.chatId))
     signal?.throwIfAborted()
@@ -38,7 +39,9 @@ export function createTelegramMessageMediaSource(
     if (actualChatId !== input.chatId || message.id.toString() !== input.messageId)
       return undefined
 
-    const media = message.media
+    const media = extractMessageMediaTargets(message)[input.mediaIndex]
+    if (!media)
+      return undefined
     if (!(media instanceof Api.MessageMediaDocument) && !(media instanceof Api.MessageMediaPhoto))
       throw new MessageMediaError('MEDIA_UNSUPPORTED', 'Only photo and document attachments can be downloaded')
     let fileId: string
@@ -69,26 +72,47 @@ export function createTelegramMessageMediaSource(
       size: file.size.toJSNumber(),
       async read(offset, length, readSignal) {
         readSignal?.throwIfAborted()
-        const iterator = client.iterDownload({
-          file: file.location,
+        // Telegram limits must divide 1 MiB. Keeping requestSize a power of two
+        // up to 1 MiB keeps each upstream request within one Telegram block.
+        const requestSize = Math.max(4096, Math.min(1024 * 1024, 2 ** Math.ceil(Math.log2(Math.max(1, length)))))
+        const iterator = client.iterDownload(file.location, {
           dcId: file.dcId,
-          fileSize: file.size,
           offset: bigInt(offset),
-          limit: 1,
-          chunkSize: length,
-          // Telegram limits must divide 1 MiB. GramJS aligns offsets to this size,
-          // so a power of two also keeps each upstream request within one 1 MiB block.
-          requestSize: Math.max(4096, 2 ** Math.ceil(Math.log2(length))),
-          msgData: [peer, message.id],
+          limit: length,
+          requestSize,
+          signal: readSignal,
         })
         try {
-          const next = () => iterator[Symbol.asyncIterator]().next()
-          const result = await (scope ? scope.telegram(client, next) : next())
-          readSignal?.throwIfAborted()
-          return result.done ? new Uint8Array() : new Uint8Array(result.value).subarray(0, length)
+          const chunks: Uint8Array[] = []
+          let received = 0
+          while (received < length) {
+            const next = () => iterator[Symbol.asyncIterator]().next()
+            const result = await (scope ? scope.telegram(client, next) : next())
+            readSignal?.throwIfAborted()
+            if (result.done)
+              break
+            const remaining = length - received
+            const slice = new Uint8Array(result.value).subarray(0, remaining)
+            chunks.push(slice)
+            received += slice.byteLength
+          }
+          if (chunks.length === 0)
+            return new Uint8Array()
+          if (chunks.length === 1)
+            return chunks[0]!
+          const merged = new Uint8Array(received)
+          let cursor = 0
+          for (const chunk of chunks) {
+            merged.set(chunk, cursor)
+            cursor += chunk.byteLength
+          }
+          return merged
         }
         finally {
-          await iterator.close()
+          if ('close' in iterator && typeof iterator.close === 'function')
+            await iterator.close()
+          else
+            await iterator.return?.()
         }
       },
     }

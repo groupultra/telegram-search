@@ -1,5 +1,5 @@
 import type { AppError } from '@tg-search/protocol'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import passwordPrompt from '@inquirer/password'
 

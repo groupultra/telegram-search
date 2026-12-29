@@ -5,7 +5,7 @@ import type { DBSelectAccount } from '../models/utils/types'
 
 import bigInt from 'big-integer'
 
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { v4 as uuidv4 } from 'uuid'
 
 import { accountModels } from '../models/accounts'

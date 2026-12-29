@@ -1,6 +1,6 @@
 import type { Logger } from '@guiiai/logg'
 import type { CoreMetrics } from '@tg-search/common'
-import type { TelegramClient } from 'telegram'
+import type { TelegramClient } from 'teleproto'
 
 import type { CoreDB } from './db'
 import type { Models } from './models'

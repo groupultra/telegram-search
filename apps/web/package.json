@@ -37,7 +37,7 @@
     "reka-ui": "^2.10.1",
     "stream-diffs": "0.0.2",
     "tailwind-merge": "^3.6.0",
-    "telegram": "2.26.21",
+    "teleproto": "1.236.0",
     "valibot": "^1.4.2",
     "vaul-vue": "^0.4.1",
     "virtua": "^0.48.8",

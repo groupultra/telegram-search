@@ -4,7 +4,7 @@ import type { MessageResolverService } from '../../services/message-resolver'
 import bigInt from 'big-integer'
 
 import { useLogger } from '@guiiai/logg'
-import { Api } from 'telegram'
+import { Api } from 'teleproto'
 import { describe, expect, it, vi } from 'vitest'
 
 import { getMockEmptyDB } from '../../../mock'
