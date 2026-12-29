@@ -182,6 +182,9 @@ importers:
       minio:
         specifier: ^8.0.7
         version: 8.0.7
+      teleproto:
+        specifier: ^1.236.0
+        version: 1.236.0
       uuid:
         specifier: ^13.0.2
         version: 13.0.2
