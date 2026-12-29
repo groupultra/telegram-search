@@ -17,7 +17,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      # A SemVer prerelease tag (v1.2.3-beta.1) is published for testing only,
+      # so the release branch stays on the last stable version.
       - name: Rebase Main
+        if: ${{ !contains(github.ref_name, '-') }}
         run: |
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
