@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { CapabilityMode, CapabilityPolicy, ChatTypeScope } from '@tg-search/core'
+import type { CapabilityMode, CapabilityPolicy, ChatTypeScope, LLMProviderKey } from '@tg-search/core'
 
 import { useAccountStore, useBridge, useChatStore, useSessionStore, useSettingsStore } from '@tg-search/client'
-import { CoreEventType, createDefaultCapabilitiesConfig } from '@tg-search/core'
+import { CoreEventType, createDefaultCapabilitiesConfig, detectProviderFromApiBase, LLM_PROVIDER_KEYS, LLM_PROVIDERS } from '@tg-search/core'
 import { abbreviatedSha as gitShortSha } from '~build/git'
 import { version as pkgVersion } from '~build/package'
 import { storeToRefs } from 'pinia'
@@ -58,6 +58,32 @@ const hasConfigLoadFailed = ref(false)
 const savedSnapshot = ref<string>('')
 const selectedCapabilityKey = ref<string>('link')
 const chatSearchQuery = ref('')
+
+type ProviderChoice = LLMProviderKey | 'custom'
+const preferCustomProvider = ref(false)
+const selectedProvider = computed<ProviderChoice>(() =>
+  preferCustomProvider.value ? 'custom' : detectProviderFromApiBase(accountSettings.value?.llm.apiBase ?? '') ?? 'custom',
+)
+const selectedPreset = computed(() => selectedProvider.value === 'custom' ? undefined : LLM_PROVIDERS[selectedProvider.value])
+const providerOptions = computed(() => [
+  ...LLM_PROVIDER_KEYS.map(value => ({ value, label: LLM_PROVIDERS[value].label })),
+  { value: 'custom' as const, label: t('settings.customProvider') },
+])
+
+function selectProvider(key: ProviderChoice) {
+  if (!accountSettings.value || selectedProvider.value === key)
+    return
+  preferCustomProvider.value = key === 'custom'
+  if (key !== 'custom') {
+    const preset = LLM_PROVIDERS[key]
+    accountSettings.value.llm.apiBase = preset.apiBase
+    accountSettings.value.llm.model = preset.defaultModel
+  }
+}
+
+watch(activeSessionId, () => {
+  preferCustomProvider.value = false
+})
 
 const CONFIG_FETCH_ATTEMPTS = 4
 const CONFIG_FETCH_TIMEOUT_MS = 2000
@@ -603,12 +629,19 @@ function logout() {
                   {{ t('settings.llm') }}
                 </p>
                 <div class="h-16 flex items-center justify-between gap-6">
-                  <Label class="text-[14px] font-normal">{{ t('settings.llmModel') }}</Label>
-                  <Input v-model="accountSettings.llm.model" type="text" size="sm" placeholder="gpt-4o-mini" class="w-64" />
+                  <Label class="text-[14px] font-normal">{{ t('settings.llmProvider') }}</Label>
+                  <Segmented :model-value="selectedProvider" :options="providerOptions" size="sm" @update:model-value="selectProvider" />
+                </div>
+                <div class="h-16 flex items-center justify-between gap-6">
+                  <Label for="llm-model" class="text-[14px] font-normal">{{ t('settings.llmModel') }}</Label>
+                  <Input id="llm-model" v-model="accountSettings.llm.model" list="llm-model-options" type="text" size="sm" :placeholder="selectedPreset?.defaultModel" class="w-64" />
+                  <datalist id="llm-model-options">
+                    <option v-for="model in selectedPreset?.models" :key="model" :value="model" />
+                  </datalist>
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
                   <Label class="text-[14px] font-normal">{{ t('settings.apiBaseUrl') }}</Label>
-                  <Input v-model="accountSettings.llm.apiBase" type="text" size="sm" placeholder="https://api.openai.com/v1" class="w-72" />
+                  <Input v-model="accountSettings.llm.apiBase" type="text" size="sm" :placeholder="selectedPreset?.apiBase" class="w-72" />
                 </div>
                 <div class="h-16 flex items-center justify-between gap-6">
                   <Label class="text-[14px] font-normal">{{ t('settings.apiKey') }}</Label>
